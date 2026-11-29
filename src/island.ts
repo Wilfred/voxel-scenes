@@ -344,8 +344,10 @@ export function buildIsland(
       const radius = 0.75 + random() * random() * 2.5;
       const turn = random() * Math.PI * 2;
       const cells: { x: number; z: number }[] = [];
-      for (let z = cz - radius; z <= cz + radius; z += unit)
-        for (let x = cx - radius; x <= cx + radius; x += unit) {
+      // Keep the cells on the terrain lattice so `onFloe` finds them.
+      const span = Math.ceil(radius / unit) * unit;
+      for (let z = cz - span; z <= cz + span; z += unit)
+        for (let x = cx - span; x <= cx + span; x += unit) {
           const angle = Math.atan2(z - cz, x - cx);
           const edge = radius * (1 + 0.2 * Math.sin(3 * angle + turn) + 0.12 * Math.cos(5 * angle - turn));
           if (Math.hypot(x - cx, z - cz) <= edge) cells.push({ x, z });
