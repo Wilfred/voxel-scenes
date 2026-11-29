@@ -389,10 +389,11 @@ export function treePlanter(box: Box, designs: Designs, seed = 0, snow = false) 
       const at = [cx + part.x * voxel, ground + part.y * voxel, cz + part.z * voxel] as const;
       if (part.round) tier(box, ...at, part);
       else box(...at, part.width * voxel, part.height * voxel, part.depth * voxel, part.color);
-      // Snow settles on the top of each tier on the half-course, short of its edges.
-      if (snow && part.part !== "trunk" && part.width > 1) {
-        const [width, depth] = [part.width, part.depth].map(w => Math.max(1, w - 2));
-        const cap = { ...part, width, depth, height: 0.5, color: palette.ground.snow };
+      // Snow settles on the half-course over the whole top of each tier, out
+      // to the branch tips, and caps the leader, so the crown's top is white.
+      if (snow && part.part !== "trunk") {
+        const { width, depth } = part;
+        const cap = { ...part, height: 0.5, color: palette.ground.snow };
         const capAt = [at[0], at[1] + (part.height / 2 + 0.25) * voxel, at[2]] as const;
         if (part.round) tier(box, ...capAt, cap);
         else box(...capAt, width * voxel, cap.height * voxel, depth * voxel, cap.color);
