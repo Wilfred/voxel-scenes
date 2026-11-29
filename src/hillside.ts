@@ -26,7 +26,9 @@ export function buildHillside({ seed, model, grid, designs = designsFor(seed) }:
   const phase = random() * Math.PI * 2;
   const drop = 3 + Math.floor(random() * 3) * 0.5;
   const lip = -2;
-  const radius = Math.ceil((grid > 2 ? 36 : 54) * grid);
+  // A vista reaches far enough to fill the frame, growing more slowly on
+  // larger grids.
+  const radius = Math.ceil(Math.min(54 * grid, Math.max(108, 36 * grid)));
   const radiusX = model ? Math.round(15 * grid) : radius,
     radiusZ = model ? Math.round(10 * grid) : radius;
   const batch = voxelBatch();
