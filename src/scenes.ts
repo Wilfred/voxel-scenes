@@ -150,7 +150,7 @@ export const scenes: Record<string, Scene> = {
     framing: ({ focus }) => ({
       focus,
       thirds: true,
-      focusRadius: 24,
+      focusRadius: 16,
       modelTarget: new THREE.Vector3(-1, 3, 0),
       modelHeight: 26,
     }),

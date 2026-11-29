@@ -8,7 +8,7 @@ import { outbuildingsFor, placeOutbuildings } from "./outbuildings";
 import { palette, snowShade } from "./palette";
 import { cellNoise, seededRandom, wildlifeRandom } from "./random";
 import { findSite, terraceCost } from "./sites";
-import { boundsAround, cachedLattice, groundColumns, nearestCell, terrainField } from "./terrain";
+import { boundsAround, cachedLattice, groundColumns, nearestCell, onBoundsRim, terrainField } from "./terrain";
 import { firewood } from "./trail-details";
 import { terrainTrail } from "./trails";
 import { standDensity, treePlanter } from "./trees";
@@ -69,6 +69,7 @@ export function buildYuletide({ seed, model, density, designs = designsFor(seed)
     if (color === palette.cottage.tile) batch.box(x, y + h / 2 + 1 / 16, z, w, 1 / 8, d, palette.ground.snow, yaw);
   };
   const glow = voxelBatch();
+  const bounds = boundsAround(radiusX, radiusZ);
   const plantTree = treePlanter(box, designs, seed, true);
   const clear = clearings();
 
@@ -159,7 +160,7 @@ export function buildYuletide({ seed, model, density, designs = designsFor(seed)
       if (frozen(x, z)) {
         columns.solid(x, z, h, palette.ground.riverbed);
         // Snow drifts across the ice in patches, thicker near the bank.
-        const drift = cellNoise(x, z, 1, phase) < 0.15 - 0.6 * pondEdge(x, z);
+        const drift = cellNoise(x, z, 1, phase) < 0.05 + 0.5 * Math.max(0, 1 + 4 * pondEdge(x, z));
         box(x, h + 0.125, z, 1, 0.25, 1, drift ? palette.ground.snow : palette.water.frozen);
         continue;
       }
@@ -170,14 +171,16 @@ export function buildYuletide({ seed, model, density, designs = designsFor(seed)
           : slope > 1.5
             ? palette.ground.stone
             : snowShade(h / 16 + 0.25 * relief(x - 29, z + 47));
-      // Snow lies a half-unit deep over soil and the rock beneath.
-      columns.layered(x, z, h, color, h - 2.5 + 2 * relief(x + 76, z - 43));
+      // Snow lies a half-unit deep over soil and the rock beneath, which a
+      // rectangular model shows on its cut faces.
+      if (model && onBoundsRim(bounds, x, z)) columns.layered(x, z, h, color, h - 2.5 + 2 * relief(x + 76, z - 43));
+      else columns.solid(x, z, h, color);
       if (Math.abs(x) >= radiusX - 1 || Math.abs(z) >= radiusZ - 1 || clear.covers(x, z) || frozen(x, z)) continue;
       // Keep the banks open so the ice shows from the cottage.
       if (pondEdge(x, z) < 0.5) continue;
       // Snowy firs fill the hills round the dell, thinning toward the cottage.
       const home = Math.hypot(x - cabinX, z - cabinZ);
-      const cover = relief(x + 41, z - 67) + 0.6 * THREE.MathUtils.smoothstep(home, 8, 30) - 0.1;
+      const cover = relief(x + 41, z - 67) + 0.35 * THREE.MathUtils.smoothstep(home, 8, 30) - 0.15;
       if (chance < standDensity(cover)) plantTree(x, h, z, "pine", sapling);
     }
   }
@@ -194,7 +197,7 @@ export function buildYuletide({ seed, model, density, designs = designsFor(seed)
     chimney,
     routes: trail.routes,
     focus: new THREE.Vector3(cabinX, floor, cabinZ),
-    bounds: boundsAround(radiusX, radiusZ),
+    bounds,
     extras: [lights],
     depth: riverDepthMap(() => 0, 2 * radius + 1),
   };
