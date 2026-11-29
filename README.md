@@ -47,22 +47,49 @@ for flat water, with the sky filling the gaps. The falling faces of the
 waterfall scatter the reflected sky. Shallow water shows the bed through it.
 Direct sunlight uses shadow maps.
 
-## Updating your wallpaper on macOS
+## Daily wallpaper
 
-With Google Chrome installed on your Mac, run `npm ci` once from this checkout.
+The site publishes a standalone script that renders today's landscape in
+headless Google Chrome and sets it as the desktop wallpaper on macOS, GNOME or
+Windows. It needs Node.js 22 or newer and Google Chrome; Windows can use
+Microsoft Edge instead. Set `CHROMIUM_PATH` to use another Chromium binary.
 
-Run `npm run wallpaper:mac` whenever you want to apply today's wallpaper.
-The script opens the published generator in headless Google Chrome, saves a
-2560 × 1600 PNG under `~/Pictures/Voxel Scenes`, and applies it to the connected
-displays in your macOS desktop session. To choose a scene, framing or
-lighting stop, pass a quoted generator URL:
+On macOS or Linux, download the script and install it:
 
 ```sh
-npm run wallpaper:mac -- 'https://www.wilfred.me.uk/voxel-scenes/?scene=woods&framing=model&light=auto'
+curl -fsSLO https://www.wilfred.me.uk/voxel-scenes/wallpaper.mjs
+node wallpaper.mjs install
 ```
 
-The script uses the Mac's local calendar date for the seed and picks lighting
-from the local hour on each run. Sunrise is before 08:00, Morning is 08:00–10:59,
+On Windows, in PowerShell:
+
+```powershell
+Invoke-WebRequest https://www.wilfred.me.uk/voxel-scenes/wallpaper.mjs -OutFile wallpaper.mjs
+node wallpaper.mjs install
+```
+
+Installing copies the script into a data directory with its own copy of
+Playwright, so you can delete the download afterwards. The data directory is
+`~/Library/Application Support/Voxel Scenes` on macOS, `~/.local/share/voxel-scenes`
+on Linux and `%LOCALAPPDATA%\Voxel Scenes` on Windows. The script applies a
+2560 × 1600 wallpaper straight away, then again at 00:00 for the new day's seed
+and whenever the lighting stop changes. It uses a launchd agent on macOS, a
+systemd user timer on Linux and a Task Scheduler task on Windows, which also
+run at login to catch up. Only the current wallpaper is kept.
+
+To choose a scene, framing, lighting stop or size, pass a quoted generator URL:
+
+```sh
+node wallpaper.mjs install 'https://www.wilfred.me.uk/voxel-scenes/?scene=woods&framing=model'
+```
+
+Run `install` again to change the URL or update the script, and
+`node wallpaper.mjs uninstall` to remove the schedule and data directory.
+Running the script without `install` applies a wallpaper once. From a
+checkout, `npm run wallpaper` does the same.
+
+The script uses the local calendar date for the seed and picks lighting from
+the local hour on each run. Sunrise is before 08:00, Morning is 08:00–10:59,
 Midday is 11:00–14:59, Evening is 15:00–17:59, and Sunset is from 18:00. Set
 `light=sunrise`, `morning`, `midday`, `evening` or `sunset` in the URL to pin a stop.
 

@@ -13,7 +13,9 @@ Voxel Scenes is a TypeScript and Three.js website for generating scenic voxel
 wallpapers. The current workflow is to generate a landscape in the browser,
 review it at full browser width, and save a PNG at the chosen size. A Linux laptop is
 the first target. Keep that browser workflow portable to Windows and macOS.
-Daily automatic wallpaper changes are a longer-term goal.
+Daily automatic wallpapers come from `scripts/wallpaper.ts`, which the build
+publishes as a standalone `wallpaper.mjs`. Keep its imports to Node built-ins,
+`playwright-core` and small modules from `src/`.
 
 [ART_STYLE.md](ART_STYLE.md) describes what the scenes should look like. This
 file describes how to work on them.
