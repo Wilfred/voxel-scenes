@@ -35,7 +35,8 @@ file describes how to work on them.
   tread. `npm run check -- --hash` fingerprints each landscape, so a refactor
   can show it changes nothing.
 - After `npm run build`, `npm run smoke` opens every scene at its default
-  settings in headless Chrome and fails on page errors, as CI does. Without
+  settings in headless Chrome and fails on page errors or a blank canvas,
+  as CI does. Without
   Google Chrome, point `CHROMIUM_PATH` at a Chromium binary.
 - For visual changes, inspect the actual render at wallpaper size. Try a few
   seeds to catch clipped peaks, overlapping crowns, or paths that miss their
@@ -59,7 +60,7 @@ like places in the same game.
   firewood. Place them beside the activity that explains their presence.
 - Reuse `src/cottage.ts`, `src/trees.ts`, `src/water.ts`, the seeded streams
   in `src/random.ts` and the instancing and placement helpers in
-  `src/voxels.ts`. Build terrain with the cached lattice and ground columns in
+  `src/voxels.ts`. Build terrain with the cached lattice and ground and land columns in
   `src/terrain.ts`, choose sites with `src/sites.ts`, and lay fields, falls
   and woodland with `farmland`, `src/falls.ts` and `plantStand`. Register each
   placed feature with the scene's `clearings` so the woodland keeps clear of

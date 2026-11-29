@@ -1,6 +1,5 @@
 import * as THREE from "three";
 import { dinghyOffshore, mooredBoat } from "./boats";
-import { besideAny } from "./cells";
 import { clearings } from "./clearings";
 import { buildCottage, cottageDoor } from "./cottage";
 import { designNames, designsFor } from "./designs";
@@ -12,10 +11,10 @@ import { placeOutbuildings } from "./outbuildings";
 import { grassShade, palette } from "./palette";
 import { cellNoise, harbourRandom, seededRandom, wildlifeRandom } from "./random";
 import { bankApproach, findSite, footprintRange, reservoir, riverBanks, terraceCost, weightedSite } from "./sites";
-import { boundsAround, cachedLattice, groundColumns, nearestCell, terrainField } from "./terrain";
+import { boundsAround, cachedLattice, insideBounds, landColumns, nearestCell, terrainField } from "./terrain";
 import { footbridge, pier } from "./trail-details";
 import { terrainTrail } from "./trails";
-import { plantStand, reedbed, treePlanter } from "./trees";
+import { plantStand, treePlanter } from "./trees";
 import { appleTree, cart, cow, deer, horse, mill, sheep, villageYard } from "./village";
 import { at, voxelBatch } from "./voxels";
 import { riverDepthMap } from "./water";
@@ -132,7 +131,8 @@ export function buildCoast({ seed, model, density, designs = designsFor(seed) }:
 
   const batch = voxelBatch();
   const { box, buildMesh } = batch;
-  const columns = groundColumns(batch);
+  const bounds = boundsAround(radiusX, radiusZ);
+  const land = landColumns(batch, { model, bounds, seed, dry: (x, z) => dry(x, z) });
   const clear = clearings();
   mill(at(box, millX, head + 0.5, millZ));
   const millDoor = { x: Math.round(millX - 1), z: millZ + 2 };
@@ -467,23 +467,18 @@ export function buildCoast({ seed, model, density, designs = designsFor(seed) }:
             : beach
               ? palette.ground.sand
               : grassShade((h - lift(z)) / 14 + 0.25 * relief(x - 29, z + 47));
-      columns.layered(x, z, h, color);
       const top = isWet ? surface(x, z) : h;
-      const cut = model && (Math.abs(x) === radiusX || Math.abs(z) === radiusZ);
-      if (isWet && cut && top > h) columns.cutWater(x, z, h, top);
       // Reeds grow in the fresh shallows beside the bank, clear of the
       // mill, its weir and the bridge, but not in the sea.
-      if (
-        isWet &&
-        top - h <= 1 &&
-        seaward(x, z) > 2 &&
-        !wheelPit(x, z) &&
-        Math.hypot(x - millX, z - millZ) > 5 &&
-        Math.abs(z - weirZ) > 1 &&
-        Math.abs(z - bridgeZ) > 2 &&
-        besideAny(x, z, dry)
-      )
-        reedbed(box, x, z, h, top, seed);
+      land.cell(x, z, h, color, {
+        water: isWet ? top : undefined,
+        reeds:
+          seaward(x, z) > 2 &&
+          !wheelPit(x, z) &&
+          Math.hypot(x - millX, z - millZ) > 5 &&
+          Math.abs(z - weirZ) > 1 &&
+          Math.abs(z - bridgeZ) > 2,
+      });
       if (isWet && top > 0) {
         pond.tile(x, z);
         if (z + 1 === weirZ && wet(x, z + 1)) {
@@ -495,8 +490,7 @@ export function buildCoast({ seed, model, density, designs = designsFor(seed) }:
           fallFoam(spray, x, faceZ, top, 0, k => cellNoise(x, z, k, phase), [0.6, 0.35]);
         }
       }
-      if (isWet || h <= 0.5 || beach || Math.abs(x) >= radiusX - 1 || Math.abs(z) >= radiusZ - 1 || clear.covers(x, z))
-        continue;
+      if (isWet || h <= 0.5 || beach || !insideBounds(bounds, x, z, 1.5) || clear.covers(x, z)) continue;
       plantStand(plant, x, h, z, cover(x, z), random(), 0.45, () => random() < 0.23);
     }
 
@@ -514,6 +508,6 @@ export function buildCoast({ seed, model, density, designs = designsFor(seed) }:
       (x, z) => (wet(x, z) ? surface(x, z) - elevation(x, z) : 0),
       2 * Math.max(radiusX, radiusZ) + 1,
     ),
-    bounds: boundsAround(radiusX, radiusZ),
+    bounds,
   };
 }

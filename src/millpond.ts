@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { besideAny, cellKey } from "./cells";
+import { cellKey } from "./cells";
 import { clearings } from "./clearings";
 import { designsFor } from "./designs";
 import { waterfowl } from "./ducks";
@@ -7,9 +7,9 @@ import { farmland } from "./fences";
 import type { GenerateOptions, Generated } from "./landscape";
 import { grassShade, palette } from "./palette";
 import { seededRandom, wildlifeRandom } from "./random";
-import { boundsAround, cachedLattice, groundColumns, nearestCell, terrainField } from "./terrain";
+import { boundsAround, cachedLattice, insideBounds, landColumns, nearestCell, terrainField } from "./terrain";
 import { terrainTrail } from "./trails";
-import { plantStand, reedbed, treePlanter } from "./trees";
+import { plantStand, treePlanter } from "./trees";
 import { appleTree, cart, cow, horse, mill, sheep, stall, villageYard } from "./village";
 import { at, voxelBatch } from "./voxels";
 import { riverDepthMap } from "./water";
@@ -50,7 +50,8 @@ export function buildMillpond({
 
   const batch = voxelBatch();
   const { box, buildMesh } = batch;
-  const columns = groundColumns(batch);
+  const bounds = boundsAround(radiusX, radiusZ);
+  const land = landColumns(batch, { model, bounds, seed, dry: (x, z) => elevation(x, z) > 0 });
   const clear = clearings();
   const millBox = at(box, millX, 0.5, wheelZ);
   mill(millBox);
@@ -161,17 +162,12 @@ export function buildMillpond({
       const path = trail.height(x, z),
         h = path ?? elevation(x, z);
       const bank = h < 0 ? palette.ground.riverbed : grassShade(h / 12 + 0.25 * relief(x - 29, z + 47));
-      columns.layered(x, z, h, path === undefined ? bank : palette.ground.path);
-      if (model && h < 0 && (Math.abs(x) === radiusX || Math.abs(z) === radiusZ)) columns.cutWater(x, z, h, 0);
       // Reeds grow in the shallows beside the bank, clear of the mill and its wheel.
-      if (
-        h < 0 &&
-        h >= -1 &&
-        Math.hypot(x - millX, z - wheelZ) > 5 &&
-        besideAny(x, z, (nx, nz) => elevation(nx, nz) > 0)
-      )
-        reedbed(box, x, z, h, 0, seed);
-      if (h <= 0 || Math.abs(x) >= radiusX - 1 || Math.abs(z) >= radiusZ - 1 || clear.covers(x, z)) continue;
+      land.cell(x, z, h, path === undefined ? bank : palette.ground.path, {
+        water: h < 0 ? 0 : undefined,
+        reeds: Math.hypot(x - millX, z - wheelZ) > 5,
+      });
+      if (h <= 0 || !insideBounds(bounds, x, z, 1.5) || clear.covers(x, z)) continue;
       plantStand(plant, x, h, z, relief(x + 41, z - 67), random(), 0.4, () => random() < 0.23);
     }
   return {
@@ -179,6 +175,6 @@ export function buildMillpond({
     routes: trail.routes,
     focus: new THREE.Vector3(millX, 1, wheelZ),
     depth: riverDepthMap((x, z) => -elevation(x, z), 2 * Math.max(radiusX, radiusZ) + 1),
-    bounds: boundsAround(radiusX, radiusZ),
+    bounds,
   };
 }
