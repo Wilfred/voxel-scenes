@@ -59,7 +59,17 @@ if (!context) {
   // this screen's resolution in device pixels.
   const sizeSelect = document.querySelector<HTMLSelectElement>("#size")!;
   const screenSize = [screen.width, screen.height].map(side => Math.round(side * devicePixelRatio));
-  const sizes = [screenSize, [2560, 1600], [2560, 1440], [1920, 1080], [3840, 2160]];
+  const sizes = [
+    screenSize,
+    [2560, 1600],
+    [2560, 1440],
+    [1920, 1080],
+    [3840, 2160],
+    [1280, 720],
+    [1024, 768],
+    [800, 600],
+    [640, 480],
+  ];
   for (const [width, height] of sizes) {
     const value = `${width}x${height}`;
     if ([...sizeSelect.options].some(option => option.value === value)) continue;
