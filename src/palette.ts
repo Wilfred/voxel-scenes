@@ -51,7 +51,7 @@ export const palette = {
     skyLight: 0xfff7e9,
     groundLight: 0xadb9bb,
   },
-  harvest: { apple: 0xac5142, blossom: 0xe8cec1, coconut: 0x6b5238, banana: 0xb7a24e },
+  harvest: { apple: 0xac5142, blossom: 0xe8cec1, coconut: 0xb7843f, banana: 0xb7a24e },
   // Coats and feathers of farm and woodland animals.
   animal: {
     fleece: 0xe4ddd0,

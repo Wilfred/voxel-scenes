@@ -51,7 +51,10 @@ the sky distinct values so their broad shapes read clearly across the wallpaper.
   lighter and yellower than temperate leaves, and glossy tropical broadleaves
   sit between the palms and the pines. Plant tropical trees by their role:
   sea almonds behind a beach, breadfruit on higher ground and bananas in a
-  cottage garden.
+  cottage garden. Coconut palms line every tropical beach: a curving trunk,
+  fronds that arch up before they droop, and a heavy bunch of golden nuts
+  below them. Give each palm the feature that names it, such as the royal
+  palm's pale crownshaft or the fan palm's skirt of dead fronds.
 - Use one wood colour for living trunks and built timber. Let the warm roof
   tile be the main accent in a green landscape.
 - Around midday, let direct sun outweigh sky light about two to one so cast
