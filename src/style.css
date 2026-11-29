@@ -76,7 +76,7 @@ select {
 #light-value {
   min-width: 4em;
 }
-#grid-value {
+#density-value {
   display: inline-block;
   min-width: 3em;
   font-variant-numeric: tabular-nums;

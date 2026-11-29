@@ -14,11 +14,11 @@ export type Framing = {
   // a third or centre the whole place.
   focus: THREE.Vector3;
   thirds: boolean;
-  // The radius in grid units of the land around the focus that a vista fits
-  // in its frame. A rectangular model fits the whole model.
+  // The radius of the land around the focus that a vista fits in its frame,
+  // per unit of voxel density. A rectangular model fits the whole model.
   focusRadius: number;
-  // Model framing: the point to aim at and the frame half-height per grid
-  // unit, which also sets the vista's distance, and the camera's rise.
+  // Model framing: the point to aim at and the frame half-height per unit of
+  // voxel density, which also sets the vista's distance, and the camera's rise.
   modelTarget: THREE.Vector3;
   modelHeight: number;
   modelRise?: number;
@@ -50,10 +50,10 @@ function islandScene(
       // Take in the whole island rather than settling on the cottage.
       focus: model ? new THREE.Vector3() : new THREE.Vector3(0, 1, 0),
       thirds: false,
-      focusRadius: 22,
+      focusRadius: 44,
       modelTarget: new THREE.Vector3(0, -3, 0),
-      modelHeight: 14,
-      modelRise: 27,
+      modelHeight: 28,
+      modelRise: 54,
     }),
     waterPlane: true,
     coastal: true,
@@ -86,9 +86,9 @@ export const scenes: Record<string, Scene> = {
     framing: ({ focus, bounds }) => ({
       focus,
       thirds: true,
-      focusRadius: 12,
+      focusRadius: 24,
       modelTarget: new THREE.Vector3(bounds.x, 2, bounds.z),
-      modelHeight: 19,
+      modelHeight: 38,
     }),
     waterPlane: true,
     coastal: false,
@@ -101,9 +101,9 @@ export const scenes: Record<string, Scene> = {
     framing: ({ focus }) => ({
       focus,
       thirds: true,
-      focusRadius: 12,
+      focusRadius: 24,
       modelTarget: new THREE.Vector3(0, 1, 0),
-      modelHeight: 13,
+      modelHeight: 26,
     }),
     waterPlane: true,
     coastal: false,
@@ -121,7 +121,7 @@ export const scenes: Record<string, Scene> = {
       // mill, bridge and cottage in view.
       focusRadius: coastVistaRadius,
       modelTarget: new THREE.Vector3(0, 1, 0),
-      modelHeight: 19,
+      modelHeight: 38,
     }),
     waterPlane: true,
     coastal: true,
@@ -134,9 +134,9 @@ export const scenes: Record<string, Scene> = {
     framing: ({ focus }) => ({
       focus,
       thirds: true,
-      focusRadius: 12,
+      focusRadius: 24,
       modelTarget: new THREE.Vector3(-1, 3, -2),
-      modelHeight: 13,
+      modelHeight: 26,
     }),
     waterPlane: false,
     coastal: false,

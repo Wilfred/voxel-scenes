@@ -36,7 +36,7 @@ for (const [name, scene] of Object.entries(scenes)) {
       const label = `${name} seed ${seed} ${model ? "model" : "vista"}`;
       let landscape: Generated;
       try {
-        landscape = scene.generate({ seed, model, grid: 2 });
+        landscape = scene.generate({ seed, model, density: 1 });
       } catch (error) {
         failures.push(`${label}: generation failed: ${error}`);
         continue;

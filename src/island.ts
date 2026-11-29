@@ -19,24 +19,24 @@ import { facing, voxelBatch } from "./voxels";
 import { depthTexture } from "./water";
 
 export function buildIsland(
-  { seed, model, grid, designs = designsFor(seed) }: GenerateOptions,
+  { seed, model, density, designs = designsFor(seed) }: GenerateOptions,
   kind: IslandKind = "crescent",
 ): Generated {
-  const bounds = { x: 0, z: 0, width: 38 * grid, depth: 28 * grid };
-  const depthExtent = 64 * grid;
+  const bounds = { x: 0, z: 0, width: 76 * density, depth: 56 * density };
+  const depthExtent = 128 * density;
   const oceanDepth = 7;
   // Cover the far corners of the vista frustum even at the widest zoom.
-  const seaExtent = 1600 * grid;
+  const seaExtent = 3200 * density;
   const random = seededRandom(seed);
   const relief = terrainField(seed);
 
   const wildlife = wildlifeRandom(seed);
-  const shape = islandShape(kind, random, grid, relief);
+  const shape = islandShape(kind, random, density, relief);
   const unit = 0.5;
   // Let offshore shallows grade into the deep floor before the depth map ends.
   function naturalHeight(worldX: number, worldZ: number) {
     const height = shape.height(worldX, worldZ);
-    const radius = Math.hypot(worldX, worldZ) / grid;
+    const radius = Math.hypot(worldX, worldZ) / shape.scale;
     if (model || radius <= 22) return height;
     return Math.min(height, Math.floor((-oceanDepth * THREE.MathUtils.smoothstep(radius, 22, 31)) / unit) * unit);
   }
@@ -44,8 +44,8 @@ export function buildIsland(
   // Survey water cells touching dry land. Ranking the nearest one for each
   // shelf lets the house face a short, visible route into the sheltered cove.
   const shoreline: { x: number; z: number }[] = [];
-  for (let z = -Math.ceil(15 * grid); z <= 15 * grid; z += unit) {
-    for (let x = -Math.ceil(20 * grid); x <= 20 * grid; x += unit) {
+  for (let z = -Math.ceil(30 * density); z <= 30 * density; z += unit) {
+    for (let x = -Math.ceil(40 * density); x <= 40 * density; x += unit) {
       if (naturalHeight(x, z) >= 0) continue;
       if (besideAny(x, z, (nx, nz) => naturalHeight(nx, nz) >= 0, unit)) shoreline.push({ x, z });
     }
@@ -77,7 +77,7 @@ export function buildIsland(
         dz = shore.z - z;
       const corners = [-1, 1].flatMap(ox => [-0.5, 0.5].map(oz => naturalHeight(x + ox, z + oz)));
       const shelf = Math.max(...corners) - Math.min(...corners);
-      const bayDistance = Math.hypot(shore.x / grid - cove.x, shore.z / grid - cove.z);
+      const bayDistance = Math.hypot(shore.x / shape.scale - cove.x, shore.z / shape.scale - cove.z);
       const facesAway = Math.abs(dx) > Math.abs(dz) ? dx < 0 : dz < 0;
       return (
         shelf +
@@ -151,7 +151,7 @@ export function buildIsland(
   type Approach = { x: number; z: number; approach: { x: number; z: number }[] };
   const approaches: Approach[] = route.map(p => ({ ...p, approach: [] }));
   const surveyed = new Set(stairs);
-  for (let i = 0; grid >= 3 && i < approaches.length; i++) {
+  for (let i = 0; density >= 1.5 && i < approaches.length; i++) {
     const p = approaches[i];
     if (p.approach.length >= 28) continue;
     const top = p.approach.length
@@ -176,7 +176,7 @@ export function buildIsland(
   }
   const yards = placeOutbuildings(
     box,
-    outbuildingsFor(grid, ["nets", "store"]),
+    outbuildingsFor(density, ["nets", "store"]),
     approaches,
     unit,
     (x, z) => height(x, z) + unit,
@@ -192,8 +192,8 @@ export function buildIsland(
   yard.place(creel, shore.x, shore.z, 0.32);
   const isSteep = (x: number, z: number, h: number) =>
     besideAny(x, z, (nx, nz) => Math.abs(height(nx, nz) - h) > unit, unit);
-  const landX = Math.ceil(21 * grid),
-    landZ = Math.ceil(14 * grid);
+  const landX = Math.ceil(42 * density),
+    landZ = Math.ceil(28 * density);
   // Survey the shallow shelf across the depth map so its steps
   // follow the coast all the way into deep water.
   const bedX = model ? landX : depthExtent / 2;
@@ -296,7 +296,7 @@ export function buildIsland(
     const natural = naturalHeight(x, z);
     // Sink the smooth floor below the stepped shallows so it never pokes through.
     const y = natural >= -shelfDepth - unit ? natural - 1.5 : THREE.MathUtils.clamp(natural, -oceanDepth, -0.14);
-    // The floor and water sample the same world-space footprint at every grid setting.
+    // The floor and water sample the same world-space footprint at every voxel density.
     const col = i % resolution;
     const row = Math.floor(i / resolution);
     const sampleX = (col / (resolution - 1) - 0.5) * depthExtent;
@@ -320,8 +320,8 @@ export function buildIsland(
 
   // Submerged stones give the transparent shallows visible depth cues.
   for (let i = 0; i < 550; i++) {
-    const x = (random() * 44 - 22) * grid;
-    const z = (random() * 32 - 16) * grid;
+    const x = (random() * 44 - 22) * shape.scale;
+    const z = (random() * 32 - 16) * shape.scale;
     const y = naturalHeight(x, z);
     if (y > -0.5 || y < -2.5) continue;
     if (model && (Math.abs(x) + 0.5 >= bounds.width / 2 || Math.abs(z) + 0.5 >= bounds.depth / 2)) continue;
@@ -335,9 +335,9 @@ export function buildIsland(
   const floeCells: { x: number; z: number }[] = [];
   if (shape.polar) {
     const ice = terrainLayer();
-    const spanX = model ? bounds.width / 2 - 1 : 24 * grid,
-      spanZ = model ? bounds.depth / 2 - 1 : 18 * grid;
-    const target = Math.round(9 * grid);
+    const spanX = model ? bounds.width / 2 - 1 : 48 * density,
+      spanZ = model ? bounds.depth / 2 - 1 : 36 * density;
+    const target = Math.round(18 * density);
     for (let attempt = 0, count = 0; attempt < 30 * target && count < target; attempt++) {
       const cx = Math.round(((random() * 2 - 1) * spanX) / unit) * unit;
       const cz = Math.round(((random() * 2 - 1) * spanZ) / unit) * unit;
@@ -386,7 +386,7 @@ export function buildIsland(
   for (const cell of shoreline)
     resting.offer(
       cell,
-      inFrame(cell.x, cell.z, 3) && awayFromHome(cell.x, cell.z, 8 * grid) ? facingCamera(cell.x, cell.z) : 0,
+      inFrame(cell.x, cell.z, 3) && awayFromHome(cell.x, cell.z, 16 * density) ? facingCamera(cell.x, cell.z) : 0,
     );
   const raft = resting.chosen ?? landing;
   waterfowl(
@@ -424,15 +424,15 @@ export function buildIsland(
     sounding,
     harbour,
     [
-      { ...home, radius: 14 * grid },
-      { ...landing, radius: 5 * grid },
+      { ...home, radius: 28 * density },
+      { ...landing, radius: 10 * density },
       { ...raft, radius: 4 },
       ...(moored ? [{ ...moored, radius: 4 }] : []),
     ],
     (x, z) => [x / Math.hypot(x, z), z / Math.hypot(x, z)],
     // Further from the cottage spreads the scene's interest.
-    (x, z) => facingCamera(x, z) * Math.min(2, Math.hypot(x - home.x, z - home.z) / (10 * grid)),
-    3 * grid,
+    (x, z) => facingCamera(x, z) * Math.min(2, Math.hypot(x - home.x, z - home.z) / (20 * density)),
+    6 * density,
   );
   // Gulls in flight keep over the mainland rather than a narrow spit or
   // sand bar, prefer the far side from the cottage, and leave the floating
@@ -442,7 +442,7 @@ export function buildIsland(
     let around = 0;
     for (let k = 0; k < 8; k++) {
       const angle = (k / 8) * Math.PI * 2;
-      if (land(x + 2 * grid * Math.cos(angle), z + 2 * grid * Math.sin(angle))) around++;
+      if (land(x + 4 * density * Math.cos(angle), z + 4 * density * Math.sin(angle))) around++;
     }
     return around >= 7;
   };
@@ -451,12 +451,12 @@ export function buildIsland(
     frame,
     (x, z) => naturalHeight(snap(x), snap(z)),
     (x, z) => {
-      if (!awayFromHome(x, z, 5 * grid) || Math.hypot(x - raft.x, z - raft.z) < 8 * grid) return 0;
+      if (!awayFromHome(x, z, 10 * density) || Math.hypot(x - raft.x, z - raft.z) < 16 * density) return 0;
       // Over snow, gulls show better against the dark sea.
       if (shape.polar) return land(x, z) || !inFrame(x, z, 2) ? 0 : 0.3 + facingCamera(x, z);
       if (!land(x, z)) return 0;
       if (!mainland(x, z)) return 0;
-      const distance = Math.min(1, Math.hypot(x - home.x, z - home.z) / (20 * grid));
+      const distance = Math.min(1, Math.hypot(x - home.x, z - home.z) / (40 * density));
       return (0.3 + facingCamera(x, z)) * distance * distance;
     },
     harbour,
@@ -486,7 +486,7 @@ export function buildIsland(
     };
     const habitat = (x: number, z: number) =>
       inFrame(x, z, 1) &&
-      awayFromHome(x, z, 6 * grid) &&
+      awayFromHome(x, z, 12 * density) &&
       Math.hypot(x - landing.x, z - landing.z) > 4 &&
       Math.hypot(x - raft.x, z - raft.z) > 3
         ? shelf(x, z) * (0.02 + inView(x, z) ** 2)
@@ -507,7 +507,7 @@ export function buildIsland(
       penguinColony(
         box,
         area,
-        (x, z) => (Math.hypot(x - first.x, z - first.z) > 8 * grid ? habitat(x, z) : 0),
+        (x, z) => (Math.hypot(x - first.x, z - first.z) > 16 * density ? habitat(x, z) : 0),
         standing,
         wildlife,
         2 + Math.floor(wildlife() * 3),

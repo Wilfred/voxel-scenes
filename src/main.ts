@@ -18,8 +18,8 @@ const context = canvas.getContext("webgl2", { antialias: true });
 const params = new URLSearchParams(location.search);
 
 // The vista camera stands back from its focus in proportion to the scene's
-// model frame and the grid, so a larger grid shows more land at the same
-// apparent size. It uses the model's viewing direction through a narrow lens.
+// model frame and the voxel density, so a denser landscape shows more land
+// at the same apparent size. It uses the model's viewing direction through a narrow lens.
 const vistaDistance = 3.1;
 const vistaFov = 36;
 
@@ -97,8 +97,10 @@ if (!context) {
   const today = new Date();
   let seed = dailySeed(today);
   const sceneSelect = document.querySelector<HTMLSelectElement>("#scene")!;
-  const resolution = document.querySelector<HTMLInputElement>("#resolution")!;
-  const gridValue = document.querySelector<HTMLOutputElement>("#grid-value")!;
+  const densityInput = document.querySelector<HTMLInputElement>("#density")!;
+  const densityValue = document.querySelector<HTMLOutputElement>("#density-value")!;
+  // The voxel density of the landscape on show.
+  let density = 1;
   const framing = document.querySelector<HTMLSelectElement>("#framing")!;
   const generate = document.querySelector<HTMLButtonElement>("#generate")!;
   let landscape: Landscape | undefined;
@@ -203,8 +205,8 @@ if (!context) {
     render();
   }
   // How far the vista camera stands from its target.
-  function distance(grid = surface.grid.value) {
-    return vistaDistance * (landscape?.framing.modelHeight ?? 13) * grid;
+  function distance() {
+    return vistaDistance * (landscape?.framing.modelHeight ?? 26) * density;
   }
   function applyLighting() {
     const { key, label } = daylight[lightSlider.valueAsNumber];
@@ -213,33 +215,31 @@ if (!context) {
     const preset = lightingPresets[key];
     const midday = key === "midday";
     const horizon = landscape?.scene.coastal && midday ? palette.light.coastalSky : preset.sky;
-    const grid = surface.grid.value;
     const model = camera === modelCamera;
-    sky.update(seed, preset, horizon, grid);
+    sky.update(seed, preset, horizon, density);
     scene.background = model ? new THREE.Color(palette.light.backdrop) : null;
     // Keep the focus crisp and let the haze close in on the far terrain.
     const reach = distance();
     scene.fog = model
-      ? new THREE.FogExp2(horizon, preset.haze / grid)
-      : new THREE.Fog(horizon, reach * 0.9, reach * (1 + 0.006 / preset.haze));
+      ? new THREE.FogExp2(horizon, preset.haze / density)
+      : new THREE.Fog(horizon, reach * 0.9, reach * (1 + 0.003 / preset.haze));
     sun.color.setHex(preset.sunlight);
     sun.intensity = preset.sun;
     skyLight.intensity = preset.ambient;
     skyLight.color.setHex(midday ? palette.light.skyLight : preset.horizon);
     const light = new THREE.Vector3(...preset.position);
-    sun.position.copy(light).multiplyScalar(grid).add(target);
+    sun.position.copy(light).multiplyScalar(density).add(target);
     sun.target.position.copy(target);
     sun.target.updateMatrixWorld();
     surface.sun.value.copy(light).normalize();
     surface.ripple.value = preset.ripple;
-    fitShadow(light.length() * grid);
+    fitShadow(light.length() * density);
     renderer.shadowMap.needsUpdate = true;
   }
   // Cover the land the camera sees clearly, at about ten shadow texels per
   // metre-sized crown block where the GPU allows.
   function fitShadow(sunDistance: number) {
-    const grid = surface.grid.value;
-    const radius = camera === modelCamera ? 28 * grid : 0.9 * distance();
+    const radius = camera === modelCamera ? 56 * density : 0.9 * distance();
     const size = THREE.MathUtils.clamp(
       THREE.MathUtils.ceilPowerOfTwo((2 * radius) / 0.1),
       2048,
@@ -260,9 +260,9 @@ if (!context) {
     sun.shadow.camera.updateProjectionMatrix();
   }
   // Generate the selected scene and add it to the page.
-  function generateLandscape(grid: number, model: boolean): Landscape {
+  function generateLandscape(model: boolean): Landscape {
     const entry = scenes[sceneSelect.value];
-    const generated = entry.generate({ seed, model, grid, season: orchardSeason(today) });
+    const generated = entry.generate({ seed, model, density, season: orchardSeason(today) });
     const water = (generated.water ?? []).map(({ geometry, height }) => {
       const mesh = createSurface(geometry, height);
       mesh.renderOrder = 1;
@@ -273,11 +273,11 @@ if (!context) {
   }
   // The sea plane fills a rectangular model's bounds, or reaches toward the
   // horizon in a vista.
-  function placeSea({ scene: entry, generated }: Landscape, grid: number, model: boolean) {
+  function placeSea({ scene: entry, generated }: Landscape, model: boolean) {
     const { width, height } = sea.geometry.parameters;
     sea.visible = entry.waterPlane;
     sea.position.set(0, 0, 0);
-    sea.scale.set(grid, grid, 1);
+    sea.scale.set(density, density, 1);
     if (model) {
       const { bounds } = generated;
       sea.position.set(bounds.x, 0.002, bounds.z);
@@ -288,14 +288,14 @@ if (!context) {
   }
   // Set the opening view, then keep any orbit the viewer made relative to
   // the opening angle.
-  function frameCamera({ generated, framing }: Landscape, grid: number, model: boolean) {
+  function frameCamera({ generated, framing }: Landscape, model: boolean) {
     const yaw = home.radius > 0 ? orbit.getAzimuthalAngle() - home.theta : 0;
     const tilt = home.radius > 0 ? orbit.getPolarAngle() - home.phi : 0;
     camera = model ? modelCamera : vistaCamera;
     orbit.object = camera;
 
     const facade = generated.facade ?? 0;
-    const offset = new THREE.Vector3(16, framing.modelRise ?? 30, 40).applyAxisAngle(
+    const offset = new THREE.Vector3(32, framing.modelRise ?? 60, 80).applyAxisAngle(
       new THREE.Vector3(0, 1, 0),
       facade,
     );
@@ -303,18 +303,18 @@ if (!context) {
     if (model) {
       target.copy(framing.modelTarget);
       orbit.maxPolarAngle = 1.02;
-      const top = framing.modelHeight * grid;
+      const top = framing.modelHeight * density;
       Object.assign(modelCamera, {
         top,
         bottom: -top,
         right: top * aspect(),
         left: -top * aspect(),
         near: 0.1,
-        far: 350 * grid,
+        far: 700 * density,
       });
-      offset.multiplyScalar(grid);
+      offset.multiplyScalar(density);
     } else {
-      const reach = distance(grid);
+      const reach = distance();
       const azimuth = Math.atan2(offset.x, offset.z);
       offset.setLength(reach);
       orbit.maxPolarAngle = Math.PI / 2 - THREE.MathUtils.degToRad(12);
@@ -338,23 +338,23 @@ if (!context) {
     camera.clearViewOffset();
     camera.zoom = 1;
     camera.updateProjectionMatrix();
-    const vista = model ? undefined : { focus: framing.focus, radius: framing.focusRadius * grid };
-    fit = zoomToFit(camera, framingPoints(generated.mesh, grid, vista), model || !framing.thirds);
+    const vista = model ? undefined : { focus: framing.focus, radius: framing.focusRadius * density };
+    fit = zoomToFit(camera, framingPoints(generated.mesh, density, vista), model || !framing.thirds);
     camera.position.setFromSpherical(new THREE.Spherical(home.radius, home.phi + tilt, home.theta + yaw)).add(target);
     orbit.update();
     applyZoom();
     surface.eye.value.copy(camera.position).sub(target).normalize();
   }
   function update() {
-    window.clearTimeout(pendingGrid);
+    window.clearTimeout(pendingDensity);
     clearRays?.();
     clearRays = undefined;
     if (landscape) disposeLandscape(landscape);
 
-    const grid = Number(resolution.value) * 2;
-    gridValue.value = resolution.value + "×";
+    density = Number(densityInput.value);
+    densityValue.value = densityInput.value + "×";
     const model = framing.value === "model";
-    landscape = generateLandscape(grid, model);
+    landscape = generateLandscape(model);
     const { scene: entry, generated } = landscape;
     started = performance.now();
     surface.coastal.value = entry.coastal;
@@ -365,15 +365,14 @@ if (!context) {
       smoke.update(0);
     }
     if (!frame) frame = requestAnimationFrame(draw);
-    placeSea(landscape, grid, model);
-    frameCamera(landscape, grid, model);
+    placeSea(landscape, model);
+    frameCamera(landscape, model);
 
-    surface.grid.value = grid;
     surface.depth.value = generated.depth.texture;
     surface.depthExtent.value = generated.depth.extent;
     surface.deep.value.setHex(entry.deepWater);
     applyLighting();
-    clearRays = contactRays(generated.mesh, grid, volumeLimit);
+    clearRays = contactRays(generated.mesh, density, volumeLimit);
     const receivers = new Set([generated.mesh.material, ...(generated.extras ?? []).flatMap(part => part.material)]);
     for (const material of receivers) sky.receiveCloudShadows(material);
     surface.phase.value = (seed % 997) / 53;
@@ -383,11 +382,11 @@ if (!context) {
     preview();
   }
 
-  let pendingGrid = 0;
-  resolution.oninput = () => {
-    gridValue.value = resolution.value + "×";
-    window.clearTimeout(pendingGrid);
-    pendingGrid = window.setTimeout(update, 150);
+  let pendingDensity = 0;
+  densityInput.oninput = () => {
+    densityValue.value = densityInput.value + "×";
+    window.clearTimeout(pendingDensity);
+    pendingDensity = window.setTimeout(update, 150);
   };
   framing.onchange = sceneSelect.onchange = update;
   sizeSelect.onchange = () => {
@@ -403,9 +402,9 @@ if (!context) {
     update();
   };
   document.querySelector<HTMLButtonElement>("#save")!.onclick = () => {
-    if (surface.grid.value !== Number(resolution.value) * 2) update();
+    if (density !== Number(densityInput.value)) update();
     const light = daylight[lightSlider.valueAsNumber].key;
-    const variant = `-${framing.value}-${resolution.value}x-${light}`;
+    const variant = `-${framing.value}-${densityInput.value}x-${light}`;
     const zoomSuffix = zoomIndex === defaultZoom ? "" : `-zoom${parseInt(zoomValue.value, 10)}`;
     const filename = `${sceneSelect.value}-${seed}${variant}${zoomSuffix}-${sizeSelect.value}.png`;
     const { width, height } = exportSize();

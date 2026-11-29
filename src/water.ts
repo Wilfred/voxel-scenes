@@ -33,7 +33,6 @@ export function createWater(skyMap: THREE.CubeTexture, receiveCloudShadows: (mat
     sun: { value: new THREE.Vector3() },
     eye: { value: new THREE.Vector3() },
     ripple: { value: 1 },
-    grid: { value: 1 },
     coastal: { value: false },
     drift: { value: 0 },
     phase: { value: 0 },
@@ -64,7 +63,6 @@ export function createWater(skyMap: THREE.CubeTexture, receiveCloudShadows: (mat
         seabed: surface.depth,
         depthExtent: surface.depthExtent,
         deepWater: surface.deep,
-        gridScale: surface.grid,
         sunlight: surface.sun,
         viewDirection: surface.eye,
         coastal: surface.coastal,
@@ -108,7 +106,7 @@ export function createWater(skyMap: THREE.CubeTexture, receiveCloudShadows: (mat
       uniform sampler2D seabed;
       uniform vec3 glintTint;
       uniform vec3 deepWater, sunlight, viewDirection;
-      uniform float waveDrift, wavePhase, gridScale, ripple, depthExtent;
+      uniform float waveDrift, wavePhase, ripple, depthExtent;
       float hashWave(vec2 cell) {
         vec3 q = fract(vec3(cell.xyx) * 0.1031);
         q += dot(q, q.yzx + 33.33);
@@ -211,7 +209,7 @@ export function createWater(skyMap: THREE.CubeTexture, receiveCloudShadows: (mat
     return mesh;
   }
 
-  const sea = createSurface(new THREE.PlaneGeometry(400, 400), 0);
+  const sea = createSurface(new THREE.PlaneGeometry(800, 800), 0);
   sea.rotation.x = -Math.PI / 2;
 
   function renderReflections(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera) {

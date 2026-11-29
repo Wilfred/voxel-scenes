@@ -19,7 +19,7 @@ import { sheep, villageYard } from "./village";
 import { at, voxelBatch } from "./voxels";
 import { riverDepthMap } from "./water";
 
-export function buildHillside({ seed, model, grid, designs = designsFor(seed) }: GenerateOptions): Generated {
+export function buildHillside({ seed, model, density, designs = designsFor(seed) }: GenerateOptions): Generated {
   const random = seededRandom(seed);
   const relief = terrainField(seed);
   const wildlife = wildlifeRandom(seed);
@@ -27,10 +27,10 @@ export function buildHillside({ seed, model, grid, designs = designsFor(seed) }:
   const drop = 3 + Math.floor(random() * 3) * 0.5;
   const lip = -2;
   // A vista reaches far enough to fill the frame, growing more slowly on
-  // larger grids.
-  const radius = Math.ceil(Math.min(54 * grid, Math.max(108, 36 * grid)));
-  const radiusX = model ? Math.round(15 * grid) : radius,
-    radiusZ = model ? Math.round(10 * grid) : radius;
+  // denser landscapes.
+  const radius = Math.ceil(Math.min(108 * density, Math.max(108, 72 * density)));
+  const radiusX = model ? Math.round(30 * density) : radius,
+    radiusZ = model ? Math.round(20 * density) : radius;
   const batch = voxelBatch();
   const { box, buildMesh } = batch;
   const columns = groundColumns(batch);
@@ -129,7 +129,7 @@ export function buildHillside({ seed, model, grid, designs = designsFor(seed) }:
   barrier.finish();
   const yards = placeOutbuildings(
     box,
-    outbuildingsFor(grid, ["store", "shelter"]),
+    outbuildingsFor(density, ["store", "shelter"]),
     approaches,
     1,
     level,
@@ -161,7 +161,7 @@ export function buildHillside({ seed, model, grid, designs = designsFor(seed) }:
     return Math.abs(cx) <= radiusX && Math.abs(cz) <= radiusZ && shelf(cx, cz) === 0 ? -elevation(cx, cz) : 0;
   };
   waterfowl(box, channel(lip + 6), lip + 6, -0.7, poolDepth, wildlife);
-  const bendZ = lip + Math.max(13, 7 * grid);
+  const bendZ = lip + Math.max(13, 14 * density);
   waterfowl(box, channel(bendZ), bendZ, 0.8, poolDepth, wildlife);
 
   // Each step of the stream keeps its own flat water level.

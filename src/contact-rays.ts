@@ -23,20 +23,20 @@ const voxelTrace = `
 `;
 
 // Cover every instance batch with one occupancy volume. Landscapes keep a
-// cell no finer than a quarter of their grid scale, coarsening further when
+// cell no finer than half their voxel density, coarsening further when
 // the landscape would exceed the largest volume the GPU accepts. Thin details
 // smaller than a cell keep their ordinary raster lighting.
 export function contactRays(
   mesh: THREE.InstancedMesh<THREE.BoxGeometry, THREE.MeshLambertMaterial>,
-  grid?: number,
+  density?: number,
   maxCells = 256,
 ) {
   const bounds = new THREE.Box3().setFromObject(mesh);
   const extent = bounds.getSize(new THREE.Vector3());
   const cell =
-    grid === undefined
+    density === undefined
       ? Math.max(1 / 32, extent.length() / 48)
-      : Math.max(0.25, grid / 4, (Math.max(extent.x, extent.y, extent.z) + 4) / (maxCells - 4));
+      : Math.max(0.25, density / 2, (Math.max(extent.x, extent.y, extent.z) + 4) / (maxCells - 4));
   const width = Math.ceil(extent.x / cell) + 4;
   const height = Math.ceil(extent.y / cell) + 4;
   const depth = Math.ceil(extent.z / cell) + 4;
