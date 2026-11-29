@@ -11,7 +11,7 @@ import { outbuildingsFor, placeOutbuildings } from "./outbuildings";
 import { grassShade, palette } from "./palette";
 import { cellNoise, seededRandom, wildlifeRandom } from "./random";
 import { findSite, terraceCost } from "./sites";
-import { boundsAround, cachedLattice, groundColumns, nearestCell, terrainField } from "./terrain";
+import { boundsAround, cachedLattice, insideBounds, landColumns, nearestCell, terrainField } from "./terrain";
 import { firewood } from "./trail-details";
 import { terrainTrail } from "./trails";
 import { plantStand, treePlanter } from "./trees";
@@ -32,8 +32,9 @@ export function buildHillside({ seed, model, density, designs = designsFor(seed)
   const radiusX = model ? Math.round(30 * density) : radius,
     radiusZ = model ? Math.round(20 * density) : radius;
   const batch = voxelBatch();
+  const bounds = boundsAround(radiusX, radiusZ);
+  const land = landColumns(batch, { model, bounds, seed, dry: (x, z) => bankDistance(x, z) >= 0 });
   const { box, buildMesh } = batch;
-  const columns = groundColumns(batch);
   const plantTree = treePlanter(box, designs, seed);
   const clear = clearings();
 
@@ -174,7 +175,7 @@ export function buildHillside({ seed, model, density, designs = designsFor(seed)
       // model grows the same trees as the vista around it.
       const chance = random(),
         sapling = random() < 0.25;
-      if (Math.abs(x) > radiusX || Math.abs(z) > radiusZ) continue;
+      if (!insideBounds(bounds, x, z)) continue;
       const bank = bankDistance(x, z);
       const path = trail.height(x, z);
       const rock = bedrockHeight(x, z);
@@ -188,7 +189,7 @@ export function buildHillside({ seed, model, density, designs = designsFor(seed)
             : bank < 0
               ? palette.ground.riverbed
               : grassShade(h / 16 + 0.25 * relief(x - 29, z + 47));
-      columns.layered(x, z, h, color, rock);
+      land.cell(x, z, h, color, { bedrock: rock });
       if (bank < 0) {
         const y = shelf(x, z);
         let sheet = levels.get(y);
@@ -230,8 +231,7 @@ export function buildHillside({ seed, model, density, designs = designsFor(seed)
         }
         continue;
       }
-      if (exposed || Math.abs(x) >= radiusX - 1 || Math.abs(z) >= radiusZ - 1 || bank < 2 || clear.covers(x, z))
-        continue;
+      if (exposed || !insideBounds(bounds, x, z, 1.5) || bank < 2 || clear.covers(x, z)) continue;
       plantStand(plantTree, x, h, z, relief(x + 41, z - 67), chance, 0.35, () => sapling);
     }
   }
@@ -240,7 +240,7 @@ export function buildHillside({ seed, model, density, designs = designsFor(seed)
     chimney,
     routes: trail.routes,
     focus: new THREE.Vector3(cabinX, floor, cabinZ),
-    bounds: boundsAround(radiusX, radiusZ),
+    bounds,
     extras: [foamMesh(spray)],
     water: [
       ...Array.from(levels, ([height, sheet]) => ({ height, geometry: sheet.geometry() })),

@@ -1,7 +1,9 @@
 import { SimplexNoise } from "three/addons/math/SimplexNoise.js";
 import { palette } from "./palette";
 import { seededRandom } from "./random";
+import { besideAny } from "./cells";
 import type { Field } from "./sites";
+import { reedbed } from "./trees";
 import type { voxelBatch } from "./voxels";
 
 // Sample in world coordinates so revealing more terrain also reveals new hills.
@@ -46,10 +48,13 @@ export const boundsAround = (halfX: number, halfZ: number): Bounds => ({
   depth: 2 * halfZ + 1,
 });
 
-export function insideBounds({ x, z, width, depth }: Bounds, px: number, pz: number) {
-  const left = x - width / 2,
-    back = z - depth / 2;
-  return px > left && px < left + width && pz > back && pz < back + depth;
+// Whether a point lies inside the bounds, at least `margin` from each side.
+export function insideBounds({ x, z, width, depth }: Bounds, px: number, pz: number, margin = 0) {
+  const left = x - width / 2 + margin,
+    back = z - depth / 2 + margin,
+    span = width - 2 * margin,
+    reach = depth - 2 * margin;
+  return px > left && px < left + span && pz > back && pz < back + reach;
 }
 
 // Whether a cell lies on the outer ring of the bounds, where a rectangular
@@ -83,6 +88,45 @@ export function groundColumns({ box, terrainLayer }: ReturnType<typeof voxelBatc
     // The water over a cell's bed, where a model's edge cuts through it.
     cutWater(x: number, z: number, bed: number, level: number) {
       box(x, (bed + level) / 2, z, size, level - bed, size, palette.water.cutFace);
+    },
+  };
+}
+
+// Draw land one cell at a time: its ground column, the water a rectangular
+// model's edge cuts through, and reeds in the fresh shallows beside dry
+// ground where the scene allows them. `dry` tells whether a cell is dry land.
+export function landColumns(
+  batch: ReturnType<typeof voxelBatch>,
+  {
+    model,
+    bounds,
+    seed,
+    dry,
+  }: { model: boolean; bounds: Bounds; seed: number; dry: (x: number, z: number) => boolean },
+) {
+  const columns = groundColumns(batch);
+  return {
+    // `water` is the surface over a wet cell. A `solid` column takes the
+    // surface colour all the way down, except where a model's edge shows
+    // its layers.
+    cell(
+      x: number,
+      z: number,
+      h: number,
+      color: number,
+      {
+        water,
+        bedrock,
+        solid = false,
+        reeds = false,
+      }: { water?: number; bedrock?: number; solid?: boolean; reeds?: boolean } = {},
+    ) {
+      const rim = model && onBoundsRim(bounds, x, z);
+      if (solid && !rim) columns.solid(x, z, h, color);
+      else columns.layered(x, z, h, color, bedrock);
+      if (water === undefined) return;
+      if (rim && water > h) columns.cutWater(x, z, h, water);
+      if (reeds && water - h <= 1 && besideAny(x, z, dry)) reedbed(batch.box, x, z, h, water, seed);
     },
   };
 }

@@ -59,7 +59,7 @@ like places in the same game.
   firewood. Place them beside the activity that explains their presence.
 - Reuse `src/cottage.ts`, `src/trees.ts`, `src/water.ts`, the seeded streams
   in `src/random.ts` and the instancing and placement helpers in
-  `src/voxels.ts`. Build terrain with the cached lattice and ground columns in
+  `src/voxels.ts`. Build terrain with the cached lattice and ground and land columns in
   `src/terrain.ts`, choose sites with `src/sites.ts`, and lay fields, falls
   and woodland with `farmland`, `src/falls.ts` and `plantStand`. Register each
   placed feature with the scene's `clearings` so the woodland keeps clear of
