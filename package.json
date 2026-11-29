@@ -8,6 +8,7 @@
     "preview": "vite preview",
     "wallpaper:mac": "node scripts/update-wallpaper.ts",
     "check": "node scripts/check-scenes.ts",
+    "smoke": "node scripts/smoke-test.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
