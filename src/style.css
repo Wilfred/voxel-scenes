@@ -136,6 +136,18 @@ header a,
 .asset-grid figcaption {
   padding-top: 0.35rem;
 }
+.asset-grid .dimensions {
+  display: block;
+  font-size: 0.85rem;
+  color: #5b6b60;
+}
+/* Leave a strip beside the models where a touch scrolls the page. */
+@media (max-width: 40rem) {
+  .asset-grid {
+    margin-inline-end: 25%;
+    row-gap: 1.5rem;
+  }
+}
 
 .wallpaper {
   position: fixed;

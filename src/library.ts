@@ -14,6 +14,19 @@ import { firewood, footbridge, pier, shoreStairs, waypost } from "./trail-detail
 import { reedbed, treeStudy, type Species } from "./trees";
 import { voxelBatch, type Box } from "./voxels";
 
+const defaultYaw = 0.5,
+  defaultPitch = 0.35;
+// Models turned by hand ease back to the shared view after this pause.
+const settleDelay = 4000,
+  settleDuration = 900;
+// One world unit is two metres; the ground grid has one-metre squares.
+const metresPerUnit = 2;
+
+function metres(units: number) {
+  const value = units * metresPerUnit;
+  return `${value < 10 ? Number(value.toFixed(1)) : Math.round(value)} m`;
+}
+
 type Asset = { name: string; draw: (box: Box) => void };
 
 function trees(species: Species): Asset[] {
@@ -23,6 +36,18 @@ function trees(species: Species): Asset[] {
       treeStudy(box, species, index);
     },
   }));
+}
+
+function groundGrid(bounds: THREE.Box3, reach: number) {
+  const cell = 1 / metresPerUnit;
+  const cells = 2 * Math.ceil(reach / cell);
+  const grid = new THREE.GridHelper(cells * cell, cells, 0x8f9c86, 0x8f9c86);
+  const material = grid.material as THREE.LineBasicMaterial;
+  material.transparent = true;
+  material.opacity = 0.55;
+  const center = bounds.getCenter(new THREE.Vector3());
+  grid.position.set(Math.round(center.x / cell) * cell, bounds.min.y - 0.002, Math.round(center.z / cell) * cell);
+  return grid;
 }
 
 function library(renderer: THREE.WebGLRenderer) {
@@ -61,15 +86,20 @@ function library(renderer: THREE.WebGLRenderer) {
       const mesh = buildMesh();
       contactRays(mesh);
       const bounds = new THREE.Box3().setFromObject(mesh);
-      return { name, mesh, sphere: bounds.getBoundingSphere(new THREE.Sphere()) };
+      return { name, mesh, bounds, sphere: bounds.getBoundingSphere(new THREE.Sphere()) };
     });
     const familyRadius = Math.max(...models.map(model => model.sphere.radius));
 
-    for (const { name, mesh, sphere } of models) {
+    for (const { name, mesh, bounds, sphere } of models) {
       const figure = document.createElement("figure");
       const canvas = document.createElement("canvas");
       const caption = document.createElement("figcaption");
-      caption.textContent = name;
+      const size = bounds.getSize(new THREE.Vector3());
+      const dimensions = document.createElement("span");
+      dimensions.className = "dimensions";
+      dimensions.textContent = `${metres(size.y)} tall · ${metres(Math.max(size.x, size.z))} across`;
+      caption.append(name, dimensions);
+      const ground = groundGrid(bounds, (sameScale ? familyRadius : sphere.radius) * 1.6);
       canvas.tabIndex = 0;
       canvas.setAttribute("aria-label", name);
       canvas.setAttribute("aria-describedby", "instructions");
@@ -78,8 +108,11 @@ function library(renderer: THREE.WebGLRenderer) {
       figure.append(canvas, caption);
       grid.append(figure);
       const context = canvas.getContext("2d")!;
-      let yaw = 0.5,
-        pitch = 0.35;
+      let yaw = defaultYaw,
+        pitch = defaultPitch;
+      let settleTimer = 0,
+        settleFrame = 0,
+        held = false;
       function render() {
         const radius = (sameScale ? familyRadius : sphere.radius) * 1.04;
         const horizontal = Math.cos(pitch);
@@ -93,15 +126,38 @@ function library(renderer: THREE.WebGLRenderer) {
         camera.right = (radius * 4) / 3;
         camera.left = -camera.right;
         camera.updateProjectionMatrix();
-        scene.add(mesh);
+        scene.add(mesh, ground);
         renderer.render(scene, camera);
         context.drawImage(renderer.domElement, 0, 0);
-        scene.remove(mesh);
+        scene.remove(mesh, ground);
+      }
+      function settle() {
+        if (held) {
+          settleTimer = setTimeout(settle, settleDelay);
+          return;
+        }
+        // Return by the shorter way round rather than unwinding every turn.
+        const fromYaw = defaultYaw + THREE.MathUtils.euclideanModulo(yaw - defaultYaw + Math.PI, 2 * Math.PI) - Math.PI;
+        const fromPitch = pitch;
+        const duration = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : settleDuration;
+        const start = performance.now();
+        function step(now: number) {
+          const t = duration ? Math.min((now - start) / duration, 1) : 1;
+          const eased = t * t * (3 - 2 * t);
+          yaw = THREE.MathUtils.lerp(fromYaw, defaultYaw, eased);
+          pitch = THREE.MathUtils.lerp(fromPitch, defaultPitch, eased);
+          render();
+          settleFrame = t < 1 ? requestAnimationFrame(step) : 0;
+        }
+        settleFrame = requestAnimationFrame(step);
       }
       function rotate(dx: number, dy: number) {
+        cancelAnimationFrame(settleFrame);
+        clearTimeout(settleTimer);
         yaw += dx;
         pitch = THREE.MathUtils.clamp(pitch + dy, -1.45, 1.45);
         render();
+        settleTimer = setTimeout(settle, settleDelay);
       }
       let lastX = 0,
         lastY = 0;
@@ -110,6 +166,10 @@ function library(renderer: THREE.WebGLRenderer) {
         lastX = e.clientX;
         lastY = e.clientY;
         canvas.setPointerCapture(e.pointerId);
+        held = true;
+      };
+      canvas.onlostpointercapture = () => {
+        held = false;
       };
       canvas.onpointermove = e => {
         if (!canvas.hasPointerCapture(e.pointerId)) return;
