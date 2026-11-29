@@ -14,6 +14,13 @@ const { Matrix4, Color } = await load("three");
 
 const hashOnly = process.argv.includes("--hash");
 const seeds = [dailySeed(new Date(2026, 10, 22)), ...Array.from({ length: 11 }, (_, i) => 1000 + i * 7919)];
+// The default density across every seed, and in-between slider positions,
+// where positions scaled by the density fall between terrain cells, on a few.
+const sweeps = [
+  { density: 1, seeds },
+  { density: 0.75, seeds: seeds.slice(0, 2) },
+  { density: 1.25, seeds: seeds.slice(0, 2) },
+];
 const failures: string[] = [];
 
 function instances(mesh: THREE.InstancedMesh, visit: (matrix: number[], color: number) => void) {
@@ -30,37 +37,39 @@ function instances(mesh: THREE.InstancedMesh, visit: (matrix: number[], color: n
   });
 }
 
-for (const [name, scene] of Object.entries(scenes)) {
-  for (const seed of seeds) {
-    for (const model of [false, true]) {
-      const label = `${name} seed ${seed} ${model ? "model" : "vista"}`;
-      let landscape: Generated;
-      try {
-        landscape = scene.generate({ seed, model, density: 1 });
-      } catch (error) {
-        failures.push(`${label}: generation failed: ${error}`);
-        continue;
-      }
-      const hash = createHash("sha256");
-      let count = 0;
-      instances(landscape.mesh, (m, color) => {
-        hash.update(new Float64Array([...m, color]));
-        count++;
-        if (!m.every(Number.isFinite)) failures.push(`${label}: instance ${count} has a non-finite transform`);
-      });
-      if (hashOnly) {
-        console.log(label, count, hash.digest("hex").slice(0, 16));
-        continue;
-      }
-      // Walkers climb at most one terrain layer between neighbouring treads.
-      for (const route of landscape.routes) {
-        for (let i = 1; i < route.length; i++) {
-          const a = route[i - 1],
-            b = route[i];
-          const step = Math.abs(a.x - b.x) + Math.abs(a.z - b.z);
-          if (step > 1 || Math.abs(a.y - b.y) > 0.5) {
-            failures.push(`${label}: route jumps from (${a.x}, ${a.y}, ${a.z}) to (${b.x}, ${b.y}, ${b.z})`);
-            break;
+for (const { density, seeds } of sweeps) {
+  for (const [name, scene] of Object.entries(scenes)) {
+    for (const seed of seeds) {
+      for (const model of [false, true]) {
+        const label = `${name} seed ${seed} ${model ? "model" : "vista"}${density === 1 ? "" : ` density ${density}`}`;
+        let landscape: Generated;
+        try {
+          landscape = scene.generate({ seed, model, density });
+        } catch (error) {
+          failures.push(`${label}: generation failed: ${error}`);
+          continue;
+        }
+        const hash = createHash("sha256");
+        let count = 0;
+        instances(landscape.mesh, (m, color) => {
+          hash.update(new Float64Array([...m, color]));
+          count++;
+          if (!m.every(Number.isFinite)) failures.push(`${label}: instance ${count} has a non-finite transform`);
+        });
+        if (hashOnly) {
+          console.log(label, count, hash.digest("hex").slice(0, 16));
+          continue;
+        }
+        // Walkers climb at most one terrain layer between neighbouring treads.
+        for (const route of landscape.routes) {
+          for (let i = 1; i < route.length; i++) {
+            const a = route[i - 1],
+              b = route[i];
+            const step = Math.abs(a.x - b.x) + Math.abs(a.z - b.z);
+            if (step > 1 || Math.abs(a.y - b.y) > 0.5) {
+              failures.push(`${label}: route jumps from (${a.x}, ${a.y}, ${a.z}) to (${b.x}, ${b.y}, ${b.z})`);
+              break;
+            }
           }
         }
       }
@@ -72,4 +81,7 @@ if (failures.length) {
   console.error(failures.join("\n"));
   process.exit(1);
 }
-if (!hashOnly) console.log(`Checked ${Object.keys(scenes).length} scenes across ${seeds.length} seeds.`);
+if (!hashOnly)
+  console.log(
+    `Checked ${Object.keys(scenes).length} scenes across ${seeds.length} seeds at densities ${sweeps.map(s => s.density).join(", ")}.`,
+  );
