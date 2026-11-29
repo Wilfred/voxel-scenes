@@ -4,9 +4,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && tsc --noEmit -p scripts && vite build",
+    "build": "tsc --noEmit && tsc --noEmit -p scripts && vite build && vite build --config scripts/wallpaper.config.ts",
     "preview": "vite preview",
-    "wallpaper:mac": "node scripts/update-wallpaper.ts",
+    "wallpaper": "node scripts/wallpaper.ts",
     "check": "node scripts/check-scenes.ts",
     "smoke": "node scripts/smoke-test.ts",
     "format": "prettier --write .",
