@@ -134,7 +134,7 @@ export function buildWoods({ seed, model, density, designs = designsFor(seed) }:
     .filter(p => Math.abs(p.x - centreX) < 30 * density && Math.abs(p.z - centreZ) < 20 * density);
   const yards = placeOutbuildings(
     box,
-    outbuildingsFor(density, ["shelter", "store"], [1.5, 1.5]),
+    outbuildingsFor(density, ["shelter", "store"]),
     tracks,
     1,
     level,
