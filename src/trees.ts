@@ -299,7 +299,8 @@ export function standDensity(cover: number) {
   return cover < edge ? 0.003 : Math.min(0.5, 0.05 + 0.9 * (cover - edge));
 }
 
-export function treePlanter(box: Box, voxel: number, designs: Designs, seed = 0) {
+// With `snow`, fresh snow lies on every tier of each crown.
+export function treePlanter(box: Box, voxel: number, designs: Designs, seed = 0, snow = false) {
   type CrownBox = { x: number; y: number; z: number; width: number; height: number; depth: number };
   const stands = new Map<string, CrownBox[]>();
   const adultRoots = new Set<string>();
@@ -377,6 +378,14 @@ export function treePlanter(box: Box, voxel: number, designs: Designs, seed = 0)
       const at = [cx + part.x * voxel, ground + part.y * voxel, cz + part.z * voxel] as const;
       if (part.round) tier(box, ...at, part, voxel);
       else box(...at, part.width * voxel, part.height * voxel, part.depth * voxel, part.color);
+      // Snow settles on the top of each tier on the half-course, short of its edges.
+      if (snow && part.part !== "trunk" && part.width > 1) {
+        const [width, depth] = [part.width, part.depth].map(w => Math.max(1, w - 2));
+        const cap = { ...part, width, depth, height: 0.5, color: palette.ground.snow };
+        const capAt = [at[0], at[1] + (part.height / 2 + 0.25) * voxel, at[2]] as const;
+        if (part.round) tier(box, ...capAt, cap, voxel);
+        else box(...capAt, width * voxel, cap.height * voxel, depth * voxel, cap.color);
+      }
     }
   };
 }
