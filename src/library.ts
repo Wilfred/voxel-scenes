@@ -23,11 +23,6 @@ const settleDelay = 4000,
 // One world unit is two metres; the ground grid has one-metre squares.
 const metresPerUnit = 2;
 
-function metres(units: number) {
-  const value = units * metresPerUnit;
-  return `${value < 10 ? Number(value.toFixed(1)) : Math.round(value)} m`;
-}
-
 type Asset = { name: string; draw: (box: Box) => void };
 
 function trees(species: Species): Asset[] {
@@ -95,15 +90,10 @@ function library(renderer: THREE.WebGLRenderer) {
       const figure = document.createElement("figure");
       const canvas = document.createElement("canvas");
       const caption = document.createElement("figcaption");
-      const size = bounds.getSize(new THREE.Vector3());
-      const dimensions = document.createElement("span");
-      dimensions.className = "dimensions";
-      dimensions.textContent = `${metres(size.y)} tall · ${metres(Math.max(size.x, size.z))} across`;
-      caption.append(name, dimensions);
+      caption.textContent = name;
       const ground = groundGrid(bounds, (sameScale ? familyRadius : sphere.radius) * 1.6);
       canvas.tabIndex = 0;
       canvas.setAttribute("aria-label", name);
-      canvas.setAttribute("aria-describedby", "instructions");
       canvas.width = 480;
       canvas.height = 360;
       figure.append(canvas, caption);
@@ -194,11 +184,11 @@ function library(renderer: THREE.WebGLRenderer) {
     }
   }
 
-  section("pines", "Pines · adult and sapling", trees("pine"));
-  section("broadleaf", "Broadleaf trees · adult and sapling", trees("broadleaf"));
-  section("palms", "Palms · adult and sapling", trees("palm"));
-  section("tropical", "Tropical trees · adult and sapling", trees("tropical"));
-  section("shrubs", "Shrubs · adult and young", trees("shrub"));
+  section("pines", "Pines", trees("pine"));
+  section("broadleaf", "Broadleaf trees", trees("broadleaf"));
+  section("palms", "Palms", trees("palm"));
+  section("tropical", "Tropical trees", trees("tropical"));
+  section("shrubs", "Shrubs", trees("shrub"));
   section("water-plants", "Water plants", [{ name: "Reed clump", draw: box => reedbed(box, 0, 0, -0.5, 0, 0, 1) }]);
   section(
     "cottages",
@@ -272,6 +262,6 @@ if (context) {
   renderer.setSize(480, 360, false);
   library(renderer);
 } else {
-  document.querySelector("#instructions")!.textContent =
+  document.querySelector("#collection")!.textContent =
     "Viewing the models requires WebGL 2. Check that hardware acceleration is enabled.";
 }

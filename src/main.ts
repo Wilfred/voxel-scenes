@@ -136,7 +136,7 @@ if (!context) {
     surface.eye.value.copy(camera.position).sub(orbit.target).normalize();
     if (!frame) frame = requestAnimationFrame(draw);
   });
-  const zoomLevels = [0.5, 0.67, 0.8, 1, 1.25, 1.5, 2, 2.5, 3];
+  const zoomLevels = [0.5, 0.67, 0.8, 1, 1.25, 1.5, 2, 2.5, 3, 4];
   const defaultZoom = zoomLevels.indexOf(1);
   let zoomIndex = defaultZoom;
   const zoomIn = document.querySelector<HTMLButtonElement>("#zoom-in")!;
