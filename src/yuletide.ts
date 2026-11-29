@@ -180,7 +180,9 @@ export function buildYuletide({ seed, model, density, designs = designsFor(seed)
       if (pondEdge(x, z) < 0.5) continue;
       // Snowy firs fill the hills round the dell, thinning toward the cottage.
       const home = Math.hypot(x - cabinX, z - cabinZ);
-      const cover = relief(x + 41, z - 67) + 0.35 * THREE.MathUtils.smoothstep(home, 8, 30) - 0.15;
+      // An open snowfield runs down past the pond toward the camera.
+      const field = 0.5 * Math.exp(-((x - pond.x) ** 2 / 200 + (z - pond.z - 8) ** 2 / 120));
+      const cover = relief(x + 41, z - 67) + 0.35 * THREE.MathUtils.smoothstep(home, 8, 30) - 0.15 - field;
       if (chance < standDensity(cover)) plantTree(x, h, z, "pine", sapling);
     }
   }
