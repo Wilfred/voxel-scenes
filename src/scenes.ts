@@ -54,7 +54,12 @@ type Scene = {
   build: (options: Options) => Landscape;
 };
 
-function islandScene(name: string, description: string, kind: IslandKind): Scene {
+function islandScene(
+  name: string,
+  description: string,
+  kind: IslandKind,
+  deepWater: number = palette.water.sea,
+): Scene {
   return {
     name,
     description,
@@ -69,7 +74,7 @@ function islandScene(name: string, description: string, kind: IslandKind): Scene
         vistaSeaExtent: island.seaExtent,
         sea: true,
         coastal: true,
-        deepWater: palette.water.sea,
+        deepWater,
         focus: model ? new THREE.Vector3() : new THREE.Vector3(0, 1, 0),
         facade: island.facadeAngle,
         modelTarget: new THREE.Vector3(0, -3, 0),
@@ -95,6 +100,12 @@ export const scenes: Record<string, Scene> = {
     "lagoon",
   ),
   isles: islandScene("Isles", "A chain of wooded islets joined by a sand spit, with a cottage on the largest", "isles"),
+  skerries: islandScene(
+    "Skerries",
+    "A snowy, rocky island among skerries and drifting sea ice, with penguins on the shore and a cottage above the landing",
+    "skerries",
+    palette.water.polar,
+  ),
   woods: {
     name: "Woods",
     description: "A stream winding through woodland with a timber footbridge",

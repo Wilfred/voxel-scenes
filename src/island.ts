@@ -6,6 +6,7 @@ import { pier, shoreStairs } from "./trail-details";
 import { designsFor } from "./designs";
 import { findSite } from "./sites";
 import { gullsInFlight, waterfowl } from "./ducks";
+import { penguinColony } from "./penguins";
 import { dinghyOffshore, mooredBoat } from "./boats";
 import { grassShade, palette } from "./palette";
 import { depthTexture } from "./water";
@@ -143,7 +144,8 @@ export function buildIsland(
   // Shallows clear enough to see the bed show it as stepped voxels. Deeper
   // water hides a smooth floor beneath.
   const shelfDepth = 3.5;
-  const wetSand = new THREE.Color(palette.ground.sand);
+  // Rocky shores shelve through stone rather than sand.
+  const wetSand = new THREE.Color(shape.polar ? palette.ground.stone : palette.ground.sand);
   const silt = new THREE.Color(palette.ground.silt);
   const bedColor = new THREE.Color();
   const patches = (x: number, z: number) => Math.sin(x * 0.8 + shape.phase) * Math.sin(z * 0.64 + x * 0.24);
@@ -151,7 +153,7 @@ export function buildIsland(
     const t = THREE.MathUtils.clamp(-y / 7 + patches(x, z) * 0.13, 0, 1);
     return bedColor.copy(wetSand).lerp(silt, steps ? Math.round(t * steps) / steps : t);
   }
-  const plantTree = treePlanter(box, treeVoxel, designs, seed);
+  const plantTree = treePlanter(box, treeVoxel, designs, seed, shape.polar);
 
   // Follow a walkable contour inland from the shore stairs before looking
   // for a loft site. The selected approach becomes the path to its door.
@@ -195,12 +197,20 @@ export function buildIsland(
     (x, z) => Math.hypot(x - centreX, z - centreZ) > 2.5 && !stairs.has(x + "," + z),
   );
   const snap = (v: number) => Math.round(v * 2) / 2;
+  const floeTop = 0.25;
   const yard = villageYard(
     box,
     (x, z) => height(snap(x), snap(z)) + unit,
     (x, z) => Math.hypot(x - centreX, z - centreZ) > 2.5 && !stairs.has(snap(x) + "," + snap(z)) && !yards.near(x, z),
   );
   yard.place(creel, shore.x, shore.z, 0.32);
+  const isSteep = (x: number, z: number, h: number) =>
+    [
+      [unit, 0],
+      [-unit, 0],
+      [0, unit],
+      [0, -unit],
+    ].some(([dx, dz]) => Math.abs(height(x + dx, z + dz) - h) > unit);
   const landX = Math.ceil(21 * grid),
     landZ = Math.ceil(14 * grid);
   // Survey the shallow shelf across the depth map so its steps
@@ -221,18 +231,31 @@ export function buildIsland(
       // supports fill those columns down to the same base as the terrain.
       if (stairs.has(x + "," + z)) continue;
       const top = h + unit;
-      const soilTop = h >= 1 ? h : top;
-      base(
-        x,
-        (soilTop - unit) / 2,
-        z,
-        unit,
-        soilTop + unit,
-        unit,
-        h < 1 ? (yards.paths.has(x + "," + z) ? palette.ground.path : palette.ground.sand) : palette.ground.stone,
-      );
-      if (h < 1 && !(shape.beachTrees && h > 0)) continue;
-      if (h >= 1)
+      if (shape.polar) {
+        // Snow lies on level rock; cliffs and the tideline stay bare.
+        base(x, (h - unit) / 2, z, unit, h + unit, unit, palette.ground.stone);
+        const bare = h < unit || isSteep(x, z, h) || relief(3 * x + 71, 3 * z - 19) > 0.4;
+        const surface = yards.paths.has(x + "," + z)
+          ? palette.ground.path
+          : bare
+            ? palette.ground.stone
+            : palette.ground.snow;
+        ground(x, top - unit / 2, z, unit, unit, unit, surface);
+        if (h < 1) continue;
+      } else {
+        const soilTop = h >= 1 ? h : top;
+        base(
+          x,
+          (soilTop - unit) / 2,
+          z,
+          unit,
+          soilTop + unit,
+          unit,
+          h < 1 ? (yards.paths.has(x + "," + z) ? palette.ground.path : palette.ground.sand) : palette.ground.stone,
+        );
+        if (h < 1 && !(shape.beachTrees && h > 0)) continue;
+      }
+      if (h >= 1 && !shape.polar)
         ground(
           x,
           top - unit / 2,
@@ -340,6 +363,47 @@ export function buildIsland(
     box(x, y, z, size, size * 0.7, size * 0.8, palette.ground.stone);
   }
   const landing = { x: end.x + pierX, z: end.z + pierZ };
+  // Sea ice drifts in floes across the open water, clear of the land and
+  // the landing. Each floe is a ragged disc of whole terrain cells.
+  const floes = new Set<string>();
+  const floeCells: { x: number; z: number }[] = [];
+  if (shape.polar) {
+    const ice = terrainLayer();
+    const spanX = model ? bounds.width / 2 - 1 : 24 * grid,
+      spanZ = model ? bounds.depth / 2 - 1 : 18 * grid;
+    const target = Math.round(9 * grid);
+    for (let attempt = 0, count = 0; attempt < 30 * target && count < target; attempt++) {
+      const cx = Math.round(((random() * 2 - 1) * spanX) / unit) * unit;
+      const cz = Math.round(((random() * 2 - 1) * spanZ) / unit) * unit;
+      const radius = 0.75 + random() * random() * 2.5;
+      const turn = random() * Math.PI * 2;
+      const cells: { x: number; z: number }[] = [];
+      for (let z = cz - radius; z <= cz + radius; z += unit)
+        for (let x = cx - radius; x <= cx + radius; x += unit) {
+          const angle = Math.atan2(z - cz, x - cx);
+          const edge = radius * (1 + 0.2 * Math.sin(3 * angle + turn) + 0.12 * Math.cos(5 * angle - turn));
+          if (Math.hypot(x - cx, z - cz) <= edge) cells.push({ x, z });
+        }
+      const clear = ({ x, z }: { x: number; z: number }) =>
+        Math.abs(x) <= spanX &&
+        Math.abs(z) <= spanZ &&
+        [-1, 0, 1].every(i =>
+          [-1, 0, 1].every(
+            j => !floes.has(x + i * unit + "," + (z + j * unit)) && naturalHeight(x + 2 * i, z + 2 * j) < -1,
+          ),
+        ) &&
+        Math.hypot(x - landing.x, z - landing.z) > 4 &&
+        Math.hypot(x - end.x, z - end.z) > 4;
+      if (cells.length < 4 || !cells.every(clear)) continue;
+      count++;
+      for (const cell of cells) {
+        floes.add(cell.x + "," + cell.z);
+        floeCells.push(cell);
+        ice(cell.x, floeTop - 0.25, cell.z, unit, 0.5, unit, palette.ground.ice);
+      }
+    }
+  }
+  const onFloe = (x: number, z: number) => floes.has(snap(x) + "," + snap(z));
   const home = { x: centreX, z: centreZ };
   const awayFromHome = (x: number, z: number, distance: number) => Math.hypot(x - home.x, z - home.z) > distance;
   const inFrame = (x: number, z: number, margin: number) =>
@@ -363,7 +427,12 @@ export function buildIsland(
     raft.z,
     -0.45,
     (x, z) => {
-      if (Math.abs(x) >= bounds.width / 2 || Math.abs(z) >= bounds.depth / 2 || stairs.has(snap(x) + "," + snap(z)))
+      if (
+        Math.abs(x) >= bounds.width / 2 ||
+        Math.abs(z) >= bounds.depth / 2 ||
+        stairs.has(snap(x) + "," + snap(z)) ||
+        onFloe(x, z)
+      )
         return 0;
       return -naturalHeight(snap(x), snap(z));
     },
@@ -374,7 +443,8 @@ export function buildIsland(
   // Boats and gulls in flight draw from their own stream so they leave
   // the landscape and the other wildlife in place.
   const harbour = seededRandom(seed ^ 0x3c6ef372);
-  const sounding = (x: number, z: number) => (model && !inFrame(x, z, 1) ? 0 : -naturalHeight(snap(x), snap(z)));
+  const sounding = (x: number, z: number) =>
+    (model && !inFrame(x, z, 1)) || onFloe(x, z) ? 0 : -naturalHeight(snap(x), snap(z));
   const moored = mooredBoat(box, landing, [pierX, pierZ], sounding);
   const halfWidth = bounds.width / 2 - 2,
     halfDepth = bounds.depth / 2 - 2;
@@ -413,7 +483,10 @@ export function buildIsland(
     frame,
     (x, z) => naturalHeight(snap(x), snap(z)),
     (x, z) => {
-      if (!land(x, z) || !awayFromHome(x, z, 5 * grid) || Math.hypot(x - raft.x, z - raft.z) < 8 * grid) return 0;
+      if (!awayFromHome(x, z, 5 * grid) || Math.hypot(x - raft.x, z - raft.z) < 8 * grid) return 0;
+      // Over snow, gulls show better against the dark sea.
+      if (shape.polar) return land(x, z) || !inFrame(x, z, 2) ? 0 : 0.3 + facing(x, z);
+      if (!land(x, z)) return 0;
       if (!mainland(x, z)) return 0;
       const distance = Math.min(1, Math.hypot(x - home.x, z - home.z) / (20 * grid));
       return (0.3 + facing(x, z)) * distance * distance;
@@ -421,6 +494,64 @@ export function buildIsland(
     harbour,
     2,
   );
+  if (shape.polar) {
+    // Penguins gather on level snow by the water and out on the floes,
+    // clear of the cottage, its landing and the floating gulls. A second,
+    // smaller group stands well away from the first.
+    const shelf = (x: number, z: number) => {
+      if (onFloe(x, z)) {
+        const inner = [
+          [unit, 0],
+          [-unit, 0],
+          [0, unit],
+          [0, -unit],
+        ].every(([dx, dz]) => onFloe(x + dx, z + dz));
+        return inner ? 1.5 : 0;
+      }
+      const cx = snap(x),
+        cz = snap(z),
+        h = height(cx, cz);
+      if (h < unit || h > 1 || isSteep(cx, cz, h) || stairs.has(cx + "," + cz) || yards.paths.has(cx + "," + cz))
+        return 0;
+      if (yard.near(x, z, 1.25) || yards.near(x, z)) return 0;
+      // Stay within a short waddle of the water.
+      let wet = false;
+      for (let k = 0; k < 8 && !wet; k++) {
+        const angle = (k / 8) * Math.PI * 2;
+        wet = height(snap(x + 1.5 * Math.cos(angle)), snap(z + 1.5 * Math.sin(angle))) < 0;
+      }
+      return wet ? 1 : 0;
+    };
+    const habitat = (x: number, z: number) =>
+      inFrame(x, z, 1) &&
+      awayFromHome(x, z, 6 * grid) &&
+      Math.hypot(x - landing.x, z - landing.z) > 4 &&
+      Math.hypot(x - raft.x, z - raft.z) > 3
+        ? shelf(x, z) * (0.02 + inView(x, z) ** 2)
+        : 0;
+    // The vista and model cameras stand off the cottage facade by the same
+    // bearing (src/main.ts); favour the side of the island they look at.
+    const cameraX = Math.sin(facadeAngle + Math.atan2(16, 40)),
+      cameraZ = Math.cos(facadeAngle + Math.atan2(16, 40));
+    const inView = (x: number, z: number) =>
+      Math.max(0, ((x - home.x) * cameraX + (z - home.z) * cameraZ) / Math.hypot(x - home.x, z - home.z) + 0.3);
+    const standing = (x: number, z: number) => (onFloe(x, z) ? floeTop : height(snap(x), snap(z)) + unit);
+    const area = { left: -bounds.width / 2, right: bounds.width / 2, back: -bounds.depth / 2, front: bounds.depth / 2 };
+    // Most of the birds turn their white fronts toward the camera.
+    const towardCamera = Math.atan2(-cameraZ, cameraX);
+    const colony = penguinColony(box, area, habitat, standing, wildlife, 7 + Math.floor(wildlife() * 4), towardCamera);
+    const first = colony[0];
+    if (first)
+      penguinColony(
+        box,
+        area,
+        (x, z) => (Math.hypot(x - first.x, z - first.z) > 8 * grid ? habitat(x, z) : 0),
+        standing,
+        wildlife,
+        2 + Math.floor(wildlife() * 3),
+        towardCamera,
+      );
+  }
   const depth = { texture: depthTexture(samples, resolution), extent: depthExtent };
 
   if (model) {

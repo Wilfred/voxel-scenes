@@ -44,7 +44,8 @@ type Part = {
   width: number;
   height: number;
   depth: number;
-  part: "trunk" | "leaf" | "tip" | "fruit";
+  // Dead fronds hang as a pale skirt below a fan palm's head.
+  part: "trunk" | "leaf" | "tip" | "fruit" | "dead";
   round?: boolean;
 };
 
@@ -67,6 +68,8 @@ function frond(parts: Part[], top: [number, number], y: number, dx: number, dz: 
 }
 
 // A trunk of one voxel, stepping sideways at each listed height to lean.
+// Bends close together near the ground and further apart above draw a
+// trunk that leans out at its foot and curves back up toward the crown.
 function palmTrunk(parts: Part[], height: number, lean: number[]): [number, number] {
   let x = 0,
     bottom = 0;
@@ -92,18 +95,43 @@ const diagonal = [
   [-1, -1],
 ];
 
-function palmCrown(parts: Part[], top: [number, number], y: number, long: number[], short: number[], nuts: boolean) {
+// A rosette of fronds round a heart leaf: `long` fronds point along the
+// axes and `short` ones along the diagonals, each listing its drop per step.
+function palmCrown(parts: Part[], top: [number, number], y: number, long: number[], short: number[]) {
   parts.push({ x: top[0], y: y + 0.5, z: top[1], width: 3, height: 1, depth: 3, part: "leaf" });
   parts.push({ x: top[0], y: y + 1.5, z: top[1], width: 1, height: 1, depth: 1, part: "tip" });
   for (const [dx, dz] of cardinal) frond(parts, top, y, dx, dz, long);
   for (const [dx, dz] of diagonal) frond(parts, top, y, dx, dz, short);
-  if (nuts)
-    for (const [dx, dz] of [
-      [1, 0],
-      [0, 1],
-      [-1, 0],
-    ])
-      parts.push({ x: top[0] + dx, y: y - 0.5, z: top[1] + dz, width: 1, height: 1, depth: 1, part: "fruit" });
+}
+
+// Coconuts hang in heavy bunches round the top of the trunk, below the
+// frond bases: a block of nuts two voxels deep with a smaller cluster
+// hanging below.
+function coconuts(parts: Part[], top: [number, number], y: number) {
+  parts.push({ x: top[0], y: y - 1, z: top[1], width: 3, height: 2, depth: 3, part: "fruit" });
+  for (const [w, d] of [
+    [3, 1],
+    [1, 3],
+  ])
+    parts.push({ x: top[0], y: y - 2.5, z: top[1], width: w, height: 1, depth: d, part: "fruit" });
+}
+
+// A fan palm's leaf is a stiff, round fan on a bare stalk: a frond whose
+// last step spreads three voxels across.
+function fan(parts: Part[], y: number, dx: number, dz: number, fall: number[]) {
+  frond(parts, [0, 0], y, dx, dz, fall);
+  const step = fall.length + 1;
+  const drop = fall[fall.length - 1];
+  for (const side of [-1, 1])
+    parts.push({
+      x: dx * step + dz * side,
+      y: y + 0.5 - drop,
+      z: dz * step + dx * side,
+      width: 1,
+      height: 1,
+      depth: 1,
+      part: "tip",
+    });
 }
 
 // Banana leaves are long paddles two voxels wide that arch out and down.
@@ -130,31 +158,49 @@ type Builder = (sapling: boolean) => Part[];
 // prettier-ignore
 const freeForms: Record<"palm" | "tropical" | "shrub", (Builder | [Profile, Profile])[]> = {
   palm: [
-    // Coconut palm: a tall, leaning trunk under drooping fronds and nuts.
+    // Coconut palm: a slender trunk curving up from a leaning foot to a
+    // full, fountain-shaped crown. Its upper fronds arch out and its lower
+    // ones droop well below the bunches of golden nuts round the trunk top.
     sapling => {
       const parts: Part[] = [];
-      const top = palmTrunk(parts, sapling ? 4 : 13, sapling ? [] : [5, 10]);
-      palmCrown(parts, top, sapling ? 4 : 13, sapling ? [0, 1] : [0, 0, 1, 2], sapling ? [1] : [0, 1, 2], !sapling);
+      const height = sapling ? 6 : 14;
+      const top = palmTrunk(parts, height, sapling ? [3] : [2, 4, 7, 11]);
+      if (!sapling) for (const [w, d] of [[3, 1], [1, 3]]) parts.push({ x: 0, y: 0.5, z: 0, width: w, height: 1, depth: d, part: "trunk" });
+      palmCrown(parts, top, height, sapling ? [-1, 0, 1] : [-1, -2, -2, -1, 0, 2], sapling ? [0, 1, 2] : [-1, -1, 0, 1, 3]);
+      if (!sapling) coconuts(parts, top, height);
       return parts;
     },
-    // Royal palm: a straight trunk, a green crownshaft and arching fronds.
+    // Royal palm: a tall, straight trunk, a smooth, paler crownshaft and a
+    // plume of fronds that rise before they arch over. Old fronds drop
+    // cleanly, so nothing hangs below the crownshaft.
     sapling => {
       const parts: Part[] = [];
-      const height = sapling ? 4 : 12;
+      const height = sapling ? 3 : 12;
+      const shaft = sapling ? 2 : 3;
       palmTrunk(parts, height, []);
-      if (!sapling) parts.push({ x: 0, y: height + 1, z: 0, width: 1, height: 2, depth: 1, part: "leaf" });
-      palmCrown(parts, [0, 0], sapling ? height : height + 2, sapling ? [0, 1] : [-1, 0, 1, 2, 3], sapling ? [1] : [0, 1, 2], false);
+      parts.push({ x: 0, y: height + shaft / 2, z: 0, width: 1, height: shaft, depth: 1, part: "tip" });
+      const crown = height + shaft;
+      palmCrown(parts, [0, 0], crown, sapling ? [-2, -1, 0] : [-3, -2, -1, 0, 1, 2], sapling ? [-1, 0] : [-2, -1, 0, 1, 2]);
       return parts;
     },
-    // Fan palm: a short, stout trunk with a full, upright head.
+    // Fan palm: a round head of stiff fans, the lowest turned down, over a
+    // pale skirt of dead fronds hanging against the trunk.
     sapling => {
       const parts: Part[] = [];
-      const height = sapling ? 2 : 6;
+      const height = sapling ? 1 : 10;
       parts.push({ x: 0, y: height / 2, z: 0, width: 1, height, depth: 1, part: "trunk" });
+      if (!sapling) parts.push({ x: 0, y: height - 2, z: 0, width: 3, height: 4, depth: 3, part: "dead" });
       parts.push({ x: 0, y: height + 1, z: 0, width: 3, height: 2, depth: 3, part: "leaf" });
-      for (const [dx, dz] of [...cardinal, ...diagonal])
-        frond(parts, [0, 0], height + 2, dx, dz, sapling ? [-1] : [-2, -1, 0]);
       parts.push({ x: 0, y: height + 2.5, z: 0, width: 1, height: 1, depth: 1, part: "tip" });
+      if (sapling) {
+        for (const [dx, dz] of cardinal) fan(parts, height + 1, dx, dz, [-1]);
+        return parts;
+      }
+      for (const [dx, dz] of cardinal) {
+        fan(parts, height + 2, dx, dz, [-1, -1]);
+        fan(parts, height, dz, -dx, [0, 1, 2]);
+      }
+      for (const [dx, dz] of diagonal) frond(parts, [0, 0], height + 1, dx, dz, [-1, 0]);
       return parts;
     },
   ],
@@ -225,17 +271,21 @@ export function shrubFor(cover: number, chance: number) {
   return chance < 0.004 ? gorse : undefined;
 }
 
+// The palm that lines tropical beaches, in designNames order.
+const coconutPalm = 0;
+
 // Tropical designs, in designNames order.
 const [seaAlmond, banana, breadfruit] = [0, 1, 2];
 
 // Plant tropical trees by role: bananas in the cottage garden, sea almonds
 // in patches behind the beach and breadfruit on higher ground, all among
-// palms, which also line the beach. `home` is the distance to the cottage.
+// palms. Coconut palms line the beach whatever the seed; the seed's palm
+// design grows inland. `home` is the distance to the cottage.
 export function tropicalGrove(relief: (x: number, z: number) => number) {
   return (x: number, z: number, h: number, home: number): { species: Species; design?: number } => {
     if (home < 7 && h >= 1) return { species: "tropical", design: banana };
     const patch = relief(x + 61, z - 13);
-    if (h < 1 || (h < 2.5 && patch < 0.2)) return { species: "palm" };
+    if (h < 1 || (h < 2.5 && patch < 0.2)) return { species: "palm", design: coconutPalm };
     if (h < 2.5) return { species: "tropical", design: seaAlmond };
     return patch < -0.2 ? { species: "palm" } : { species: "tropical", design: breadfruit };
   };
@@ -249,7 +299,8 @@ export function standDensity(cover: number) {
   return cover < edge ? 0.003 : Math.min(0.5, 0.05 + 0.9 * (cover - edge));
 }
 
-export function treePlanter(box: Box, voxel: number, designs: Designs, seed = 0) {
+// With `snow`, fresh snow lies on every tier of each crown.
+export function treePlanter(box: Box, voxel: number, designs: Designs, seed = 0, snow = false) {
   type CrownBox = { x: number; y: number; z: number; width: number; height: number; depth: number };
   const stands = new Map<string, CrownBox[]>();
   const adultRoots = new Set<string>();
@@ -327,22 +378,55 @@ export function treePlanter(box: Box, voxel: number, designs: Designs, seed = 0)
       const at = [cx + part.x * voxel, ground + part.y * voxel, cz + part.z * voxel] as const;
       if (part.round) tier(box, ...at, part, voxel);
       else box(...at, part.width * voxel, part.height * voxel, part.depth * voxel, part.color);
+      // Snow settles on the top of each tier on the half-course, short of its edges.
+      if (snow && part.part !== "trunk" && part.width > 1) {
+        const [width, depth] = [part.width, part.depth].map(w => Math.max(1, w - 2));
+        const cap = { ...part, width, depth, height: 0.5, color: palette.ground.snow };
+        const capAt = [at[0], at[1] + (part.height / 2 + 0.25) * voxel, at[2]] as const;
+        if (part.round) tier(box, ...capAt, cap, voxel);
+        else box(...capAt, width * voxel, cap.height * voxel, depth * voxel, cap.color);
+      }
     }
   };
 }
 
 const colours: Record<Species, Record<Part["part"], number>> = {
-  pine: { trunk: palette.wood, leaf: palette.green.pine, tip: palette.green.pineTip, fruit: palette.wood },
-  broadleaf: { trunk: palette.wood, leaf: palette.green.leaf, tip: palette.green.leafTip, fruit: palette.wood },
-  palm: { trunk: palette.wood, leaf: palette.green.palm, tip: palette.green.palmTip, fruit: palette.harvest.coconut },
+  pine: {
+    trunk: palette.wood,
+    leaf: palette.green.pine,
+    tip: palette.green.pineTip,
+    fruit: palette.wood,
+    dead: palette.sawnWood,
+  },
+  broadleaf: {
+    trunk: palette.wood,
+    leaf: palette.green.leaf,
+    tip: palette.green.leafTip,
+    fruit: palette.wood,
+    dead: palette.sawnWood,
+  },
+  palm: {
+    trunk: palette.wood,
+    leaf: palette.green.palm,
+    tip: palette.green.palmTip,
+    fruit: palette.harvest.coconut,
+    dead: palette.sawnWood,
+  },
   tropical: {
     trunk: palette.wood,
     leaf: palette.green.tropical,
     tip: palette.green.tropicalTip,
     fruit: palette.harvest.banana,
+    dead: palette.sawnWood,
   },
   // Shrubs share the broadleaves' greens; gorse is darker, below.
-  shrub: { trunk: palette.wood, leaf: palette.green.leaf, tip: palette.green.leafTip, fruit: palette.harvest.banana },
+  shrub: {
+    trunk: palette.wood,
+    leaf: palette.green.leaf,
+    tip: palette.green.leafTip,
+    fruit: palette.harvest.banana,
+    dead: palette.sawnWood,
+  },
 };
 
 // Stack a profile's tiers from the ground, or draw a free-form model.

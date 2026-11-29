@@ -22,6 +22,7 @@ const scenes: Record<string, (seed: number, model: boolean, grid: number) => Bui
   island: (seed, model, grid) => buildIsland(seed, model, grid),
   lagoon: (seed, model, grid) => buildIsland(seed, model, grid, undefined, "lagoon"),
   isles: (seed, model, grid) => buildIsland(seed, model, grid, undefined, "isles"),
+  skerries: (seed, model, grid) => buildIsland(seed, model, grid, undefined, "skerries"),
   woods: (seed, model, grid) => buildWoods(seed, model, grid),
   millpond: (seed, model, grid) => buildMillpond(seed, model, grid),
   hillside: (seed, model, grid) => buildHillside(seed, model, grid),

@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { buildCottage } from "./cottage";
 import { designNames } from "./designs";
 import { addBird } from "./ducks";
+import { addPenguin } from "./penguins";
 import { boats } from "./boats";
 import { lightScene } from "./lighting";
 import { palette } from "./palette";
@@ -151,14 +152,13 @@ function library(renderer: THREE.WebGLRenderer) {
       draw: box => buildOutbuilding(box, kind),
     })),
   );
-  section(
-    "birds",
-    "Water birds",
-    (["drake", "hen", "gull", "flying gull"] as const).map((species, i) => ({
+  section("birds", "Water birds", [
+    ...(["drake", "hen", "gull", "flying gull"] as const).map((species, i) => ({
       name: ["Mallard drake", "Mallard hen", "Seagull", "Gull in flight"][i],
-      draw: box => addBird(box, 0, 0, 0, species),
+      draw: (box: Box) => addBird(box, 0, 0, 0, species),
     })),
-  );
+    { name: "Emperor penguin", draw: box => addPenguin(box, 0, 0, 0) },
+  ]);
   section("animals", "Land animals", animals);
   section("boats", "Boats", boats, false);
   section("village", "Village and orchard", village, false);

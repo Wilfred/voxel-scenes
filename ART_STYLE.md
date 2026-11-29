@@ -51,7 +51,10 @@ the sky distinct values so their broad shapes read clearly across the wallpaper.
   lighter and yellower than temperate leaves, and glossy tropical broadleaves
   sit between the palms and the pines. Plant tropical trees by their role:
   sea almonds behind a beach, breadfruit on higher ground and bananas in a
-  cottage garden.
+  cottage garden. Coconut palms line every tropical beach: a curving trunk,
+  fronds that arch up before they droop, and a heavy bunch of golden nuts
+  below them. Give each palm the feature that names it, such as the royal
+  palm's pale crownshaft or the fan palm's skirt of dead fronds.
 - Use one wood colour for living trunks and built timber. Let the warm roof
   tile be the main accent in a green landscape.
 - Around midday, let direct sun outweigh sky light about two to one so cast
@@ -72,7 +75,9 @@ terrain catch the eye first and leave these details for a second glance.
 
 Give each animal a reason to be there. Gulls float in the shallows along a
 quiet shore, all facing into the wind that carries the chimney smoke, and fly
-over land, where they show white against the trees. Ducks swim out on open
+over land, where they show white against the trees. Penguins stand in a
+loose colony on level snow by the water or out on the sea ice, most turned
+toward the viewer so their white fronts show. Ducks swim out on open
 water, clear of the bank, and deer graze where woodland opens out. Sheep and
 cattle graze in fields beside a track. Moor a
 rowing boat by its bow to a pier, since a lone boat elsewhere looks adrift, and
@@ -121,8 +126,9 @@ deer. As a starting point, sheep are two fifths larger than life, and
 swimming ducks and gulls about 0.9 metres from tail to bill. Leave out
 animals and props that would still be dots at that scale, such as hens,
 rabbits, crates and hives.
-The horse and red deer are a little larger than life. The cows, boats, cottage
-and trees stay at their true scale.
+Emperor penguins are half as tall again as life, at 1.75 metres, so their
+golden ear patches read. The horse and red deer are a little larger than life.
+The cows, boats, cottage and trees stay at their true scale.
 
 Use the Stone bothy and Orchard house as cottage references. Keep the roof
 silhouette clear and align projections such as porches and bays to the brick

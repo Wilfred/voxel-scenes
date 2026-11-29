@@ -19,9 +19,11 @@ export type IslandShape = {
   tree: (x: number, z: number, h: number, home: number) => { species: Species; design?: number };
   // Whether trees also grow from the beach, as palms do.
   beachTrees: boolean;
+  // Snow lies on level rock, sea ice floats offshore and penguins stand on both.
+  polar?: boolean;
 };
 
-export type IslandKind = "crescent" | "lagoon" | "isles";
+export type IslandKind = "crescent" | "lagoon" | "isles" | "skerries";
 
 const unit = 0.5;
 
@@ -34,6 +36,7 @@ export function islandShape(
   const phase = random() * Math.PI * 2;
   if (kind === "lagoon") return lagoon(random, phase, grid, relief);
   if (kind === "isles") return isles(random, phase, grid, relief);
+  if (kind === "skerries") return skerries(random, phase, grid, relief);
   const bayX = 1 + random() * 2;
   const bayZ = 5 + random() * 1.5;
   const bayWidth = 8 + random() * 2;
@@ -219,5 +222,83 @@ function isles(
     },
     tree: (x, z) => ({ species: relief(x + 41, z - 67) > 0.1 ? "pine" : "broadleaf" }),
     beachTrees: false,
+  };
+}
+
+// A snowy, rocky island with a craggy summit, ringed by low skerries and
+// sea stacks in a wide, cold sea. Rock breaks steeply from the water, with
+// a few level shelves by the shore where penguins can stand.
+function skerries(
+  random: () => number,
+  phase: number,
+  grid: number,
+  relief: (x: number, z: number) => number,
+): IslandShape {
+  const main = {
+    x: -2 + random() * 2,
+    z: -1 - random() * 1.5,
+    rx: 7 + random() * 2,
+    rz: 5 + random(),
+    top: 9 + random() * 3,
+  };
+  const islets = [main];
+  const count = 5 + Math.floor(random() * 3);
+  const start = random() * Math.PI * 2;
+  const clamp = (v: number, limit: number) => Math.max(-limit, Math.min(limit, v));
+  for (let i = 0; i < count; i++) {
+    const angle = start + (i / count) * Math.PI * 2 + (random() - 0.5) * 0.7;
+    // Sea stacks are narrow and tall; skerries low and broader.
+    const stack = random() < 0.35;
+    const size = stack ? 1 + random() * 0.6 : 1.3 + random() * 1.7;
+    const rx = size * (1 + random() * 0.4);
+    const cos = Math.cos(angle),
+      sin = Math.sin(angle);
+    const reach = Math.hypot(cos * main.rx, sin * main.rz) + Math.hypot(cos * rx, sin * size) + 2 + random() * 5;
+    islets.push({
+      x: clamp(main.x + cos * reach, 17.5 - rx),
+      z: clamp(main.z + sin * reach, 12.5 - size),
+      rx,
+      rz: size,
+      top: stack ? 3 + random() * 3 : 1 + random() * 2.5,
+    });
+  }
+  const neighbour = islets
+    .slice(1)
+    .reduce((a, b) => (Math.hypot(a.x - main.x, a.z - main.z) < Math.hypot(b.x - main.x, b.z - main.z) ? a : b));
+  return {
+    phase,
+    height(worldX, worldZ) {
+      const x = worldX / grid,
+        z = worldZ / grid;
+      // Finer noise breaks the slopes into crags and gullies.
+      const crag = relief(2.7 * worldX + 211, 2.7 * worldZ - 157);
+      let h = -Infinity;
+      for (const isle of islets) {
+        const angle = Math.atan2((z - isle.z) / isle.rz, (x - isle.x) / isle.rx);
+        const edge = 1 + 0.12 * Math.sin(3 * angle + phase + isle.x) + 0.07 * Math.cos(7 * angle - phase);
+        const f = edge - Math.hypot((x - isle.x) / isle.rx, (z - isle.z) / isle.rz);
+        // A low shelf at the waterline, then rock rising to a ragged top.
+        const rise = Math.min(1, Math.max(0, f - 0.12) * 1.7);
+        const v = f > 0 ? 0.5 + isle.top * rise ** 1.2 * (0.8 + 0.5 * crag) : f * 14;
+        h = Math.max(h, v);
+      }
+      return Math.floor(h / unit) * unit;
+    },
+    cove: { x: (main.x + neighbour.x) / 2, z: (main.z + neighbour.z) / 2 },
+    search: {
+      left: (main.x - main.rx) * grid,
+      right: (main.x + main.rx) * grid,
+      back: (main.z - main.rz) * grid,
+      front: (main.z + main.rz) * grid,
+    },
+    siteBias: () => 0,
+    // A few snowy pines shelter in the hollows of the main island.
+    density(x, z, h) {
+      const grove = relief(x - 83, z + 29);
+      return h >= 1.5 && h < 6 && grove > 0.1 ? 0.06 : 0;
+    },
+    tree: () => ({ species: "pine" }),
+    beachTrees: false,
+    polar: true,
   };
 }

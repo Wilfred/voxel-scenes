@@ -1,7 +1,8 @@
 ![voxel scenes logo](logo.png)
 
 Generate a cosy voxel landscape in the browser and save it as a desktop wallpaper.
-Choose Crescent bay, Woodland stream, Hillside falls or Orchard millpond.
+Choose Crescent bay, Palm lagoon, Island chain, Winter skerries, Woodland stream,
+Orchard millpond, Hillside falls or Coast and valley.
 [Open the generator](https://www.wilfred.me.uk/voxel-scenes/) or
 [rotate the models in the asset library](https://www.wilfred.me.uk/voxel-scenes/assets.html).
 
