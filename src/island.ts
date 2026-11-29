@@ -11,7 +11,7 @@ import { grassShade, palette } from "./palette";
 import { penguinColony } from "./penguins";
 import { harbourRandom, seededRandom, wildlifeRandom } from "./random";
 import { findSite, reservoir } from "./sites";
-import { terrainField } from "./terrain";
+import { groundColumns, terrainField } from "./terrain";
 import { pier, shoreStairs } from "./trail-details";
 import { treePlanter } from "./trees";
 import { creel, villageYard } from "./village";
@@ -128,10 +128,11 @@ export function buildIsland(
     return naturalHeight(x, z);
   }
 
-  const { box, terrainLayer, buildMesh } = voxelBatch();
-  const base = terrainLayer(),
-    ground = terrainLayer(),
-    seabed = terrainLayer();
+  const batch = voxelBatch();
+  const { box, terrainLayer, buildMesh } = batch;
+  // Island terrain stands on half-unit columns over a shallow floor.
+  const columns = groundColumns(batch, -unit, unit);
+  const seabed = terrainLayer();
   // Shallows clear enough to see the bed show it as stepped voxels. Deeper
   // water hides a smooth floor beneath.
   const shelfDepth = 3.5;
@@ -213,36 +214,20 @@ export function buildIsland(
       // supports fill those columns down to the same base as the terrain.
       if (onStairs(x, z)) continue;
       const top = h + unit;
+      // Rock rises to a surface course of grass or snow; beaches are sand
+      // all the way down.
+      const path = yards.onPath(x, z);
       if (shape.polar) {
         // Snow lies on level rock; cliffs and the tideline stay bare.
-        base(x, (h - unit) / 2, z, unit, h + unit, unit, palette.ground.stone);
         const bare = h < unit || isSteep(x, z, h) || relief(3 * x + 71, 3 * z - 19) > 0.4;
-        const surface = yards.onPath(x, z) ? palette.ground.path : bare ? palette.ground.stone : palette.ground.snow;
-        ground(x, top - unit / 2, z, unit, unit, unit, surface);
+        columns.layered(x, z, top, path ? palette.ground.path : bare ? palette.ground.stone : palette.ground.snow, h);
         if (h < 1) continue;
+      } else if (h >= 1) {
+        columns.layered(x, z, top, path ? palette.ground.path : grassShade(h / 8 + 0.25 * relief(x - 29, z + 47)), h);
       } else {
-        const soilTop = h >= 1 ? h : top;
-        base(
-          x,
-          (soilTop - unit) / 2,
-          z,
-          unit,
-          soilTop + unit,
-          unit,
-          h < 1 ? (yards.onPath(x, z) ? palette.ground.path : palette.ground.sand) : palette.ground.stone,
-        );
-        if (h < 1 && !(shape.beachTrees && h > 0)) continue;
+        columns.solid(x, z, top, path ? palette.ground.path : palette.ground.sand);
+        if (!(shape.beachTrees && h > 0)) continue;
       }
-      if (h >= 1 && !shape.polar)
-        ground(
-          x,
-          top - unit / 2,
-          z,
-          unit,
-          unit,
-          unit,
-          yards.onPath(x, z) ? palette.ground.path : grassShade(h / 8 + 0.25 * relief(x - 29, z + 47)),
-        );
       const density = shape.density(x, z, h);
       if (
         yard.near(x, z, 1.25) ||
