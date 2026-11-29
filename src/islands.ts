@@ -245,30 +245,37 @@ function skerries(
   const main = {
     x: -2 + random() * 2,
     z: -1 - random() * 1.5,
-    rx: 7 + random() * 2,
-    rz: 5 + random(),
-    top: 9 + random() * 3,
+    rx: 10 + random() * 2.5,
+    rz: 6.5 + random() * 1.5,
+    top: 10 + random() * 3,
   };
   const islets = [main];
-  const count = 5 + Math.floor(random() * 3);
-  const start = random() * Math.PI * 2;
   const clamp = (v: number, limit: number) => Math.max(-limit, Math.min(limit, v));
-  for (let i = 0; i < count; i++) {
-    const angle = start + (i / count) * Math.PI * 2 + (random() - 0.5) * 0.7;
-    // Sea stacks are narrow and tall; skerries low and broader.
-    const stack = random() < 0.35;
-    const size = stack ? 1 + random() * 0.6 : 1.3 + random() * 1.7;
-    const rx = size * (1 + random() * 0.4);
+  const start = random() * Math.PI * 2;
+  // Place an islet beyond the main island's shore along `angle`, inside the
+  // rectangular model's frame.
+  const beside = (angle: number, rx: number, rz: number, gap: number, top: number) => {
     const cos = Math.cos(angle),
       sin = Math.sin(angle);
-    const reach = Math.hypot(cos * main.rx, sin * main.rz) + Math.hypot(cos * rx, sin * size) + 2 + random() * 5;
+    const reach = Math.hypot(cos * main.rx, sin * main.rz) + Math.hypot(cos * rx, sin * rz) + gap;
     islets.push({
       x: clamp(main.x + cos * reach, 17.5 - rx),
-      z: clamp(main.z + sin * reach, 12.5 - size),
+      z: clamp(main.z + sin * reach, 12.5 - rz),
       rx,
-      rz: size,
-      top: stack ? 3 + random() * 3 : 1 + random() * 2.5,
+      rz,
+      top,
     });
+  };
+  // A second, smaller island across a sound from the first.
+  const second = 3.5 + random() * 2;
+  beside(start, second * 1.3, second, 1.5 + random() * 2, 4 + random() * 3);
+  const count = 6 + Math.floor(random() * 3);
+  for (let i = 1; i <= count; i++) {
+    const angle = start + (i / (count + 1)) * Math.PI * 2 + (random() - 0.5) * 0.5;
+    // Sea stacks are narrow and tall; skerries low and broader.
+    const stack = random() < 0.35;
+    const size = stack ? 1 + random() * 0.6 : 1.5 + random() * 1.8;
+    beside(angle, size * (1 + random() * 0.4), size, 1 + random() * 4, stack ? 3 + random() * 3 : 1 + random() * 2.5);
   }
   const neighbour = islets
     .slice(1)
@@ -300,10 +307,10 @@ function skerries(
       front: (main.z + main.rz) * grid,
     },
     siteBias: () => 0,
-    // A few snowy pines shelter in the hollows of the main island.
+    // Snowy pines stand in groves on the lower slopes, below bare crags.
     density(x, z, h) {
       const grove = relief(x - 83, z + 29);
-      return h >= 1.5 && h < 6 && grove > 0.1 ? 0.06 : 0;
+      return h >= 1.5 && h < 7 && grove > 0 ? 0.1 : 0;
     },
     tree: () => ({ species: "pine" }),
     beachTrees: false,
