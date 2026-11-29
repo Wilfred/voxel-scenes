@@ -6,7 +6,9 @@ export function dailySeed(date: Date) {
   return hash >>> 0;
 }
 
-export function orchardSeason(date: Date) {
+export type Season = "blossom" | "wreath" | "harvest";
+
+export function orchardSeason(date: Date): Season {
   const month = date.getMonth();
   if (month === 3 || month === 4) return "blossom";
   if (month === 11) return "wreath";

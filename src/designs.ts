@@ -1,4 +1,4 @@
-import { seededRandom } from "./voxels";
+import { seededRandom } from "./random";
 
 // Each design keeps its number in the asset library and in generated scenes.
 export const designNames = {

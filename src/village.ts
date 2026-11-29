@@ -1,38 +1,9 @@
 import { casement, masonryCourses, pitchedRoof } from "./building";
 import { palette as p } from "./palette";
-import { weightedSite, findSite, type Elevation } from "./sites";
-import type { Box } from "./voxels";
+import { weightedSite, findSite, type Field } from "./sites";
+import { at, lattice, type Box } from "./voxels";
 
 type Model = (box: Box) => void;
-// Place a model at a point, turned by `turn` quarter turns (or one for true).
-// Each quarter turn takes the model's +x facing to -z.
-export function at(box: Box, x: number, y: number, z: number, turn: boolean | number = false): Box {
-  const quarter = turn === true ? 1 : turn === false ? 0 : ((turn % 4) + 4) % 4;
-  return (a, b, c, w, h, d, color, yaw = 0) => {
-    const [px, pz] = [
-      [a, c],
-      [c, -a],
-      [-a, -c],
-      [-c, a],
-    ][quarter];
-    box(x + px, y + b, z + pz, w, h, d, color, yaw + (quarter * Math.PI) / 2);
-  };
-}
-
-// Lay out a small model on its own lattice of `unit`-sized cells, giving the
-// opposite corners of each block in cells. One lattice keeps one detail scale.
-function lattice(box: Box, unit: number) {
-  return (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, color: number) =>
-    box(
-      ((x0 + x1) / 2) * unit,
-      ((y0 + y1) / 2) * unit,
-      ((z0 + z1) / 2) * unit,
-      (x1 - x0) * unit,
-      (y1 - y0) * unit,
-      (z1 - z0) * unit,
-      color,
-    );
-}
 
 // Farm and woodland animals face +x. Smaller animals are drawn larger than
 // life, keeping their order of size, so the shapes that identify them read
@@ -204,7 +175,7 @@ export const village = [
 ];
 
 // Reserve a dry, level footprint near the activity the prop belongs to.
-export function villageYard(box: Box, elevation: Elevation, free: (x: number, z: number) => boolean) {
+export function villageYard(box: Box, elevation: Field, free: (x: number, z: number) => boolean) {
   const occupied: { x: number; z: number; radius: number }[] = [];
   const near = (x: number, z: number, margin = 0) =>
     occupied.some(p => Math.hypot(x - p.x, z - p.z) < p.radius + margin);
@@ -214,7 +185,7 @@ export function villageYard(box: Box, elevation: Elevation, free: (x: number, z:
     tz: number,
     radius: number,
     turn: boolean | number = false,
-    wildlife?: { random: () => number; habitat?: Elevation },
+    wildlife?: { random: () => number; habitat?: Field },
   ) {
     function eligible(x: number, z: number) {
       if (near(x, z, radius)) return false;

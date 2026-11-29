@@ -1,6 +1,8 @@
-import { treeVoxel } from "./scale";
+import { constructionVoxel as voxel } from "./scale";
 import { designsFor, type Designs } from "./designs";
 import { palette } from "./palette";
+import { cardinal, cellKey, diagonal } from "./cells";
+import { cellNoise } from "./random";
 import type { Box } from "./voxels";
 
 export type Species = "pine" | "broadleaf" | "palm" | "tropical" | "shrub";
@@ -81,19 +83,6 @@ function palmTrunk(parts: Part[], height: number, lean: number[]): [number, numb
   }
   return [x, 0];
 }
-
-const cardinal = [
-  [1, 0],
-  [-1, 0],
-  [0, 1],
-  [0, -1],
-];
-const diagonal = [
-  [1, 1],
-  [1, -1],
-  [-1, 1],
-  [-1, -1],
-];
 
 // A rosette of fronds round a heart leaf: `long` fronds point along the
 // axes and `short` ones along the diagonals, each listing its drop per step.
@@ -243,7 +232,7 @@ const freeForms: Record<"palm" | "tropical" | "shrub", (Builder | [Profile, Prof
         for (let z = -reach; z <= reach; z++) {
           if (Math.abs(x) === reach && Math.abs(z) === reach) continue;
           const height = Math.abs(x) < reach && Math.abs(z) < reach ? reach + 1 : reach;
-          const bloom = flowers.includes(x + "," + z);
+          const bloom = flowers.includes(cellKey(x, z));
           const leaves = bloom ? height - 1 : height;
           if (leaves > 0) parts.push({ x, y: leaves / 2, z, width: 1, height: leaves, depth: 1, part: "leaf" });
           if (bloom) parts.push({ x, y: height - 0.5, z, width: 1, height: 1, depth: 1, part: "fruit" });
@@ -299,8 +288,30 @@ export function standDensity(cover: number) {
   return cover < edge ? 0.003 : Math.min(0.5, 0.05 + 0.9 * (cover - edge));
 }
 
+// Plant one cell of woodland from a smooth `cover` field and one draw from
+// the scene's sequence: a tree where the draw falls under the stand
+// density, pine above `pineCover` and broadleaf below, and otherwise a
+// shrub decided by the same draw. `sapling` is asked only for a tree.
+export function plantStand(
+  plant: ReturnType<typeof treePlanter>,
+  x: number,
+  h: number,
+  z: number,
+  cover: number,
+  chance: number,
+  pineCover: number,
+  sapling: () => boolean,
+) {
+  const density = standDensity(cover);
+  if (chance < density) plant(x, h, z, cover > pineCover ? "pine" : "broadleaf", sapling());
+  else {
+    const shrub = shrubFor(cover, (chance - density) / (1 - density));
+    if (shrub !== undefined) plant(x, h, z, "shrub", false, shrub);
+  }
+}
+
 // With `snow`, fresh snow lies on every tier of each crown.
-export function treePlanter(box: Box, voxel: number, designs: Designs, seed = 0, snow = false) {
+export function treePlanter(box: Box, designs: Designs, seed = 0, snow = false) {
   type CrownBox = { x: number; y: number; z: number; width: number; height: number; depth: number };
   const stands = new Map<string, CrownBox[]>();
   const adultRoots = new Set<string>();
@@ -324,7 +335,7 @@ export function treePlanter(box: Box, voxel: number, designs: Designs, seed = 0,
     if (!sapling) {
       for (let dz = -1; dz <= 1 && !crowded; dz++) {
         for (let dx = -1; dx <= 1; dx++) {
-          if (adultRoots.has(patchX + dx + "," + (patchZ + dz))) {
+          if (adultRoots.has(cellKey(patchX + dx, patchZ + dz))) {
             crowded = true;
             break;
           }
@@ -355,7 +366,7 @@ export function treePlanter(box: Box, voxel: number, designs: Designs, seed = 0,
     // instead of storing every leaf cell.
     for (let dz = -1; dz <= 1; dz++) {
       for (let dx = -1; dx <= 1; dx++) {
-        const neighbors = stands.get(patchX + dx + "," + (patchZ + dz));
+        const neighbors = stands.get(cellKey(patchX + dx, patchZ + dz));
         if (
           neighbors?.some(a =>
             boxes.some(
@@ -369,21 +380,21 @@ export function treePlanter(box: Box, voxel: number, designs: Designs, seed = 0,
           return;
       }
     }
-    const key = patchX + "," + patchZ;
+    const key = cellKey(patchX, patchZ);
     const patch = stands.get(key);
     if (patch) patch.push(...boxes);
     else stands.set(key, boxes);
-    if (!sapling) adultRoots.add(patchX + "," + patchZ);
+    if (!sapling) adultRoots.add(key);
     for (const part of parts) {
       const at = [cx + part.x * voxel, ground + part.y * voxel, cz + part.z * voxel] as const;
-      if (part.round) tier(box, ...at, part, voxel);
+      if (part.round) tier(box, ...at, part);
       else box(...at, part.width * voxel, part.height * voxel, part.depth * voxel, part.color);
       // Snow settles on the top of each tier on the half-course, short of its edges.
       if (snow && part.part !== "trunk" && part.width > 1) {
         const [width, depth] = [part.width, part.depth].map(w => Math.max(1, w - 2));
         const cap = { ...part, width, depth, height: 0.5, color: palette.ground.snow };
         const capAt = [at[0], at[1] + (part.height / 2 + 0.25) * voxel, at[2]] as const;
-        if (part.round) tier(box, ...capAt, cap, voxel);
+        if (part.round) tier(box, ...capAt, cap);
         else box(...capAt, width * voxel, cap.height * voxel, depth * voxel, cap.color);
       }
     }
@@ -456,7 +467,6 @@ function tier(
   y: number,
   z: number,
   part: { width: number; height: number; depth: number; color: number },
-  voxel: number,
 ) {
   const { width, height, depth, color } = part;
   const steps = Math.min(width, depth) >= 9 ? 2 : Math.min(width, depth) >= 5 ? 1 : 0;
@@ -471,7 +481,7 @@ function tier(
 }
 
 export function treeStudy(box: Box, species: Species, index: number) {
-  const plant = treePlanter(box, treeVoxel, designsFor(0));
+  const plant = treePlanter(box, designsFor(0));
   plant(-0.75, 0, 0, species, false, index);
   plant(species === "palm" ? 2.75 : 1.5, 0, 0, species, true, index);
 }
@@ -484,13 +494,10 @@ export function treeStudy(box: Box, species: Species, index: number) {
 // with open banks between them; `share` widens or narrows the stretches.
 // Cells are a whole unit across.
 export function reedbed(box: Box, x: number, z: number, bed: number, surface: number, seed = 0, share = 0.45) {
-  const noise = (k: number) => {
-    const v = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719 + seed * 0.0001) * 43758.5453;
-    return v - Math.floor(v);
-  };
+  const noise = (k: number) => cellNoise(x, z, k, seed * 0.0001);
   const stretch = Math.sin(x * 0.41 + (seed % 97)) * Math.sin(z * 0.37 - (seed % 89));
   if (stretch < 0.5 - 1.1 * share || noise(0) > 0.85) return;
-  const stalk = treeVoxel / 2;
+  const stalk = voxel / 2;
   for (const ox of [-0.25, 0, 0.25])
     for (const oz of [-0.25, 0, 0.25]) {
       const k = ox * 7 + oz * 13;

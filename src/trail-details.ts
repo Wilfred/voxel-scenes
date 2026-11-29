@@ -1,5 +1,5 @@
 import { constructionVoxel as timber } from "./scale";
-import type { Elevation } from "./sites";
+import type { Field } from "./sites";
 import { palette } from "./palette";
 import type { Box } from "./voxels";
 
@@ -24,7 +24,7 @@ export function waypost(box: Box, x: number, h: number, z: number, acrossBridge 
   box(x, h + 0.8125, z, acrossBridge ? 0.125 : 0.75, 0.25, acrossBridge ? 0.75 : 0.125, palette.wood);
 }
 
-export function footbridge(box: Box, west: number, east: number, bridgeZ: number, elevation: Elevation) {
+export function footbridge(box: Box, west: number, east: number, bridgeZ: number, elevation: Field) {
   // All timber faces sit on the quarter-unit grid, including the submerged
   // posts. The deck meets the higher bank with one step on the lower side.
   const deck = Math.max(elevation(east, bridgeZ), elevation(west, bridgeZ));
@@ -56,7 +56,7 @@ export function shoreStairs(box: Box, route: Cell[], foundationTop: number, rise
   });
 }
 
-export function pier(box: Box, end: Cell, pierX: number, pierZ: number, naturalHeight: Elevation) {
+export function pier(box: Box, end: Cell, pierX: number, pierZ: number, naturalHeight: Field) {
   const dockTop = 0.5,
     length = 6 * timber,
     width = 4 * timber;

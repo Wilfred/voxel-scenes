@@ -1,6 +1,6 @@
 import { cloudShadows } from "./cloud-shadows";
 import * as THREE from "three";
-import { seededRandom } from "./voxels";
+import { seededRandom } from "./random";
 import type { LightingPreset } from "./lighting";
 
 const skyShader = `

@@ -1,6 +1,6 @@
-import { weightedSite, type Elevation } from "./sites";
+import { weightedSite, type Field } from "./sites";
 import { palette } from "./palette";
-import type { Box } from "./voxels";
+import { turned, type Box } from "./voxels";
 
 export function addBird(
   box: Box,
@@ -11,18 +11,10 @@ export function addBird(
   altitude = 0,
 ) {
   // The body sits partly below the waterline. Each part follows the same local X axis.
+  const bird = turned(box, x, altitude, z, heading);
+  const scale = 0.5;
   function part(forward: number, y: number, length: number, height: number, width: number, color: number, side = 0) {
-    const scale = 0.5;
-    box(
-      x + scale * (forward * Math.cos(heading) + side * Math.sin(heading)),
-      altitude + scale * y,
-      z + scale * (side * Math.cos(heading) - forward * Math.sin(heading)),
-      length * scale,
-      height * scale,
-      width * scale,
-      color,
-      heading,
-    );
+    bird(scale * forward, scale * y, scale * side, length * scale, height * scale, width * scale, color);
   }
   if (species === "flying gull") {
     // Long, narrow wings held flat, with dark tips.
@@ -56,7 +48,7 @@ export function waterfowl(
   x: number,
   z: number,
   heading: number,
-  depth: Elevation,
+  depth: Field,
   random: () => number,
   radius = 4,
   // Gulls float in a loose raft along the shore, clear of these points.
@@ -114,8 +106,8 @@ export function waterfowl(
 export function gullsInFlight(
   box: Box,
   bounds: { left: number; right: number; back: number; front: number },
-  ground: Elevation,
-  habitat: Elevation,
+  ground: Field,
+  habitat: Field,
   random: () => number,
   count = 2,
 ) {

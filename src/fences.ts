@@ -1,12 +1,14 @@
+import { cellKey } from "./cells";
 import { palette } from "./palette";
 import { constructionVoxel as timber } from "./scale";
-import type { Elevation } from "./sites";
+import { findSite, footprintRange, type Field, type Search } from "./sites";
 import { villageYard } from "./village";
-import { seededRandom, type Box } from "./voxels";
+import { seededRandom } from "./random";
+import type { Box } from "./voxels";
 
 // Each post is shared by the bays that meet there. Step the rails at a post
 // when neighbouring bays sit on different terrain courses.
-export function fenceBuilder(box: Box, elevation: Elevation) {
+export function fenceBuilder(box: Box, elevation: Field) {
   const posts = new Map<string, { x: number; z: number; bottom: number; top: number }>();
   function bay(x: number, z: number, endX: number, endZ: number, gate = false) {
     const floor = Math.max(elevation(x, z), elevation(endX, endZ));
@@ -15,7 +17,7 @@ export function fenceBuilder(box: Box, elevation: Elevation) {
       [x, z],
       [endX, endZ],
     ]) {
-      const key = px + "," + pz;
+      const key = cellKey(px, pz);
       const existing = posts.get(key);
       posts.set(key, { x: px, z: pz, bottom: elevation(px, pz), top: Math.max(existing?.top ?? top, top) });
     }
@@ -48,7 +50,7 @@ export function fenceBuilder(box: Box, elevation: Elevation) {
 // two-cell bays, and hang the gate in the bay nearest the track.
 export function fencedField(
   box: Box,
-  elevation: Elevation,
+  elevation: Field,
   centre: { x: number; z: number },
   half: number,
   track: { x: number; z: number }[],
@@ -80,7 +82,7 @@ export type Stock = { draw: (box: Box) => void; count: number; radius: number };
 // stand in the same places. Returns whether the field was built.
 export function stockedField(
   box: Box,
-  elevation: Elevation,
+  elevation: Field,
   centre: { x: number; z: number },
   half: number,
   track: { x: number; z: number }[],
@@ -102,4 +104,56 @@ export function stockedField(
   fencedField(box, elevation, centre, half, track);
   graze(box);
   return true;
+}
+
+type Enclosure = { x: number; z: number; half: number };
+
+// Lay out fenced fields of stock on gentle ground beside a track. Each field
+// takes the cheapest square site in its search area: its whole enclosure
+// clear of `blocked` ground and of the other fields by `spacing`, rising at
+// most `maxRise` across it, near its target and gathered near the `anchors`
+// (the buildings) and the other fields. A field is only fenced where its
+// animals fit; otherwise the next best site is tried.
+export function farmland(
+  box: Box,
+  elevation: Field,
+  track: { x: number; z: number }[],
+  seed: number,
+  anchors: { x: number; z: number }[],
+  blocked: (x: number, z: number, h: number) => boolean,
+  spacing: number,
+  weights: { maxRise: number; rise: number; target: number; anchor: number },
+) {
+  const fields: Enclosure[] = [];
+  const inField = (x: number, z: number, margin: number) =>
+    fields.some(f => Math.abs(x - f.x) <= f.half + margin && Math.abs(z - f.z) <= f.half + margin);
+  function field(search: Search, half: number, target: { x: number; z: number }, stock: Stock, stream: number) {
+    const rejected: { x: number; z: number }[] = [];
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const site = findSite(search.left, search.right, search.back, search.front, 1, (x, z) => {
+        if (rejected.some(r => Math.hypot(x - r.x, z - r.z) < 2)) return Infinity;
+        const range = footprintRange(
+          elevation,
+          x,
+          z,
+          [-half, half],
+          [-half, half],
+          (px, pz, h) => blocked(px, pz, h) || inField(px, pz, spacing),
+        );
+        if (!range) return Infinity;
+        const rise = range.high - range.low;
+        const nearest = Math.min(...[...anchors, ...fields].map(p => Math.hypot(x - p.x, z - p.z)));
+        return rise <= weights.maxRise
+          ? weights.rise * rise + weights.target * Math.hypot(x - target.x, z - target.z) + weights.anchor * nearest
+          : Infinity;
+      });
+      if (!site) return;
+      if (stockedField(box, elevation, site, half, track, stock, seed ^ stream)) {
+        fields.push({ ...site, half });
+        return site;
+      }
+      rejected.push(site);
+    }
+  }
+  return { field, inField };
 }
