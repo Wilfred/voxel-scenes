@@ -16,13 +16,13 @@ import { deer, villageYard } from "./village";
 import { voxelBatch } from "./voxels";
 import { riverDepthMap } from "./water";
 
-export function buildWoods({ seed, model, grid, designs = designsFor(seed) }: GenerateOptions): Generated {
+export function buildWoods({ seed, model, density, designs = designsFor(seed) }: GenerateOptions): Generated {
   const random = seededRandom(seed);
   const relief = terrainField(seed);
 
   const wildlife = wildlifeRandom(seed);
   const phase = random() * 2 * Math.PI;
-  const radius = Math.round(49 * grid);
+  const radius = Math.round(98 * density);
   const bends = new Map<number, number>();
   function riverX(z: number) {
     let x = bends.get(z);
@@ -55,8 +55,8 @@ export function buildWoods({ seed, model, grid, designs = designsFor(seed) }: Ge
 
   const centreX = (west + east) / 2;
   const centreZ = bridgeZ;
-  const width = 2 * Math.round(17 * grid) + 1;
-  const depth = 2 * Math.round(12 * grid) + 1;
+  const width = 2 * Math.round(34 * density) + 1;
+  const depth = 2 * Math.round(24 * density) + 1;
   // Snap the sides to terrain cell boundaries.
   const left = Math.floor(centreX) - width / 2;
   const back = centreZ - depth / 2;
@@ -126,13 +126,15 @@ export function buildWoods({ seed, model, grid, designs = designsFor(seed) }: Ge
   const swimmingDepth = (x: number, z: number) =>
     Math.abs(z - bridgeZ) < 1 || (model && !inside(x, z)) ? 0 : waterDepth(x, z);
   waterfowl(box, riverX(bendZ) - 0.75, bendZ, Math.atan2(-1, slope), swimmingDepth, wildlife);
-  const upstreamZ = bridgeZ - Math.round(7 * grid);
+  const upstreamZ = bridgeZ - Math.round(14 * density);
   waterfowl(box, riverX(upstreamZ), upstreamZ, 1.2, swimmingDepth, wildlife);
 
-  const tracks = trail.cells().filter(p => Math.abs(p.x - centreX) < 15 * grid && Math.abs(p.z - centreZ) < 10 * grid);
+  const tracks = trail
+    .cells()
+    .filter(p => Math.abs(p.x - centreX) < 30 * density && Math.abs(p.z - centreZ) < 20 * density);
   const yards = placeOutbuildings(
     box,
-    outbuildingsFor(grid, ["shelter", "store"], [3, 3]),
+    outbuildingsFor(density, ["shelter", "store"], [1.5, 1.5]),
     tracks,
     1,
     level,

@@ -14,12 +14,12 @@ export function cloudShadows(renderer: THREE.WebGLRenderer, scene: THREE.Scene) 
   const projection = new THREE.Matrix4();
   const worldToSky = new THREE.Matrix4();
 
-  function update(sun: THREE.Vector3, grid: number) {
+  function update(sun: THREE.Vector3, density: number) {
     camera.position.copy(sun).multiplyScalar(210);
     camera.lookAt(0, 0, 0);
     camera.updateMatrixWorld();
     // Anchor the distant sky above the terrain, independently of the orbit.
-    worldToSky.makeScale(3 / grid, 3 / grid, 3 / grid).setPosition(0, -54, 0);
+    worldToSky.makeScale(1.5 / density, 1.5 / density, 1.5 / density).setPosition(0, -54, 0);
     projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(worldToSky);
     const previous = renderer.getRenderTarget();
     renderer.setRenderTarget(target);

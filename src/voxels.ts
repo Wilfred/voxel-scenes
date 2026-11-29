@@ -99,7 +99,7 @@ export function voxelBatch() {
   function buildMesh(): VoxelMesh {
     const geometry = new THREE.BoxGeometry(),
       material = new THREE.MeshLambertMaterial();
-    // Limit each draw so even a software WebGL driver can render large grids.
+    // Limit each draw so even a software WebGL driver can render dense landscapes.
     const batchSize = 8192;
     const count = blocks.length / 8;
     const mesh = new THREE.InstancedMesh(geometry, material, Math.min(batchSize, count));

@@ -3,10 +3,13 @@ import { tropicalGrove, type Species } from "./trees";
 // The outline and planting of one kind of island. Heights are in world
 // units on the island's half-unit terrain lattice; zero is sea level.
 export type IslandShape = {
+  // World units per unit of the outline, in which the island's shape,
+  // cove and search area are drawn.
+  scale: number;
   // A seeded angle that varies the coastline and the seabed patches.
   phase: number;
   height: (x: number, z: number) => number;
-  // A sheltered water point, in grid units, that the cottage stairs should reach.
+  // A sheltered water point, in scale units, that the cottage stairs should reach.
   cove: { x: number; z: number };
   // The area to search for a cottage terrace, in world units.
   search: { left: number; right: number; back: number; front: number };
@@ -27,14 +30,15 @@ export type IslandKind = "crescent" | "lagoon" | "isles" | "skerries";
 
 const unit = 0.5;
 
+// Outlines are drawn in units of two terrain cells at voxel density 1.
 export function islandShape(
   kind: IslandKind,
   random: () => number,
-  grid: number,
+  density: number,
   relief: (x: number, z: number) => number,
 ): IslandShape {
   const phase = random() * Math.PI * 2;
-  return { crescent, lagoon, isles, skerries }[kind](random, phase, grid, relief);
+  return { crescent, lagoon, isles, skerries }[kind](random, phase, 2 * density, relief);
 }
 
 // A crescent bay sheltered by a long western arm, with a wooded ridge
@@ -42,19 +46,20 @@ export function islandShape(
 function crescent(
   random: () => number,
   phase: number,
-  grid: number,
+  scale: number,
   relief: (x: number, z: number) => number,
 ): IslandShape {
   const bayX = 1 + random() * 2;
   const bayZ = 5 + random() * 1.5;
   const bayWidth = 8 + random() * 2;
   const ridgeX = -10 - random() * 2;
-  const headlandX = Math.round((bayX - bayWidth * 0.9) * grid);
+  const headlandX = Math.round((bayX - bayWidth * 0.9) * scale);
   return {
     phase,
+    scale,
     height(worldX, worldZ) {
-      const x = worldX / grid,
-        z = worldZ / grid;
+      const x = worldX / scale,
+        z = worldZ / scale;
       // Offset the bay toward the eastern tip to leave a longer western arm.
       const angle = Math.atan2(z / 12, x / 17);
       const edge = 1 + 0.055 * Math.sin(3 * angle + phase) + 0.04 * Math.cos(5 * angle - phase);
@@ -66,10 +71,10 @@ function crescent(
     },
     cove: { x: bayX, z: bayZ },
     search: {
-      left: headlandX - 4 * grid,
-      right: headlandX + 3 * grid,
-      back: -Math.ceil(10 * grid),
-      front: 5 * grid,
+      left: headlandX - 4 * scale,
+      right: headlandX + 3 * scale,
+      back: -Math.ceil(10 * scale),
+      front: 5 * scale,
     },
     siteBias: x => Math.abs(x - headlandX) * 0.15,
     density(x, z, h) {
@@ -87,7 +92,7 @@ function crescent(
 function lagoon(
   random: () => number,
   phase: number,
-  grid: number,
+  scale: number,
   relief: (x: number, z: number) => number,
 ): IslandShape {
   const ring = 0.84;
@@ -104,9 +109,10 @@ function lagoon(
   const circular = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
   return {
     phase,
+    scale,
     height(worldX, worldZ) {
-      const x = worldX / grid,
-        z = worldZ / grid;
+      const x = worldX / scale,
+        z = worldZ / scale;
       const angle = Math.atan2(z / 11, x / 16);
       const edge = 1 + 0.05 * Math.sin(3 * angle + phase) + 0.035 * Math.cos(5 * angle - phase);
       const r = Math.hypot(x / 16, z / 11) / edge;
@@ -138,12 +144,12 @@ function lagoon(
     // The landing faces the lagoon just inside the pass.
     cove: { x: 0.6 * passX, z: 0.6 * passZ },
     search: {
-      left: (Math.min(knollX, passX) - 5) * grid,
-      right: (Math.max(knollX, passX) + 5) * grid,
-      back: (Math.min(knollZ, passZ) - 5) * grid,
-      front: (Math.max(knollZ, passZ) + 5) * grid,
+      left: (Math.min(knollX, passX) - 5) * scale,
+      right: (Math.max(knollX, passX) + 5) * scale,
+      back: (Math.min(knollZ, passZ) - 5) * scale,
+      front: (Math.max(knollZ, passZ) + 5) * scale,
     },
-    siteBias: (x, z) => 0.5 * Math.hypot(x / grid - passX, z / grid - passZ),
+    siteBias: (x, z) => 0.5 * Math.hypot(x / scale - passX, z / scale - passZ),
     density(x, z, h) {
       // Palms line the beaches; broadleaves crowd the knoll.
       const grove = (1 + Math.sin(x * 0.7 + phase) * Math.cos(z * 0.55)) / 2;
@@ -159,7 +165,7 @@ function lagoon(
 function isles(
   random: () => number,
   phase: number,
-  grid: number,
+  scale: number,
   relief: (x: number, z: number) => number,
 ): IslandShape {
   const main = { x: -3 + random() * 2, z: -1 - random() * 2, rx: 8 + random() * 2, rz: 5.5 + random(), top: 8 };
@@ -200,9 +206,10 @@ function isles(
   }
   return {
     phase,
+    scale,
     height(worldX, worldZ) {
-      const x = worldX / grid,
-        z = worldZ / grid;
+      const x = worldX / scale,
+        z = worldZ / scale;
       const rough = relief(worldX, worldZ);
       let h = -Infinity;
       for (const isle of islets) {
@@ -218,10 +225,10 @@ function isles(
     },
     cove: { x: (main.x + neighbour.x) / 2, z: (main.z + neighbour.z) / 2 },
     search: {
-      left: (main.x - main.rx) * grid,
-      right: (main.x + main.rx) * grid,
-      back: (main.z - main.rz) * grid,
-      front: (main.z + main.rz) * grid,
+      left: (main.x - main.rx) * scale,
+      right: (main.x + main.rx) * scale,
+      back: (main.z - main.rz) * scale,
+      front: (main.z + main.rz) * scale,
     },
     siteBias: () => 0,
     density(x, z) {
@@ -239,7 +246,7 @@ function isles(
 function skerries(
   random: () => number,
   phase: number,
-  grid: number,
+  scale: number,
   relief: (x: number, z: number) => number,
 ): IslandShape {
   const main = {
@@ -275,9 +282,10 @@ function skerries(
     .reduce((a, b) => (Math.hypot(a.x - main.x, a.z - main.z) < Math.hypot(b.x - main.x, b.z - main.z) ? a : b));
   return {
     phase,
+    scale,
     height(worldX, worldZ) {
-      const x = worldX / grid,
-        z = worldZ / grid;
+      const x = worldX / scale,
+        z = worldZ / scale;
       // Finer noise breaks the slopes into crags and gullies.
       const crag = relief(2.7 * worldX + 211, 2.7 * worldZ - 157);
       let h = -Infinity;
@@ -294,10 +302,10 @@ function skerries(
     },
     cove: { x: (main.x + neighbour.x) / 2, z: (main.z + neighbour.z) / 2 },
     search: {
-      left: (main.x - main.rx) * grid,
-      right: (main.x + main.rx) * grid,
-      back: (main.z - main.rz) * grid,
-      front: (main.z + main.rz) * grid,
+      left: (main.x - main.rx) * scale,
+      right: (main.x + main.rx) * scale,
+      back: (main.z - main.rz) * scale,
+      front: (main.z + main.rz) * scale,
     },
     siteBias: () => 0,
     // A few snowy pines shelter in the hollows of the main island.

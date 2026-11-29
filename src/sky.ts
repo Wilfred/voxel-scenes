@@ -75,7 +75,7 @@ export function createSky(renderer: THREE.WebGLRenderer) {
   scene.add(clouds);
   clouds.layers.enable(1);
   const shadows = cloudShadows(renderer, scene);
-  let shadowGrid = 1;
+  let shadowDensity = 1;
   let previous = "";
   let lastCloudFrame = -1;
   // The distant layer moves less than a pixel between cube map updates.
@@ -85,14 +85,14 @@ export function createSky(renderer: THREE.WebGLRenderer) {
     lastCloudFrame = frame;
     clouds.rotation.y = frame * 0.00009;
     camera.update(renderer, scene);
-    shadows.update(uniforms.sun.value, shadowGrid);
+    shadows.update(uniforms.sun.value, shadowDensity);
     return true;
   }
-  function update(seed: number, preset: LightingPreset, horizon: number, grid: number) {
-    const key = JSON.stringify([seed, preset, horizon, grid]);
+  function update(seed: number, preset: LightingPreset, horizon: number, density: number) {
+    const key = JSON.stringify([seed, preset, horizon, density]);
     if (key === previous) return;
     previous = key;
-    shadowGrid = grid;
+    shadowDensity = density;
     const random = seededRandom(seed ^ 0x1e597c);
     uniforms.horizon.value.setHex(horizon);
     uniforms.zenith.value.setHex(preset.zenith);

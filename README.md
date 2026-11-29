@@ -20,7 +20,7 @@ in `dist/`. Run `npm run preview` to serve that build locally. Run
 `npm run check` to generate every scene across a sweep of seeds and check
 that each builds and that its paths climb at most one terrain layer per step.
 
-Grid resolution controls how many terrain cells fit across the wallpaper.
+Voxel density controls how many terrain cells fit across the wallpaper.
 The range is 0.75× to 5× in quarter steps. At 5×, five times as many cells fit
 across the wallpaper. The export size stays the same.
 Each landscape draws from four cottages, four pines, four broadleaves and three

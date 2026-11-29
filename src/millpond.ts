@@ -17,7 +17,7 @@ import { riverDepthMap } from "./water";
 export function buildMillpond({
   seed,
   model,
-  grid,
+  density,
   designs = designsFor(seed),
   season = "harvest",
 }: GenerateOptions): Generated {
@@ -25,16 +25,16 @@ export function buildMillpond({
     relief = terrainField(seed);
   const wildlife = wildlifeRandom(seed);
   const phase = random() * Math.PI * 2;
-  const pondX = 2 * grid,
-    pondZ = grid;
-  const wheelZ = -Math.round(2.4 * grid),
-    wheelX = -Math.round(3.5 * grid);
+  const pondX = 4 * density,
+    pondZ = 2 * density;
+  const wheelZ = -Math.round(4.8 * density),
+    wheelX = -Math.round(7 * density);
   const millX = wheelX - 2.65;
-  const radiusX = Math.ceil((model ? 16 : 43) * grid),
-    radiusZ = model ? Math.ceil(11 * grid) : radiusX;
+  const radiusX = Math.ceil((model ? 32 : 86) * density),
+    radiusZ = model ? Math.ceil(22 * density) : radiusX;
 
   const elevation = cachedLattice((x, z) => {
-    const shoreline = Math.hypot((x - pondX) / 1.4, z - pondZ) - grid * (4.5 + 0.6 * relief(x, z));
+    const shoreline = Math.hypot((x - pondX) / 1.4, z - pondZ) - density * (9 + 1.2 * relief(x, z));
     // The headrace straightens at the wheel. Its tail empties into the pond.
     const bend = Math.max(0, wheelZ - 2 - z);
     const leatX = wheelX + Math.min(1, bend / 7) * (2.2 * Math.sin(bend * 0.14 + phase));
@@ -66,8 +66,8 @@ export function buildMillpond({
   // Trees keep back from the mill and its wheel.
   clear.circle({ x: millX, z: wheelZ }, 5);
   const doorX = Math.round(millX - 1);
-  const orchardX = doorX - Math.round(4 * grid);
-  const orchardZ = wheelZ + Math.round(3 * grid);
+  const orchardX = doorX - Math.round(8 * density);
+  const orchardZ = wheelZ + Math.round(6 * density);
   const trail = terrainTrail(elevation, (x, z) => elevation(x, z) > 0 && x <= doorX + 1);
   trail.route([
     [doorX, wheelZ + 2],
@@ -134,7 +134,7 @@ export function buildMillpond({
   clear.add((x, z) => fields.inField(x, z, 1.5));
 
   const orchard = new Set<string>();
-  for (let row = 0; row < Math.min(6, 2 + Math.floor(grid)); row++)
+  for (let row = 0; row < Math.min(6, 2 + Math.floor(2 * density)); row++)
     for (let col = 0; col < 4; col++) {
       const x = orchardX - col * 3,
         z = orchardZ - row * 3;
@@ -154,7 +154,7 @@ export function buildMillpond({
         }
     }
   clear.add((x, z) => orchard.has(cellKey(x, z)));
-  waterfowl(box, pondX, pondZ, phase, (x, z) => -level(x, z), wildlife, Math.ceil(5 * grid));
+  waterfowl(box, pondX, pondZ, phase, (x, z) => -level(x, z), wildlife, Math.ceil(10 * density));
   const plant = treePlanter(box, designs, seed);
   for (let z = -radiusZ; z <= radiusZ; z++)
     for (let x = -radiusX; x <= radiusX; x++) {

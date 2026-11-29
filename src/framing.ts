@@ -5,14 +5,14 @@ import * as THREE from "three";
 // within a radius of its focus and lets the deeper beds fade out.
 export function framingPoints(
   mesh: THREE.InstancedMesh,
-  grid: number,
+  density: number,
   vista?: { focus: THREE.Vector3; radius: number },
 ) {
   const tiles = new Map<string, THREE.Box3>();
   const unit = new THREE.Box3(new THREE.Vector3(-0.5, -0.5, -0.5), new THREE.Vector3(0.5, 0.5, 0.5));
   const bounds = new THREE.Box3();
   const matrix = new THREE.Matrix4();
-  const tileSize = 2 * grid;
+  const tileSize = 4 * density;
   const framingFloor = vista ? -1.5 : -Infinity;
   mesh.traverse(batch => {
     if (!(batch instanceof THREE.InstancedMesh)) return;
