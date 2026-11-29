@@ -176,7 +176,8 @@ export function buildIsland(
   }
   const yards = placeOutbuildings(
     box,
-    outbuildingsFor(density, ["nets", "store"]),
+    // An island has little level ground, so its store waits for a denser landscape.
+    outbuildingsFor(density, ["nets", "store"], [1.5, 3]),
     approaches,
     unit,
     (x, z) => height(x, z) + unit,

@@ -7,9 +7,9 @@ import { facing, type Box } from "./voxels";
 export const buildingNames = { nets: "Net loft", store: "Stone storehouse", shelter: "Forester’s shelter" };
 type Kind = keyof typeof buildingNames;
 
-// Denser landscapes have room for more outbuildings: the first from voxel
-// density 1.5 and the second from 3, unless a scene names its own thresholds.
-export function outbuildingsFor(density: number, kinds: Kind[], from = [1.5, 3]) {
+// Denser landscapes have room for outbuildings, from voxel density 1.5
+// unless a scene names its own threshold for each.
+export function outbuildingsFor(density: number, kinds: Kind[], from = [1.5, 1.5]) {
   return kinds.filter((_, i) => density >= from[i]);
 }
 
