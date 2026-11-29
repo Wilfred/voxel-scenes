@@ -35,7 +35,8 @@ file describes how to work on them.
   tread. `npm run check -- --hash` fingerprints each landscape, so a refactor
   can show it changes nothing.
 - After `npm run build`, `npm run smoke` opens every scene at its default
-  settings in headless Chrome and fails on page errors, as CI does. Without
+  settings in headless Chrome and fails on page errors or a blank canvas,
+  as CI does. Without
   Google Chrome, point `CHROMIUM_PATH` at a Chromium binary.
 - For visual changes, inspect the actual render at wallpaper size. Try a few
   seeds to catch clipped peaks, overlapping crowns, or paths that miss their

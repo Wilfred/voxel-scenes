@@ -1,7 +1,8 @@
+/// <reference lib="dom" />
 // Open every scene in the built site at its default settings in headless
-// Chrome and fail on any page error, console error or WebGL complaint. Run
-// `npm run build` first, then `npm run smoke`, optionally naming scenes
-// (`npm run smoke -- woods coast`). CI uses the runner's Google
+// Chrome and fail on any page error, console error, WebGL complaint or blank
+// canvas. Run `npm run build` first, then `npm run smoke`, optionally naming
+// scenes (`npm run smoke -- woods coast`). CI uses the runner's Google
 // Chrome; set CHROMIUM_PATH to use another Chromium binary.
 import { chromium, type Page } from "playwright-core";
 import { preview } from "vite";
@@ -40,7 +41,39 @@ async function openScene(page: Page, scene: string) {
   }
   const message = (await page.locator("#status").textContent())?.trim();
   if (message) errors.push(message);
+  // A blank or flat canvas means the scene drew nothing worth seeing, even
+  // without an error. A landscape shows thousands of colours. Hide the
+  // controls drawn over the canvas so their text does not count.
+  await page.addStyleTag({ content: "header, .toolbox { visibility: hidden !important; }" });
+  const clip = (await page.locator("canvas").boundingBox())!;
+  const colours = await countColours(page, await page.screenshot({ clip }));
+  if (colours < minimumColours) errors.push(`the canvas shows only ${colours} colours`);
   return errors;
+}
+
+const minimumColours = 500;
+
+// Count the distinct colours in a screenshot by decoding it in the page.
+function countColours(page: Page, png: Buffer) {
+  return page.evaluate(async base64 => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${base64}`;
+    await image.decode();
+    const context = new OffscreenCanvas(image.width, image.height).getContext("2d")!;
+    context.drawImage(image, 0, 0);
+    const { data } = context.getImageData(0, 0, image.width, image.height);
+    const seen = new Set<number>();
+    for (let i = 0; i < data.length; i += 4) seen.add((data[i] << 16) | (data[i + 1] << 8) | data[i + 2]);
+    return seen.size;
+  }, png.toString("base64"));
+}
+
+// Run the page's animation loop for a single frame. Each software-rendered
+// frame takes seconds, and the screenshot would wait behind them.
+function singleFrame() {
+  const request = window.requestAnimationFrame.bind(window);
+  let frames = 0;
+  window.requestAnimationFrame = callback => (frames++ < 1 ? request(callback) : 0);
 }
 
 const failures: string[] = [];
@@ -59,6 +92,7 @@ try {
     const started = performance.now();
     const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
     page.setDefaultTimeout(180_000);
+    await page.addInitScript(singleFrame);
     try {
       const errors = await openScene(page, scene);
       const seconds = ((performance.now() - started) / 1000).toFixed(1);
