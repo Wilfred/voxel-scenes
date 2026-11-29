@@ -140,22 +140,25 @@ export function buildCoast({ seed, model, density, designs = designsFor(seed) }:
   // Cross the tidal river where it is narrow and both banks are easy to reach.
   const banks = (z: number) => riverBanks(z, riverX(z), wet, radiusX);
   const coastAtRiver = Math.floor(coastZ(riverX(millZ + 10)));
-  const crossing = findSite(0, 0, weirZ + 6 * density, coastAtRiver - 10 * density, 1, (_, z) => {
+  // Search whole terrain rows, whatever the density, so the bridge and the
+  // cottage beside it stand on cells the trails can reach.
+  const firstRow = Math.ceil(weirZ + 6 * density);
+  const crossing = findSite(0, 0, firstRow, Math.floor(coastAtRiver - 10 * density), 1, (_, z) => {
     const { west, east } = banks(z);
     if (east - west > 9) return Infinity;
     return (
       east - west + bankApproach(elevation, west, east, z) * 2 + 2 * Math.abs(elevation(west, z) - elevation(east, z))
     );
   });
-  const bridgeZ = crossing?.z ?? weirZ + 6 * density;
+  const bridgeZ = crossing?.z ?? firstRow;
   const { west, east } = banks(bridgeZ);
 
   // The cottage takes a level shelf above the beach east of the river.
   const shelf = findSite(
     east + 5,
-    Math.min(radiusX - 4, east + 36 * density),
+    Math.min(radiusX - 4, Math.floor(east + 36 * density)),
     bridgeZ,
-    coastAtRiver + 8 * density,
+    Math.floor(coastAtRiver + 8 * density),
     1,
     (x, z) => {
       if (water(x, z) < 4 || water(x, z + 6) > 8 * density + 6) return Infinity;
