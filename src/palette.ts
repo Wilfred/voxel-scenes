@@ -23,6 +23,10 @@ export const palette = {
     snow: 0xecefeb,
     // Sea ice is cooler than the snow lying on land.
     ice: 0xe0ebeb,
+    // Lying snow, bluer in hollows and warmer on sunlit crests, and the
+    // greyer snow of a trodden path.
+    snowShades: [0xdfe6e8, 0xe6ecec, 0xecefeb, 0xf2f2ec],
+    trodden: 0xc9ccc6,
     soil: 0x886f58,
     path: 0xad906a,
     silt: 0x506d60,
@@ -38,6 +42,8 @@ export const palette = {
     sea: 0x397e92,
     // A colder, darker sea that sets off the snow and ice.
     polar: 0x2f6878,
+    // A frozen pond, grey-blue against the snow around it.
+    frozen: 0xa9c3c8,
     river: 0x477f82,
     froth: 0xa6c3be,
     foam: 0xc4d5c7,
@@ -69,6 +75,14 @@ export const palette = {
   boat: { hull: 0xe3dccb, sail: 0xd9b48a },
   cloth: { canvas: 0xb9ab92, dyed: 0x5a7f4e },
   gull: { white: 0xf1efe3, wing: 0xabb6b8, tip: 0x4d5657 },
+  // Christmas decorations: red and gold, and warm lights that shine unlit.
+  christmas: {
+    red: 0xa8423a,
+    gold: 0xe2b24a,
+    lights: [0xffd27a, 0xff7a5c, 0xfff1c9, 0xffb347],
+    coal: 0x2c2f31,
+    carrot: 0xd9864a,
+  },
   penguin: { back: 0x2c2f31, front: 0xf1efe3, bib: 0xf1dfa6, ear: 0xe2a338, bill: 0xd9864a },
   duck: {
     breast: 0xb6ac90,
@@ -84,5 +98,11 @@ export const palette = {
 // Pick a grass shade from 0 (low, sheltered) to 1 (high, exposed).
 export function grassShade(t: number) {
   const shades = palette.green.grassShades;
+  return shades[Math.max(0, Math.min(shades.length - 1, Math.round(t * (shades.length - 1))))];
+}
+
+// Pick a snow shade from 0 (low, sheltered) to 1 (high, exposed).
+export function snowShade(t: number) {
+  const shades = palette.ground.snowShades;
   return shades[Math.max(0, Math.min(shades.length - 1, Math.round(t * (shades.length - 1))))];
 }

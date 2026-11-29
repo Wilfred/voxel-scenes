@@ -105,11 +105,14 @@ peach horizon. Late light should catch the opposite faces.
 
 At particular times of year, let the season influence the whole landscape.
 The orchard already blossoms in spring and the mill wears a December wreath.
-Further cues are still to come: around Christmas, fresh snow might trace the
-terraces of a hillside, and around Halloween, low light might throw long tree
-shadows across a clearing. A few warm lights on a fir or a pumpkin lantern by
-a cottage door can reward a closer look. Keep them small enough to belong in
-the scene at its natural scale.
+The Christmas cottage lies deep in snow: a half-unit of it over the fields,
+on every roof and on each tier of the firs, with a frozen pond below the door.
+Its decorated fir stands no taller than the cottage ridge, and only its lights
+and star shine unlit, so they glow at dusk. A snowman and a door wreath reward
+a closer look. Further cues are still to come: around Halloween, low light
+might throw long tree shadows across a clearing, and a pumpkin lantern might
+stand by a cottage door. Keep them small enough to belong in the scene at its
+natural scale.
 
 ## Model proportions
 

@@ -7,6 +7,7 @@ import type { GenerateOptions, Generated } from "./landscape";
 import { buildMillpond } from "./millpond";
 import { palette } from "./palette";
 import { buildWoods } from "./woods";
+import { buildYuletide } from "./yuletide";
 
 // How the opening view frames a generated landscape.
 export type Framing = {
@@ -136,6 +137,21 @@ export const scenes: Record<string, Scene> = {
       thirds: true,
       focusRadius: 24,
       modelTarget: new THREE.Vector3(-1, 3, -2),
+      modelHeight: 26,
+    }),
+    waterPlane: false,
+    coastal: false,
+    deepWater: palette.water.river,
+  },
+  christmas: {
+    name: "Christmas",
+    description: "A snowbound cottage at Christmas, with a decorated tree, a snowman and a frozen pond",
+    generate: buildYuletide,
+    framing: ({ focus }) => ({
+      focus,
+      thirds: true,
+      focusRadius: 24,
+      modelTarget: new THREE.Vector3(-1, 3, 0),
       modelHeight: 26,
     }),
     waterPlane: false,
