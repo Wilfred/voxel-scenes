@@ -1,5 +1,5 @@
 import { palette } from "./palette";
-import { masonry } from "./scale";
+import { constructionVoxel as masonry } from "./scale";
 import type { Box } from "./voxels";
 
 export function masonryCourses(box: Box) {

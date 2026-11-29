@@ -1,11 +1,17 @@
 import { palette } from "./palette";
 import { casement, masonryCourses, pitchedRoof } from "./building";
-import type { Elevation } from "./sites";
-import type { Box } from "./voxels";
+import type { Field } from "./sites";
+import { cardinal, cellKey, type Cell } from "./cells";
+import { facing, type Box } from "./voxels";
 
 export const buildingNames = { nets: "Net loft", store: "Stone storehouse", shelter: "Forester’s shelter" };
 type Kind = keyof typeof buildingNames;
-type Cell = { x: number; z: number };
+
+// Larger landscapes have room for more outbuildings: the first from grid 3
+// and the second from grid 6, unless a scene names its own thresholds.
+export function outbuildingsFor(grid: number, kinds: Kind[], from = [3, 6]) {
+  return kinds.filter((_, i) => grid >= from[i]);
+}
 
 export function buildOutbuilding(box: Box, kind: Kind) {
   const course = masonryCourses(box);
@@ -38,22 +44,18 @@ export function placeOutbuildings(
   kinds: Kind[],
   route: (Cell & { approach?: Cell[] })[],
   step: number,
-  elevation: Elevation,
+  elevation: Field,
   available: (x: number, z: number) => boolean,
 ) {
   const buildings: Cell[] = [];
   const paths = new Set<string>();
+  const onPath = (x: number, z: number) => paths.has(cellKey(x, z));
   const near = (x: number, z: number) => buildings.some(p => Math.hypot(x - p.x, z - p.z) < 3.5);
   for (const kind of kinds) {
     let best: { x: number; z: number; dx: number; dz: number; floor: number; spur: Cell[] } | undefined;
     let score = Infinity;
     for (const start of route) {
-      for (const [dx, dz] of [
-        [1, 0],
-        [-1, 0],
-        [0, 1],
-        [0, -1],
-      ]) {
+      for (const [dx, dz] of cardinal) {
         const spur: Cell[] = [];
         let previous = elevation(start.x, start.z);
         for (let distance = step; distance <= 10; distance += step) {
@@ -98,13 +100,10 @@ export function placeOutbuildings(
     }
     if (!best) continue;
     const { x, z, floor, dx, dz, spur } = best;
-    buildOutbuilding(
-      (a, y, b, w, h, d, tint) =>
-        box(x - dz * a - dx * b, floor + y, z + dx * a - dz * b, dx ? d : w, h, dx ? w : d, tint),
-      kind,
-    );
+    // The front faces back along the spur, toward the approach.
+    buildOutbuilding(facing(box, x, floor, z, -dx, -dz), kind);
     buildings.push({ x, z });
-    for (const p of spur) paths.add(p.x + "," + p.z);
+    for (const p of spur) paths.add(cellKey(p.x, p.z));
   }
-  return { near, paths };
+  return { near, onPath };
 }

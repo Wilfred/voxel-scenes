@@ -1,4 +1,4 @@
-import { weightedSite, type Elevation } from "./sites";
+import { weightedSite, type Field } from "./sites";
 import { palette } from "./palette";
 import type { Box } from "./voxels";
 
@@ -53,8 +53,8 @@ export function addPenguin(box: Box, x: number, y: number, z: number, heading = 
 export function penguinColony(
   box: Box,
   area: { left: number; right: number; back: number; front: number },
-  habitat: Elevation,
-  standing: Elevation,
+  habitat: Field,
+  standing: Field,
   random: () => number,
   count: number,
   // The colony's general facing, turned a little for each bird.

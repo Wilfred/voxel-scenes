@@ -2,12 +2,13 @@ import type { daylight } from "./day";
 import * as THREE from "three";
 import { palette } from "./palette";
 
-export function lightScene(scene: THREE.Scene) {
-  const sun = new THREE.DirectionalLight(palette.light.sun, 2.4);
-  sun.position.set(-26, 21, 18);
-  const sky = new THREE.HemisphereLight(palette.light.skyLight, palette.light.groundLight, 1.2);
+// Light a scene with a sun and a sky, starting at the given preset.
+export function lightScene(scene: THREE.Scene, preset: LightingPreset = lightingPresets.midday) {
+  const sun = new THREE.DirectionalLight(preset.sunlight, preset.sun);
+  sun.position.set(...preset.position);
+  const sky = new THREE.HemisphereLight(palette.light.skyLight, palette.light.groundLight, preset.ambient);
   scene.add(sun, sun.target, sky);
-  return sun;
+  return { sun, sky };
 }
 
 export type LightingPreset = {

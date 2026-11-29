@@ -1,23 +1,26 @@
-import { deer, villageYard } from "./village";
-import { terrainField } from "./terrain";
-import { placeOutbuildings } from "./outbuildings";
-import { treeVoxel } from "./scale";
-import { designsFor } from "./designs";
-import { findSite } from "./sites";
-import { riverDepthMap } from "./water";
-import { terrainTrail } from "./trails";
-import { footbridge, waypost } from "./trail-details";
-import { grassShade, palette } from "./palette";
-import { waterfowl } from "./ducks";
-import { reedbed, shrubFor, treePlanter } from "./trees";
-import { seededRandom, voxelBatch } from "./voxels";
 import * as THREE from "three";
+import { besideAny, cardinal, diagonal } from "./cells";
+import { clearings } from "./clearings";
+import { designsFor } from "./designs";
+import { waterfowl } from "./ducks";
+import type { GenerateOptions, Generated } from "./landscape";
+import { outbuildingsFor, placeOutbuildings } from "./outbuildings";
+import { grassShade, palette } from "./palette";
+import { seededRandom, wildlifeRandom } from "./random";
+import { bankApproach, findSite, riverBanks } from "./sites";
+import { cachedLattice, groundColumns, insideBounds, nearestCell, onBoundsRim, terrainField } from "./terrain";
+import { footbridge, waypost } from "./trail-details";
+import { terrainTrail } from "./trails";
+import { reedbed, shrubFor, treePlanter } from "./trees";
+import { deer, villageYard } from "./village";
+import { voxelBatch } from "./voxels";
+import { riverDepthMap } from "./water";
 
-export function buildWoods(seed: number, model: boolean, grid = 1, designs = designsFor(seed)) {
+export function buildWoods({ seed, model, grid, designs = designsFor(seed) }: GenerateOptions): Generated {
   const random = seededRandom(seed);
   const relief = terrainField(seed);
 
-  const wildlife = seededRandom(seed ^ 0x67ab39);
+  const wildlife = wildlifeRandom(seed);
   const phase = random() * 2 * Math.PI;
   const radius = Math.round(49 * grid);
   const bends = new Map<number, number>();
@@ -29,29 +32,23 @@ export function buildWoods(seed: number, model: boolean, grid = 1, designs = des
     }
     return x;
   }
-  function elevation(x: number, z: number) {
+  const elevation = cachedLattice((x, z) => {
     const bank = Math.abs(x - riverX(z)) - 3 - 0.8 * Math.cos(z * 0.19);
     const shoulder = 1 - Math.exp(-Math.max(0, bank) / 17);
     const height = bank < 0 ? bank * 0.75 : shoulder * (16 + 14 * relief(x, z));
     return Math.floor(height * 2) / 2 + 0.25;
-  }
-  const { box, terrainLayer, buildMesh } = voxelBatch();
-  const base = terrainLayer(),
-    ground = terrainLayer();
+  }, radius + 20);
+  const level = nearestCell(elevation);
+  const batch = voxelBatch();
+  const { box, buildMesh } = batch;
+  const columns = groundColumns(batch);
 
-  function banks(z: number) {
-    let west = Math.round(riverX(z)),
-      east = west;
-    while (elevation(west, z) < 0) west--;
-    while (elevation(east, z) < 0) east++;
-    return { west, east };
-  }
+  const underwater = (x: number, z: number) => elevation(x, z) < 0;
+  const banks = (z: number) => riverBanks(z, riverX(z), underwater);
   const crossing = findSite(0, 0, -7, 0, 1, (_, z) => {
     const { west, east } = banks(z);
-    const approach =
-      Math.abs(elevation(west - 2, z) - elevation(west, z)) + Math.abs(elevation(east + 2, z) - elevation(east, z));
     if (elevation(east, z + 1) <= 0 && elevation(east, z - 1) <= 0) return Infinity;
-    return east - west + approach + Math.abs(z + 3) * 0.22;
+    return east - west + bankApproach(elevation, west, east, z) + Math.abs(z + 3) * 0.22;
   })!;
   const bridgeZ = crossing.z;
   const { west, east } = banks(bridgeZ);
@@ -63,8 +60,10 @@ export function buildWoods(seed: number, model: boolean, grid = 1, designs = des
   // Snap the sides to terrain cell boundaries.
   const left = Math.floor(centreX) - width / 2;
   const back = centreZ - depth / 2;
-  const inside = (x: number, z: number) => x > left && x < left + width && z > back && z < back + depth;
-  const plantTree = treePlanter(box, treeVoxel, designs, seed);
+  const bounds = { x: left + width / 2, z: back + depth / 2, width, depth };
+  const inside = (x: number, z: number) => insideBounds(bounds, x, z);
+  const plantTree = treePlanter(box, designs, seed);
+  const clear = clearings();
   // Start on each bridge landing. Stay on the bank until the route has
   // climbed out of the channel, then turn towards the forest tracks.
   const signZ = elevation(east, bridgeZ + 1) > 0 ? bridgeZ + 1 : bridgeZ - 1;
@@ -103,62 +102,54 @@ export function buildWoods(seed: number, model: boolean, grid = 1, designs = des
     branch.push([Math.round(riverX(z) + 13 + 6 * relief(73, z)), z]);
   }
   trail.route(branch);
-  const occupied = (x: number, z: number) => trail.tiles.has(x + "," + z);
-  const directions = [
-    [1, 0],
-    [-1, 0],
-    [0, 1],
-    [0, -1],
-  ];
+  clear.add(trail.near);
   const junction = findSite(forkX - 12, forkX + 12, bridgeZ - 10, bridgeZ + 10, 1, (x, z) =>
-    occupied(x, z) && directions.filter(([dx, dz]) => occupied(x + dx, z + dz)).length >= 3
+    trail.has(x, z) && cardinal.filter(([dx, dz]) => trail.has(x + dx, z + dz)).length >= 3
       ? Math.hypot(x - forkX, z - bridgeZ)
       : Infinity,
   );
   const signs = [sign];
   if (junction) {
-    const verge = [...directions, [-1, -1], [1, -1], [-1, 1], [1, 1]]
+    const verge = [...cardinal, ...diagonal]
       .map(([dx, dz]) => ({ x: junction.x + dx, z: junction.z + dz }))
-      .find(p => !occupied(p.x, p.z) && elevation(p.x, p.z) > 0 && Math.abs(p.x - east) > 2);
+      .find(p => !trail.has(p.x, p.z) && elevation(p.x, p.z) > 0 && Math.abs(p.x - east) > 2);
     if (verge) signs.push(verge);
   }
-  for (const p of signs) waypost(box, p.x, elevation(p.x, p.z), p.z, true);
+  for (const p of signs) {
+    waypost(box, p.x, elevation(p.x, p.z), p.z, true);
+    clear.circle(p, 2);
+  }
+  const awayFromSigns = (x: number, z: number) => signs.every(p => Math.hypot(x - p.x, z - p.z) > 1);
   const bendZ = bridgeZ + 5;
   const slope = (riverX(bendZ + 1) - riverX(bendZ - 1)) / 2;
-  const waterDepth = (x: number, z: number) => -elevation(Math.round(x), Math.round(z));
+  const waterDepth = (x: number, z: number) => -level(x, z);
   const swimmingDepth = (x: number, z: number) =>
     Math.abs(z - bridgeZ) < 1 || (model && !inside(x, z)) ? 0 : waterDepth(x, z);
   waterfowl(box, riverX(bendZ) - 0.75, bendZ, Math.atan2(-1, slope), swimmingDepth, wildlife);
   const upstreamZ = bridgeZ - Math.round(7 * grid);
   waterfowl(box, riverX(upstreamZ), upstreamZ, 1.2, swimmingDepth, wildlife);
 
-  const tracks = [...trail.tiles.keys()]
-    .map(key => {
-      const [x, z] = key.split(",").map(Number);
-      return { x, z };
-    })
-    .filter(p => Math.abs(p.x - centreX) < 15 * grid && Math.abs(p.z - centreZ) < 10 * grid);
+  const tracks = trail.cells().filter(p => Math.abs(p.x - centreX) < 15 * grid && Math.abs(p.z - centreZ) < 10 * grid);
   const yards = placeOutbuildings(
     box,
-    grid >= 3 ? ["shelter", "store"] : [],
+    outbuildingsFor(grid, ["shelter", "store"], [3, 3]),
     tracks,
     1,
-    (x, z) => elevation(Math.round(x), Math.round(z)),
+    level,
     (x, z) =>
-      inside(x, z) &&
-      Math.abs(x - riverX(z)) > 5 &&
-      !trail.tiles.has(Math.round(x) + "," + Math.round(z)) &&
-      signs.every(p => Math.hypot(x - p.x, z - p.z) > 1),
+      inside(x, z) && Math.abs(x - riverX(z)) > 5 && !trail.has(Math.round(x), Math.round(z)) && awayFromSigns(x, z),
   );
+  clear.add(yards.near);
+  clear.add(yards.onPath);
   const yard = villageYard(
     box,
-    (x, z) => elevation(Math.round(x), Math.round(z)),
+    level,
     (x, z) =>
-      (!model || inside(x, z)) &&
-      !trail.near(Math.round(x), Math.round(z)) &&
-      !yards.near(x, z) &&
-      signs.every(p => Math.hypot(x - p.x, z - p.z) > 1),
+      (!model || inside(x, z)) && !trail.near(Math.round(x), Math.round(z)) && !yards.near(x, z) && awayFromSigns(x, z),
   );
+  clear.add((x, z) => yard.near(x, z, 1.5));
+  // Keep the bridge approaches open.
+  clear.add((x, z) => Math.abs(z - bridgeZ) < 3 && x >= west - 2 && x <= east + 2);
   // Seed stands along each bank independently, with gaps between seed sources.
   const groves: { x: number; z: number; radius: number }[] = [];
   for (const side of [-1, 1]) {
@@ -177,10 +168,9 @@ export function buildWoods(seed: number, model: boolean, grid = 1, designs = des
   for (let z = -radius; z <= radius; z++) {
     const nearbyGroves = groves.filter(grove => Math.abs(z - grove.z) < grove.radius);
     for (let x = -radius; x <= radius; x++) {
-      const pathHeight = trail.tiles.get(x + "," + z);
+      const pathHeight = trail.height(x, z);
       const h = pathHeight ?? elevation(x, z);
       const leafPatch = 2 * relief(x + 93, z - 71);
-      const onTrail = yards.paths.has(x + "," + z) || pathHeight !== undefined;
       if (!model || inside(x, z)) {
         const groundColor =
           h < 0
@@ -188,40 +178,18 @@ export function buildWoods(seed: number, model: boolean, grid = 1, designs = des
             : h < 1
               ? palette.ground.sand
               : grassShade(h / 24 + 0.25 * relief(x - 29, z + 47));
-        const tint = onTrail ? palette.ground.path : groundColor;
-        const edge =
-          model && (x - 0.5 === left || x + 0.5 === left + width || z - 0.5 === back || z + 0.5 === back + depth);
-        if (edge) {
-          base(x, (h - 4.5) / 2, z, 1, h + 3.5, 1, palette.ground.soil);
-          ground(x, h - 0.25, z, 1, 0.5, 1, tint);
-          if (h < 0) box(x, h / 2, z, 1, -h, 1, palette.water.cutFace);
+        const tint = yards.onPath(x, z) || pathHeight !== undefined ? palette.ground.path : groundColor;
+        if (model && onBoundsRim(bounds, x, z)) {
+          columns.layered(x, z, h, tint);
+          if (h < 0) columns.cutWater(x, z, h, 0);
         } else {
-          ground(x, (h - 4) / 2, z, 1, h + 4, 1, tint);
+          columns.solid(x, z, h, tint);
         }
         // Reeds grow in the shallows beside the bank, clear of the bridge.
-        if (
-          h < 0 &&
-          h >= -1 &&
-          Math.abs(z - bridgeZ) > 2 &&
-          [
-            [1, 0],
-            [-1, 0],
-            [0, 1],
-            [0, -1],
-          ].some(([dx, dz]) => elevation(x + dx, z + dz) > 0)
-        )
+        if (h < 0 && h >= -1 && Math.abs(z - bridgeZ) > 2 && besideAny(x, z, (nx, nz) => elevation(nx, nz) > 0))
           reedbed(box, x, z, h, 0, seed);
       }
-      if (
-        yard.near(x, z, 1.5) ||
-        yards.near(x, z) ||
-        onTrail ||
-        trail.near(x, z) ||
-        signs.some(p => Math.hypot(x - p.x, z - p.z) < 2) ||
-        h < 0.5 ||
-        (Math.abs(z - bridgeZ) < 3 && x >= west - 2 && x <= east + 2)
-      )
-        continue;
+      if (h < 0.5 || clear.covers(x, z)) continue;
 
       const bankDistance = Math.abs(x - riverX(z));
       const slope = Math.hypot(elevation(x + 1, z) - h, elevation(x, z + 1) - h);
@@ -258,15 +226,12 @@ export function buildWoods(seed: number, model: boolean, grid = 1, designs = des
   for (const { x, z, shrub } of shrubs) plantTree(x, elevation(x, z), z, "shrub", false, shrub);
 
   const deck = footbridge(box, west, east, bridgeZ, elevation);
-  const middle = (west + east) / 2;
 
-  const depthMap = riverDepthMap((x, z) => -elevation(x, z), 2 * radius + 1);
-  const mesh = buildMesh();
   return {
-    mesh,
+    mesh: buildMesh(),
     routes: trail.routes,
-    depth: depthMap,
-    bounds: { x: left + width / 2, z: back + depth / 2, width, depth },
-    bridge: new THREE.Vector3(middle, deck, bridgeZ),
+    depth: riverDepthMap((x, z) => -elevation(x, z), 2 * radius + 1),
+    bounds,
+    focus: new THREE.Vector3((west + east) / 2, deck, bridgeZ),
   };
 }

@@ -54,10 +54,15 @@ like places in the same game.
 - Select crossings and occupied sites from the terrain. Rank bridge sites by
   span and bank access, and check the whole footprint of props such as stacked
   firewood. Place them beside the activity that explains their presence.
-- Reuse `src/cottage.ts`, `src/trees.ts`, `src/water.ts`, and the seeded
-  generation and instancing helpers in `src/voxels.ts`. Describe a new scene's
-  framing and focus in `src/scenes.ts`. Refine shared models across their
-  scenes.
+- Reuse `src/cottage.ts`, `src/trees.ts`, `src/water.ts`, the seeded streams
+  in `src/random.ts` and the instancing and placement helpers in
+  `src/voxels.ts`. Build terrain with the cached lattice and ground columns in
+  `src/terrain.ts`, choose sites with `src/sites.ts`, and lay fields, falls
+  and woodland with `farmland`, `src/falls.ts` and `plantStand`. Register each
+  placed feature with the scene's `clearings` so the woodland keeps clear of
+  it. A generator returns the `Generated` shape in `src/landscape.ts`;
+  describe its framing and focus in `src/scenes.ts`, which the page and
+  `npm run check` share. Refine shared models across their scenes.
 - Draw scene colours from the shared material families in `src/palette.ts`,
   naming new families for what they colour.
 - Draw per-cell variation that should not disturb the rest of a landscape,

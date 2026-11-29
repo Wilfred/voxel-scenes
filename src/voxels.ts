@@ -11,13 +11,63 @@ export type Box = (
   yaw?: number,
 ) => void;
 
-export function seededRandom(seed: number) {
-  let state = seed;
-  return () => {
-    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
-    return state / 4294967296;
+// Place a model at a point, turned by `turn` quarter turns (or one for true).
+// Each quarter turn takes the model's +x facing to -z.
+export function at(box: Box, x: number, y: number, z: number, turn: boolean | number = false): Box {
+  const quarter = turn === true ? 1 : turn === false ? 0 : ((turn % 4) + 4) % 4;
+  return (a, b, c, w, h, d, color, yaw = 0) => {
+    const [px, pz] = [
+      [a, c],
+      [c, -a],
+      [-a, -c],
+      [-c, a],
+    ][quarter];
+    box(x + px, y + b, z + pz, w, h, d, color, yaw + (quarter * Math.PI) / 2);
   };
 }
+
+// Place a model at a point, turned by any `heading` about the vertical, with
+// its +x facing toward (cos heading, -sin heading).
+export function turned(box: Box, x: number, y: number, z: number, heading: number): Box {
+  const cos = Math.cos(heading),
+    sin = Math.sin(heading);
+  return (a, b, c, w, h, d, color) => box(x + a * cos + c * sin, y + b, z + c * cos - a * sin, w, h, d, color, heading);
+}
+
+// Place a model whose front faces +z so that it faces along an axis-aligned
+// direction instead, swapping block widths and depths rather than turning
+// them, so every block stays on the terrain grid.
+export function facing(box: Box, x: number, y: number, z: number, forwardX: number, forwardZ: number): Box {
+  const sideX = forwardZ,
+    sideZ = -forwardX;
+  return (a, b, c, w, h, d, color) =>
+    box(
+      x + (a * sideX + c * forwardX),
+      y + b,
+      z + (a * sideZ + c * forwardZ),
+      forwardX ? d : w,
+      h,
+      forwardX ? w : d,
+      color,
+    );
+}
+
+// Lay out a small model on its own lattice of `unit`-sized cells, giving the
+// opposite corners of each block in cells. One lattice keeps one detail scale.
+export function lattice(box: Box, unit: number) {
+  return (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, color: number) =>
+    box(
+      ((x0 + x1) / 2) * unit,
+      ((y0 + y1) / 2) * unit,
+      ((z0 + z1) / 2) * unit,
+      (x1 - x0) * unit,
+      (y1 - y0) * unit,
+      (z1 - z0) * unit,
+      color,
+    );
+}
+
+export type VoxelMesh = THREE.InstancedMesh<THREE.BoxGeometry, THREE.MeshLambertMaterial>;
 
 export function voxelBatch() {
   // Store eight numbers per box; build GPU transforms only once at upload.
@@ -46,7 +96,7 @@ export function voxelBatch() {
       }
     };
   }
-  function buildMesh() {
+  function buildMesh(): VoxelMesh {
     const geometry = new THREE.BoxGeometry(),
       material = new THREE.MeshLambertMaterial();
     // Limit each draw so even a software WebGL driver can render large grids.

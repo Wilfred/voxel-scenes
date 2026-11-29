@@ -4,30 +4,13 @@
 import { createHash } from "node:crypto";
 import { createServer } from "vite";
 import type * as THREE from "three";
-
-type Point = { x: number; z: number; y: number };
-type Built = { mesh: THREE.InstancedMesh; routes: Point[][] };
+import type { Generated } from "../src/landscape.ts";
 
 const server = await createServer({ server: { middlewareMode: true }, appType: "custom", logLevel: "error" });
 const load = (path: string) => server.ssrLoadModule(path);
-const { buildIsland } = await load("/src/island.ts");
-const { buildWoods } = await load("/src/woods.ts");
-const { buildMillpond } = await load("/src/millpond.ts");
-const { buildHillside } = await load("/src/hillside.ts");
-const { buildCoast } = await load("/src/coast.ts");
-const { dailySeed } = await load("/src/day.ts");
+const { scenes } = (await load("/src/scenes.ts")) as typeof import("../src/scenes.ts");
+const { dailySeed } = (await load("/src/day.ts")) as typeof import("../src/day.ts");
 const { Matrix4, Color } = await load("three");
-
-const scenes: Record<string, (seed: number, model: boolean, grid: number) => Built> = {
-  island: (seed, model, grid) => buildIsland(seed, model, grid),
-  lagoon: (seed, model, grid) => buildIsland(seed, model, grid, undefined, "lagoon"),
-  isles: (seed, model, grid) => buildIsland(seed, model, grid, undefined, "isles"),
-  skerries: (seed, model, grid) => buildIsland(seed, model, grid, undefined, "skerries"),
-  woods: (seed, model, grid) => buildWoods(seed, model, grid),
-  millpond: (seed, model, grid) => buildMillpond(seed, model, grid),
-  hillside: (seed, model, grid) => buildHillside(seed, model, grid),
-  coast: (seed, model, grid) => buildCoast(seed, model, grid),
-};
 
 const hashOnly = process.argv.includes("--hash");
 const seeds = [dailySeed(new Date(2026, 10, 22)), ...Array.from({ length: 11 }, (_, i) => 1000 + i * 7919)];
@@ -47,20 +30,20 @@ function instances(mesh: THREE.InstancedMesh, visit: (matrix: number[], color: n
   });
 }
 
-for (const [name, build] of Object.entries(scenes)) {
+for (const [name, scene] of Object.entries(scenes)) {
   for (const seed of seeds) {
     for (const model of [false, true]) {
       const label = `${name} seed ${seed} ${model ? "model" : "vista"}`;
-      let scene: Built;
+      let landscape: Generated;
       try {
-        scene = build(seed, model, 2);
+        landscape = scene.generate({ seed, model, grid: 2 });
       } catch (error) {
         failures.push(`${label}: generation failed: ${error}`);
         continue;
       }
       const hash = createHash("sha256");
       let count = 0;
-      instances(scene.mesh, (m, color) => {
+      instances(landscape.mesh, (m, color) => {
         hash.update(new Float64Array([...m, color]));
         count++;
         if (!m.every(Number.isFinite)) failures.push(`${label}: instance ${count} has a non-finite transform`);
@@ -70,7 +53,7 @@ for (const [name, build] of Object.entries(scenes)) {
         continue;
       }
       // Walkers climb at most one terrain layer between neighbouring treads.
-      for (const route of scene.routes) {
+      for (const route of landscape.routes) {
         for (let i = 1; i < route.length; i++) {
           const a = route[i - 1],
             b = route[i];

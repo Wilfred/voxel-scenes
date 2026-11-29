@@ -34,9 +34,17 @@ export function islandShape(
   relief: (x: number, z: number) => number,
 ): IslandShape {
   const phase = random() * Math.PI * 2;
-  if (kind === "lagoon") return lagoon(random, phase, grid, relief);
-  if (kind === "isles") return isles(random, phase, grid, relief);
-  if (kind === "skerries") return skerries(random, phase, grid, relief);
+  return { crescent, lagoon, isles, skerries }[kind](random, phase, grid, relief);
+}
+
+// A crescent bay sheltered by a long western arm, with a wooded ridge
+// behind it and the cottage on the headland across the bay.
+function crescent(
+  random: () => number,
+  phase: number,
+  grid: number,
+  relief: (x: number, z: number) => number,
+): IslandShape {
   const bayX = 1 + random() * 2;
   const bayZ = 5 + random() * 1.5;
   const bayWidth = 8 + random() * 2;

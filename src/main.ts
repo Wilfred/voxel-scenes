@@ -8,7 +8,8 @@ import { createWater } from "./water";
 import { createSmoke } from "./smoke";
 import { createSky } from "./sky";
 import { framingPoints, zoomToFit } from "./framing";
-import { disposeLandscape, scenes, type Landscape } from "./scenes";
+import type { Generated } from "./landscape";
+import { scenes, type Framing, type Scene } from "./scenes";
 
 const canvas = document.querySelector("canvas")!;
 const status = document.querySelector<HTMLElement>("#status")!;
@@ -21,6 +22,19 @@ const params = new URLSearchParams(location.search);
 // apparent size. It uses the model's viewing direction through a narrow lens.
 const vistaDistance = 3.1;
 const vistaFov = 36;
+
+// A generated landscape as the page shows it.
+type Landscape = { scene: Scene; generated: Generated; framing: Framing; water: THREE.Mesh[] };
+
+function disposeLandscape({ generated, water }: Landscape) {
+  for (const part of [generated.mesh, ...(generated.extras ?? []), ...water]) {
+    part.removeFromParent();
+    if (part instanceof THREE.InstancedMesh) part.dispose();
+    part.geometry.dispose();
+    for (const material of [part.material].flat()) material.dispose();
+  }
+  generated.depth.texture.dispose();
+}
 
 if (!context) {
   canvas.hidden = true;
@@ -74,8 +88,7 @@ if (!context) {
   const smoke = createSmoke();
   scene.add(sea, smoke.plume);
 
-  const sun = lightScene(scene);
-  const skyLight = scene.children.find(light => light instanceof THREE.HemisphereLight)!;
+  const { sun, sky: skyLight } = lightScene(scene);
   const lightSlider = document.querySelector<HTMLInputElement>("#light")!;
   const lightValue = document.querySelector("#light-value")!;
   let clearRays: (() => void) | undefined;
@@ -98,7 +111,7 @@ if (!context) {
   function draw(now: number) {
     frame = 0;
     const elapsed = Math.max(0, now - started) / 1000;
-    const coastal = landscape?.coastal ?? false;
+    const coastal = landscape?.scene.coastal ?? false;
     surface.drift.value = coastal ? elapsed * 0.24 : 0;
     if (smoke.plume.visible) smoke.update(elapsed);
     const cloudsMoved = sky.drift(elapsed);
@@ -189,8 +202,9 @@ if (!context) {
     renderer.setSize(width, Math.round(width / aspect()), false);
     render();
   }
-  function distance() {
-    return vistaDistance * (landscape?.modelHeight ?? 13) * surface.grid.value;
+  // How far the vista camera stands from its target.
+  function distance(grid = surface.grid.value) {
+    return vistaDistance * (landscape?.framing.modelHeight ?? 13) * grid;
   }
   function applyLighting() {
     const { key, label } = daylight[lightSlider.valueAsNumber];
@@ -198,7 +212,7 @@ if (!context) {
     lightSlider.setAttribute("aria-valuetext", label);
     const preset = lightingPresets[key];
     const midday = key === "midday";
-    const horizon = landscape?.coastal && midday ? palette.light.coastalSky : preset.sky;
+    const horizon = landscape?.scene.coastal && midday ? palette.light.coastalSky : preset.sky;
     const grid = surface.grid.value;
     const model = camera === modelCamera;
     sky.update(seed, preset, horizon, grid);
@@ -245,55 +259,51 @@ if (!context) {
     });
     sun.shadow.camera.updateProjectionMatrix();
   }
-  function update() {
-    window.clearTimeout(pendingGrid);
-    clearRays?.();
-    clearRays = undefined;
-    if (landscape) disposeLandscape(landscape);
-
-    const grid = Number(resolution.value) * 2;
-    gridValue.value = resolution.value + "×";
-    const model = framing.value === "model";
+  // Generate the selected scene and add it to the page.
+  function generateLandscape(grid: number, model: boolean): Landscape {
     const entry = scenes[sceneSelect.value];
-    // Keep any orbit the viewer made relative to the opening angle.
-    const yaw = home.radius > 0 ? orbit.getAzimuthalAngle() - home.theta : 0;
-    const tilt = home.radius > 0 ? orbit.getPolarAngle() - home.phi : 0;
-    landscape = entry.build({ seed, model, grid, season: orchardSeason(today), water: createSurface });
-    scene.add(landscape.mesh, ...landscape.extras, ...(landscape.water ?? []));
-    started = performance.now();
-    surface.coastal.value = landscape.coastal ?? false;
-    surface.drift.value = 0;
-    smoke.plume.visible = !!landscape.chimney;
-    if (landscape.chimney) {
-      smoke.plume.position.copy(landscape.chimney);
-      smoke.update(0);
-    }
-    if (!frame) frame = requestAnimationFrame(draw);
-    sea.visible = landscape.sea;
+    const generated = entry.generate({ seed, model, grid, season: orchardSeason(today) });
+    const water = (generated.water ?? []).map(({ geometry, height }) => {
+      const mesh = createSurface(geometry, height);
+      mesh.renderOrder = 1;
+      return mesh;
+    });
+    scene.add(generated.mesh, ...(generated.extras ?? []), ...water);
+    return { scene: entry, generated, framing: entry.framing(generated, model), water };
+  }
+  // The sea plane fills a rectangular model's bounds, or reaches toward the
+  // horizon in a vista.
+  function placeSea({ scene: entry, generated }: Landscape, grid: number, model: boolean) {
+    const { width, height } = sea.geometry.parameters;
+    sea.visible = entry.waterPlane;
     sea.position.set(0, 0, 0);
     sea.scale.set(grid, grid, 1);
-    const bounds = landscape.waterBounds;
-    if (model && bounds) {
+    if (model) {
+      const { bounds } = generated;
       sea.position.set(bounds.x, 0.002, bounds.z);
-      sea.scale.set(bounds.width / sea.geometry.parameters.width, bounds.depth / sea.geometry.parameters.height, 1);
-    } else if (!model && landscape.vistaSeaExtent) {
-      const extent = landscape.vistaSeaExtent;
-      sea.scale.set(extent / sea.geometry.parameters.width, extent / sea.geometry.parameters.height, 1);
+      sea.scale.set(bounds.width / width, bounds.depth / height, 1);
+    } else if (generated.seaExtent) {
+      sea.scale.set(generated.seaExtent / width, generated.seaExtent / height, 1);
     }
-
+  }
+  // Set the opening view, then keep any orbit the viewer made relative to
+  // the opening angle.
+  function frameCamera({ generated, framing }: Landscape, grid: number, model: boolean) {
+    const yaw = home.radius > 0 ? orbit.getAzimuthalAngle() - home.theta : 0;
+    const tilt = home.radius > 0 ? orbit.getPolarAngle() - home.phi : 0;
     camera = model ? modelCamera : vistaCamera;
     orbit.object = camera;
 
-    const facade = landscape.facade;
-    const offset = new THREE.Vector3(16, landscape.modelRise ?? 30, 40).applyAxisAngle(
+    const facade = generated.facade ?? 0;
+    const offset = new THREE.Vector3(16, framing.modelRise ?? 30, 40).applyAxisAngle(
       new THREE.Vector3(0, 1, 0),
       facade,
     );
     orbit.minPolarAngle = 0.3;
     if (model) {
-      target.copy(landscape.modelTarget);
+      target.copy(framing.modelTarget);
       orbit.maxPolarAngle = 1.02;
-      const top = landscape.modelHeight * grid;
+      const top = framing.modelHeight * grid;
       Object.assign(modelCamera, {
         top,
         bottom: -top,
@@ -304,21 +314,21 @@ if (!context) {
       });
       offset.multiplyScalar(grid);
     } else {
-      const distance = vistaDistance * landscape.modelHeight * grid;
+      const reach = distance(grid);
       const azimuth = Math.atan2(offset.x, offset.z);
-      offset.setLength(distance);
+      offset.setLength(reach);
       orbit.maxPolarAngle = Math.PI / 2 - THREE.MathUtils.degToRad(12);
-      target.copy(landscape.focus);
-      if (landscape.thirds) {
+      target.copy(framing.focus);
+      if (framing.thirds) {
         // Set the focus on a third, facing into the larger part of the frame.
         const right = new THREE.Vector3(Math.cos(azimuth), 0, -Math.sin(azimuth));
         const facing = new THREE.Vector3(Math.sin(facade), 0, Math.cos(facade)).dot(right);
-        const halfWidth = distance * Math.tan(THREE.MathUtils.degToRad(vistaFov / 2)) * aspect();
+        const halfWidth = reach * Math.tan(THREE.MathUtils.degToRad(vistaFov / 2)) * aspect();
         target.addScaledVector(right, ((facing < 0 ? -1 : 1) * halfWidth) / 3);
       }
       vistaCamera.aspect = aspect();
       vistaCamera.near = 0.5;
-      vistaCamera.far = distance * 8;
+      vistaCamera.far = reach * 8;
     }
     home.setFromVector3(offset);
     orbit.target.copy(target);
@@ -328,20 +338,43 @@ if (!context) {
     camera.clearViewOffset();
     camera.zoom = 1;
     camera.updateProjectionMatrix();
-    const vista = model ? undefined : { focus: landscape.focus, radius: landscape.focusRadius * grid };
-    fit = zoomToFit(camera, framingPoints(landscape.mesh, grid, vista), model || !landscape.thirds);
+    const vista = model ? undefined : { focus: framing.focus, radius: framing.focusRadius * grid };
+    fit = zoomToFit(camera, framingPoints(generated.mesh, grid, vista), model || !framing.thirds);
     camera.position.setFromSpherical(new THREE.Spherical(home.radius, home.phi + tilt, home.theta + yaw)).add(target);
     orbit.update();
     applyZoom();
     surface.eye.value.copy(camera.position).sub(target).normalize();
+  }
+  function update() {
+    window.clearTimeout(pendingGrid);
+    clearRays?.();
+    clearRays = undefined;
+    if (landscape) disposeLandscape(landscape);
+
+    const grid = Number(resolution.value) * 2;
+    gridValue.value = resolution.value + "×";
+    const model = framing.value === "model";
+    landscape = generateLandscape(grid, model);
+    const { scene: entry, generated } = landscape;
+    started = performance.now();
+    surface.coastal.value = entry.coastal;
+    surface.drift.value = 0;
+    smoke.plume.visible = !!generated.chimney;
+    if (generated.chimney) {
+      smoke.plume.position.copy(generated.chimney);
+      smoke.update(0);
+    }
+    if (!frame) frame = requestAnimationFrame(draw);
+    placeSea(landscape, grid, model);
+    frameCamera(landscape, grid, model);
 
     surface.grid.value = grid;
-    surface.depth.value = landscape.depth.texture;
-    surface.depthExtent.value = landscape.depth.extent;
-    surface.deep.value.setHex(landscape.deepWater);
+    surface.depth.value = generated.depth.texture;
+    surface.depthExtent.value = generated.depth.extent;
+    surface.deep.value.setHex(entry.deepWater);
     applyLighting();
-    clearRays = contactRays(landscape.mesh, grid, volumeLimit);
-    const receivers = new Set([landscape.mesh.material, ...landscape.extras.flatMap(part => part.material)]);
+    clearRays = contactRays(generated.mesh, grid, volumeLimit);
+    const receivers = new Set([generated.mesh.material, ...(generated.extras ?? []).flatMap(part => part.material)]);
     for (const material of receivers) sky.receiveCloudShadows(material);
     surface.phase.value = (seed % 997) / 53;
     canvas.setAttribute("aria-label", entry.description);

@@ -1,6 +1,6 @@
 import { Vector3 } from "three";
 import { casement, masonryCourses, pitchedRoof, type Roof } from "./building";
-import { masonry } from "./scale";
+import { constructionVoxel as masonry } from "./scale";
 import { palette } from "./palette";
 import type { Box } from "./voxels";
 

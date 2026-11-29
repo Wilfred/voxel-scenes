@@ -1,28 +1,12 @@
-import { weightedSite, type Elevation } from "./sites";
+import { weightedSite, type Field } from "./sites";
 import { palette } from "./palette";
-import type { Box } from "./voxels";
+import { lattice, turned, type Box } from "./voxels";
 
 // Boats are built on the half-course, an eighth of a world unit, so a hull
 // has planked sides and a seat. Each block gives opposite corners in cells,
 // with the bow toward +x; `heading` turns the whole boat about its centre.
 function hullLattice(box: Box, x: number, y: number, z: number, heading: number) {
-  const cell = 1 / 8;
-  const cos = Math.cos(heading),
-    sin = Math.sin(heading);
-  return (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, color: number) => {
-    const fx = ((x0 + x1) / 2) * cell,
-      fz = ((z0 + z1) / 2) * cell;
-    box(
-      x + fx * cos + fz * sin,
-      y + ((y0 + y1) / 2) * cell,
-      z + fz * cos - fx * sin,
-      (x1 - x0) * cell,
-      (y1 - y0) * cell,
-      (z1 - z0) * cell,
-      color,
-      heading,
-    );
-  };
+  return lattice(turned(box, x, y, z, heading), 1 / 8);
 }
 
 // An open hull, built in runs of columns from the transom to the stem. Each
@@ -92,7 +76,7 @@ const draught = -0.0625;
 // lying out across the water. It takes the first berth with open water under
 // the whole hull and a margin round it. `landing` is the middle of the deck
 // and `along` its direction, out from the shore.
-export function mooredBoat(box: Box, landing: { x: number; z: number }, along: [number, number], depth: Elevation) {
+export function mooredBoat(box: Box, landing: { x: number; z: number }, along: [number, number], depth: Field) {
   const [dx, dz] = along;
   // The deck reaches 0.75 either side of its middle and 0.5 to each side.
   // The bow reaches 0.75 ahead of the hull's centre, with a hand's breadth
@@ -126,11 +110,11 @@ export function mooredBoat(box: Box, landing: { x: number; z: number }, along: [
 export function dinghyOffshore(
   box: Box,
   bounds: { left: number; right: number; back: number; front: number },
-  depth: Elevation,
+  depth: Field,
   random: () => number,
   avoid: { x: number; z: number; radius: number }[],
   outward: (x: number, z: number) => [number, number],
-  view: Elevation = () => 1,
+  view: Field = () => 1,
   clearance = 6,
 ) {
   const site = weightedSite(

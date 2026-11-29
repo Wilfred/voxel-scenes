@@ -1,19 +1,23 @@
 import * as THREE from "three";
 import { dinghyOffshore, mooredBoat } from "./boats";
+import { besideAny } from "./cells";
+import { clearings } from "./clearings";
 import { buildCottage, cottageDoor } from "./cottage";
-import { designsFor } from "./designs";
+import { designNames, designsFor } from "./designs";
 import { gullsInFlight, waterfowl } from "./ducks";
-import { stockedField, type Stock } from "./fences";
+import { fallFoam, foamMesh, waterSheets } from "./falls";
+import { farmland, type Stock } from "./fences";
+import type { GenerateOptions, Generated } from "./landscape";
 import { placeOutbuildings } from "./outbuildings";
 import { grassShade, palette } from "./palette";
-import { treeVoxel } from "./scale";
-import { findSite, weightedSite } from "./sites";
-import { terrainField } from "./terrain";
+import { cellNoise, harbourRandom, seededRandom, wildlifeRandom } from "./random";
+import { bankApproach, findSite, footprintRange, reservoir, riverBanks, terraceCost, weightedSite } from "./sites";
+import { boundsAround, cachedLattice, groundColumns, nearestCell, terrainField } from "./terrain";
 import { footbridge, pier } from "./trail-details";
 import { terrainTrail } from "./trails";
-import { reedbed, shrubFor, standDensity, treePlanter } from "./trees";
-import { appleTree, at, cart, cow, deer, horse, mill, sheep, villageYard } from "./village";
-import { seededRandom, voxelBatch } from "./voxels";
+import { plantStand, reedbed, treePlanter } from "./trees";
+import { appleTree, cart, cow, deer, horse, mill, sheep, villageYard } from "./village";
+import { at, voxelBatch } from "./voxels";
 import { riverDepthMap } from "./water";
 
 // A vista centres on the mill and fits the land within this many grid cells
@@ -24,11 +28,11 @@ export const coastVistaRadius = 13;
 // millpond, turns a watermill, drops over a weir to the tidal reach, passes
 // under a footbridge between the fields and reaches the sea at a beach,
 // where a cottage keeps a landing.
-export function buildCoast(seed: number, model: boolean, grid = 1, designs = designsFor(seed)) {
+export function buildCoast({ seed, model, grid, designs = designsFor(seed) }: GenerateOptions): Generated {
   const random = seededRandom(seed),
     relief = terrainField(seed);
-  const wildlife = seededRandom(seed ^ 0x67ab39);
-  const harbour = seededRandom(seed ^ 0x3c6ef372);
+  const wildlife = wildlifeRandom(seed);
+  const harbour = harbourRandom(seed);
   const phase = random() * Math.PI * 2;
   const radiusX = Math.ceil((model ? 24 : 46) * grid),
     radiusZ = model ? Math.ceil(16 * grid) : radiusX;
@@ -107,17 +111,7 @@ export function buildCoast(seed: number, model: boolean, grid = 1, designs = des
     const rise = (3 + 9 * back + 6 * relief(x, z)) * (1 - Math.exp(-Math.max(0, bank - 3) / (10 * grid)));
     return 0.5 + Math.round(2 * lift(z)) / 2 + Math.max(0, Math.round(rise * 2) / 2);
   }
-  // Elevation is sampled many times per cell, so cache the lattice.
-  const span = 2 * Math.max(radiusX, radiusZ) + 21;
-  const cache = new Float32Array(span * span).fill(NaN);
-  function elevation(x: number, z: number) {
-    const i = Math.round(x) + (span - 1) / 2,
-      j = Math.round(z) + (span - 1) / 2;
-    if (i < 0 || j < 0 || i >= span || j >= span) return natural(Math.round(x), Math.round(z));
-    const k = i + j * span;
-    if (Number.isNaN(cache[k])) cache[k] = natural(Math.round(x), Math.round(z));
-    return cache[k];
-  }
+  const elevation = nearestCell(cachedLattice(natural, Math.max(radiusX, radiusZ) + 10));
   const dry = (x: number, z: number) => !wet(Math.round(x), Math.round(z));
   // A vista frames the land around the mill. There the farm, the fields and
   // the dinghy stay wholly inside the frame, rather than cut by its edge; a
@@ -134,27 +128,22 @@ export function buildCoast(seed: number, model: boolean, grid = 1, designs = des
       .lerp(silt, Math.round(Math.min(1, -h / 6) * 6) / 6)
       .getHex();
 
-  const { box, terrainLayer, buildMesh } = voxelBatch();
-  const ground = terrainLayer(),
-    soil = terrainLayer();
+  const batch = voxelBatch();
+  const { box, buildMesh } = batch;
+  const columns = groundColumns(batch);
+  const clear = clearings();
   mill(at(box, millX, head + 0.5, millZ));
   const millDoor = { x: Math.round(millX - 1), z: millZ + 2 };
 
   // Cross the tidal river where it is narrow and both banks are easy to reach.
-  function banks(z: number) {
-    let west = Math.round(riverX(z)),
-      east = west;
-    while (wet(west, z) && west > -radiusX) west--;
-    while (wet(east, z) && east < radiusX) east++;
-    return { west, east };
-  }
+  const banks = (z: number) => riverBanks(z, riverX(z), wet, radiusX);
   const coastAtRiver = Math.floor(coastZ(riverX(millZ + 10)));
   const crossing = findSite(0, 0, weirZ + 3 * grid, coastAtRiver - 5 * grid, 1, (_, z) => {
     const { west, east } = banks(z);
     if (east - west > 9) return Infinity;
-    const approach =
-      Math.abs(elevation(west - 2, z) - elevation(west, z)) + Math.abs(elevation(east + 2, z) - elevation(east, z));
-    return east - west + approach * 2 + 2 * Math.abs(elevation(west, z) - elevation(east, z));
+    return (
+      east - west + bankApproach(elevation, west, east, z) * 2 + 2 * Math.abs(elevation(west, z) - elevation(east, z))
+    );
   });
   const bridgeZ = crossing?.z ?? weirZ + 3 * grid;
   const { west, east } = banks(bridgeZ);
@@ -168,10 +157,7 @@ export function buildCoast(seed: number, model: boolean, grid = 1, designs = des
     1,
     (x, z) => {
       if (water(x, z) < 4 || water(x, z + 6) > 4 * grid + 6) return Infinity;
-      const footprint: number[] = [];
-      for (let dz = -1; dz <= 1; dz++) for (let dx = -2; dx <= 2; dx++) footprint.push(elevation(x + dx, z + dz));
-      const high = Math.max(...footprint);
-      return (high - Math.min(...footprint)) * 8 + (high - elevation(x, z + 2)) * 5 + Math.abs(x - east - 9) * 0.2;
+      return terraceCost(elevation, x, z, 2) + Math.abs(x - east - 9) * 0.2;
     },
   )!;
   const cabinX = shelf.x,
@@ -179,10 +165,9 @@ export function buildCoast(seed: number, model: boolean, grid = 1, designs = des
   const homeDoor = { x: Math.round(cabinX + cottageDoor(designs.cottage)), z: cabinZ + 2 };
   const floor = elevation(homeDoor.x, homeDoor.z);
   const cabinFootprint = (x: number, z: number) => Math.abs(x - cabinX) <= 2.5 && Math.abs(z - cabinZ) <= 1.5;
-  const chimney = buildCottage(
-    (x, y, z, w, h, d, color) => box(cabinX + x, floor + y, cabinZ + z, w, h, d, color),
-    designs.cottage,
-  ).add(new THREE.Vector3(cabinX, floor, cabinZ));
+  const chimney = buildCottage(at(box, cabinX, floor, cabinZ), designs.cottage).add(
+    new THREE.Vector3(cabinX, floor, cabinZ),
+  );
 
   // The landing runs straight out from the beach below the cottage.
   let beachZ = homeDoor.z;
@@ -200,24 +185,17 @@ export function buildCoast(seed: number, model: boolean, grid = 1, designs = des
     const spread = Math.min(...settled.map(p => Math.hypot(x - p.x, z - p.z)));
     const apart = model ? 10 * grid : 6 * grid;
     if (spread < apart || water(x, z) < 6 || !inView(x, z, 6)) return Infinity;
-    const footprint: number[] = [];
-    for (let dz = -2; dz <= 3; dz++)
-      for (let dx = -3; dx <= 3; dx++) {
-        if (wet(x + dx, z + dz) || !inBounds(x + dx, z + dz)) return Infinity;
-        footprint.push(elevation(x + dx, z + dz));
-      }
-    const high = Math.max(...footprint);
-    if (high - Math.min(...footprint) > 1) return Infinity;
-    return (high - Math.min(...footprint)) * 8 + Math.abs(spread - apart - 4 * grid) * 0.3;
+    const range = footprintRange(elevation, x, z, [-3, 3], [-2, 3], (px, pz) => wet(px, pz) || !inBounds(px, pz));
+    if (!range || range.high - range.low > 1) return Infinity;
+    return (range.high - range.low) * 8 + Math.abs(spread - apart - 4 * grid) * 0.3;
   });
-  const farmDoor = farm && { x: Math.round(farm.x + cottageDoor((designs.cottage + 1) % 4)), z: farm.z + 2 };
+  // The farmhouse is the next design after the cottage's.
+  const farmDesign = (designs.cottage + 1) % designNames.cottage.length;
+  const farmDoor = farm && { x: Math.round(farm.x + cottageDoor(farmDesign)), z: farm.z + 2 };
   const farmFootprint = (x: number, z: number) => !!farm && Math.abs(x - farm.x) <= 2.5 && Math.abs(z - farm.z) <= 1.5;
   if (farm && farmDoor) {
     const farmFloor = elevation(farmDoor.x, farmDoor.z);
-    buildCottage(
-      (x, y, z, w, h, d, color) => box(farm.x + x, farmFloor + y, farm.z + z, w, h, d, color),
-      (designs.cottage + 1) % 4,
-    );
+    buildCottage(at(box, farm.x, farmFloor, farm.z), farmDesign);
     settled.push(farm);
   }
 
@@ -240,36 +218,27 @@ export function buildCoast(seed: number, model: boolean, grid = 1, designs = des
   // The farm track joins the nearest track on its own side of the river.
   const side = (x: number, z: number) => Math.sign(x - riverX(z));
   if (farm && farmDoor) {
-    const join = [...trail.tiles.keys()]
-      .map(key => key.split(",").map(Number))
-      .filter(([x, z]) => side(x, z) === side(farmDoor.x, farmDoor.z))
+    const join = trail
+      .cells()
+      .filter(p => side(p.x, p.z) === side(farmDoor.x, farmDoor.z))
       .sort(
-        (a, b) => Math.hypot(a[0] - farmDoor.x, a[1] - farmDoor.z) - Math.hypot(b[0] - farmDoor.x, b[1] - farmDoor.z),
+        (a, b) => Math.hypot(a.x - farmDoor.x, a.z - farmDoor.z) - Math.hypot(b.x - farmDoor.x, b.z - farmDoor.z),
       )[0];
-    try {
-      if (join)
-        trail.route([
-          [farmDoor.x, farmDoor.z],
-          [join[0], join[1]],
-        ]);
-    } catch {
-      // A farm the terrain cuts off simply keeps no track.
-    }
+    // A farm the terrain cuts off simply keeps no track.
+    if (join)
+      trail.tryRoute([
+        [farmDoor.x, farmDoor.z],
+        [join.x, join.z],
+      ]);
   }
   // A lane climbs from the mill up the valley beside the river into the hills.
   const lane: [number, number][] = [[millDoor.x, millDoor.z]];
   for (let z = millZ - 6 * grid; z > -radiusZ + 3; z -= 4 * grid)
     lane.push([Math.round(riverX(z) - riverHalf(z) - 3 * grid), Math.round(z)]);
-  try {
-    trail.route(lane);
-  } catch {
-    // Where the hills close in, the valley keeps no lane.
-  }
-  const onTrail = (x: number, z: number) => trail.tiles.has(x + "," + z);
-  const track = [...trail.tiles.keys()].map(key => {
-    const [x, z] = key.split(",").map(Number);
-    return { x, z };
-  });
+  // Where the hills close in, the valley keeps no lane.
+  trail.tryRoute(lane);
+  clear.add(trail.near);
+  const track = trail.cells();
   footbridge(box, west, east, bridgeZ, elevation);
 
   // A net loft stands beside the track down to the landing.
@@ -290,73 +259,61 @@ export function buildCoast(seed: number, model: boolean, grid = 1, designs = des
     elevation,
     (x, z) => dry(x, z) && inBounds(x, z) && !farmFootprint(x, z) && !!farm && Math.hypot(x - farm.x, z - farm.z) > 4,
   );
-  const level = (x: number, z: number) => trail.tiles.get(x + "," + z) ?? elevation(x, z);
+  for (const b of [lofts, barns]) {
+    clear.add(b.near);
+    clear.add(b.onPath);
+  }
   const free = (x: number, z: number) =>
     dry(x, z) &&
     inBounds(x, z) &&
     !millYard(Math.round(x), Math.round(z)) &&
     !cabinFootprint(x, z) &&
     !farmFootprint(x, z) &&
-    !onTrail(Math.round(x), Math.round(z)) &&
-    [lofts, barns].every(b => !b.near(x, z) && !b.paths.has(Math.round(x) + "," + Math.round(z)));
+    !trail.has(Math.round(x), Math.round(z)) &&
+    [lofts, barns].every(b => !b.near(x, z) && !b.onPath(Math.round(x), Math.round(z)));
+  // Trees keep back from the mill and the houses.
+  for (const p of settled) clear.circle(p, 5);
 
   // Fields lie on gentle ground near the tracks: a horse paddock by the
   // cottage, cattle by the mill and sheep above the cottage. Each gate faces
   // the nearest track, and the farmland gathers near the buildings and the
-  // other fields. A field is only fenced where its animals fit; otherwise the
-  // next best site is tried.
-  const fields: { x: number; z: number; size: number }[] = [];
-  const inField = (x: number, z: number, margin: number) =>
-    fields.some(f => Math.abs(x - f.x) <= f.size + margin && Math.abs(z - f.z) <= f.size + margin);
-  const anchors = () => [...settled, ...fields];
-  function paddock(near: { x: number; z: number }, reach: number, size: number, stock: Stock, stream: number) {
-    const rejected: { x: number; z: number }[] = [];
-    for (let attempt = 0; attempt < 4; attempt++) {
-      const site = findSite(near.x - reach, near.x + reach, near.z - reach, near.z + reach, 1, (x, z) => {
-        if (rejected.some(r => Math.hypot(x - r.x, z - r.z) < 2)) return Infinity;
-        let low = Infinity,
-          high = -Infinity;
-        for (let dz = -size; dz <= size; dz++)
-          for (let dx = -size; dx <= size; dx++) {
-            const px = x + dx,
-              pz = z + dz,
-              h = elevation(px, pz);
-            if (
-              water(px, pz) < 2 ||
-              !inView(px, pz, 1) ||
-              !free(px, pz) ||
-              Math.abs(px) >= radiusX - 1 ||
-              Math.abs(pz) >= radiusZ - 1 ||
-              settled.some(p => Math.hypot(px - p.x, pz - p.z) < 4) ||
-              trail.near(px, pz) ||
-              inField(px, pz, 2)
-            )
-              return Infinity;
-            low = Math.min(low, h);
-            high = Math.max(high, h);
-          }
-        const nearest = Math.min(...anchors().map(p => Math.hypot(x - p.x, z - p.z)));
-        return high - low <= 1 ? 6 * (high - low) + Math.hypot(x - near.x, z - near.z) * 0.3 + 0.2 * nearest : Infinity;
-      });
-      if (!site) return;
-      const level = (px: number, pz: number) => elevation(Math.round(px), Math.round(pz));
-      if (stockedField(box, level, site, size, track, stock, seed ^ stream)) {
-        fields.push({ ...site, size });
-        return site;
-      }
-      rejected.push(site);
-    }
-  }
+  // other fields.
+  const fields = farmland(
+    box,
+    elevation,
+    track,
+    seed,
+    settled,
+    (x, z) =>
+      water(x, z) < 2 ||
+      !inView(x, z, 1) ||
+      !free(x, z) ||
+      Math.abs(x) >= radiusX - 1 ||
+      Math.abs(z) >= radiusZ - 1 ||
+      settled.some(p => Math.hypot(x - p.x, z - p.z) < 4) ||
+      trail.near(x, z),
+    2,
+    { maxRise: 1, rise: 6, target: 0.3, anchor: 0.2 },
+  );
+  const paddock = (near: { x: number; z: number }, reach: number, half: number, stock: Stock, stream: number) =>
+    fields.field(
+      { left: near.x - reach, right: near.x + reach, back: near.z - reach, front: near.z + reach },
+      half,
+      near,
+      stock,
+      stream,
+    );
   const steading = farm ?? { x: cabinX, z: cabinZ - 6 };
   paddock({ x: steading.x - 5, z: steading.z + 4 }, 8, 3, { draw: horse, count: 2, radius: 0.9 }, 0x7f4a7c15);
   paddock({ x: millX - 8, z: millZ + 5 }, 8, 3, { draw: cow, count: 3, radius: 0.8 }, 0x2545f491);
   paddock({ x: steading.x + 6, z: steading.z - 2 }, 10, 2, { draw: sheep, count: 3, radius: 0.65 }, 0x1b873593);
+  clear.add((x, z) => fields.inField(x, z, 1.5));
 
   // An orchard of apple trees in rows beside the mill track.
   const orchardCells = (x: number, z: number) =>
     [0, 1, 2].flatMap(row => [0, 1, 2, 3].map(col => ({ x: x - col * 3, z: z + row * 3 })));
   const plantable = (x: number, z: number, base: number) =>
-    free(x, z) && !inField(x, z, 1.5) && !trail.near(x, z) && Math.abs(elevation(x, z) - base) <= 1;
+    free(x, z) && !fields.inField(x, z, 1.5) && !trail.near(x, z) && Math.abs(elevation(x, z) - base) <= 1;
   const orchardSite = findSite(millX - 14, millX - 4, millZ - 6, millZ + 8, 1, (x, z) => {
     const fit = orchardCells(x, z).filter(p => plantable(p.x, p.z, elevation(x, z))).length;
     return fit >= 8 ? 12 - fit + Math.hypot(x - millDoor.x, z - millDoor.z) * 0.1 : Infinity;
@@ -369,12 +326,16 @@ export function buildCoast(seed: number, model: boolean, grid = 1, designs = des
   for (const p of orchard) appleTree(at(box, p.x, elevation(p.x, p.z), p.z, random() < 0.5));
   const inOrchard = (x: number, z: number, margin: number) =>
     orchard.some(p => Math.abs(x - p.x) <= 1 + margin && Math.abs(z - p.z) <= 1 + margin);
+  clear.add((x, z) => inOrchard(x, z, 1.5));
 
   const yard = villageYard(
     box,
     (x, z) => elevation(Math.round(x), Math.round(z)),
-    (x, z) => free(x, z) && !inField(x, z, 0.5) && !inOrchard(x, z, 0.5),
+    (x, z) => free(x, z) && !fields.inField(x, z, 0.5) && !inOrchard(x, z, 0.5),
   );
+  clear.add((x, z) => yard.near(x, z, 1.5));
+  // Keep the bridge approaches open.
+  clear.add((x, z) => Math.abs(z - bridgeZ) < 3 && x >= west - 2 && x <= east + 2);
   // The mill yard keeps a handcart by the door.
   yard.place(cart, millDoor.x - 1, millDoor.z + 2, 1.2, true);
 
@@ -394,15 +355,13 @@ export function buildCoast(seed: number, model: boolean, grid = 1, designs = des
   const buildings = settled;
   const awayFromBuildings = (x: number, z: number, distance: number) =>
     buildings.every(b => Math.hypot(x - b.x, z - b.z) > distance);
-  let raft = landing,
-    total = 0;
+  const beachfront = reservoir<{ x: number; z: number }>(wildlife);
   for (let x = -radiusX + 4; x <= radiusX - 4; x++) {
     const z = Math.round(coastZ(x)) + 2;
-    const weight =
-      inBounds(x, z + 3) && awayFromBuildings(x, z, 10 * grid) && Math.abs(x - riverX(z)) > riverHalf(z) + 6 ? 1 : 0;
-    total += weight;
-    if (weight > 0 && wildlife() * total < weight) raft = { x, z };
+    const open = inBounds(x, z + 3) && awayFromBuildings(x, z, 10 * grid) && Math.abs(x - riverX(z)) > riverHalf(z) + 6;
+    beachfront.offer({ x, z }, open ? 1 : 0);
   }
+  const raft = beachfront.chosen ?? landing;
   waterfowl(box, raft.x, raft.z, -0.4, tidal, wildlife, 4, { avoid: [landing, home] });
   const moored = mooredBoat(box, landing, [0, 1], tidal);
   const coastline = coastZ(0);
@@ -481,18 +440,18 @@ export function buildCoast(seed: number, model: boolean, grid = 1, designs = des
 
   // The millpond's surface and the face of the weir sit over the water
   // cells above it; the sea surface serves the tidal river and the sea.
-  const pond: number[] = [];
-  const falling: number[] = [];
+  const pond = waterSheets();
+  const falling = waterSheets();
   const spray = voxelBatch();
-  const plant = treePlanter(box, treeVoxel, designs, seed);
+  const plant = treePlanter(box, designs, seed);
   for (let z = -radiusZ; z <= radiusZ; z++)
     for (let x = -radiusX; x <= radiusX; x++) {
-      const path = trail.tiles.get(x + "," + z);
-      const h = level(x, z);
+      const path = trail.height(x, z);
+      const h = path ?? elevation(x, z);
       const isWet = path === undefined && wet(x, z);
       const beach = !isWet && h <= 1 && coastZ(x) - z < 4 && Math.abs(x - riverX(z)) > riverHalf(z) + 1;
       const color =
-        path !== undefined || lofts.paths.has(x + "," + z)
+        path !== undefined || lofts.onPath(x, z)
           ? palette.ground.path
           : isWet
             ? seaward(x, z) <= 0
@@ -501,11 +460,10 @@ export function buildCoast(seed: number, model: boolean, grid = 1, designs = des
             : beach
               ? palette.ground.sand
               : grassShade((h - lift(z)) / 14 + 0.25 * relief(x - 29, z + 47));
-      soil(x, (h - 4.5) / 2, z, 1, h + 3.5, 1, palette.ground.soil);
-      ground(x, h - 0.25, z, 1, 0.5, 1, color);
+      columns.layered(x, z, h, color);
       const top = isWet ? surface(x, z) : h;
       const cut = model && (Math.abs(x) === radiusX || Math.abs(z) === radiusZ);
-      if (isWet && cut && top > h) box(x, (h + top) / 2, z, 1, top - h, 1, palette.water.cutFace);
+      if (isWet && cut && top > h) columns.cutWater(x, z, h, top);
       // Reeds grow in the fresh shallows beside the bank, clear of the
       // mill, its weir and the bridge, but not in the sea.
       if (
@@ -516,85 +474,32 @@ export function buildCoast(seed: number, model: boolean, grid = 1, designs = des
         Math.hypot(x - millX, z - millZ) > 5 &&
         Math.abs(z - weirZ) > 1 &&
         Math.abs(z - bridgeZ) > 2 &&
-        [
-          [1, 0],
-          [-1, 0],
-          [0, 1],
-          [0, -1],
-        ].some(([dx, dz]) => dry(x + dx, z + dz))
+        besideAny(x, z, dry)
       )
         reedbed(box, x, z, h, top, seed);
       if (isWet && top > 0) {
-        // prettier-ignore
-        pond.push(x - 0.5,0,z - 0.5, x - 0.5,0,z + 0.5, x + 0.5,0,z - 0.5, x + 0.5,0,z - 0.5, x - 0.5,0,z + 0.5, x + 0.5,0,z + 0.5);
+        pond.tile(x, z);
         if (z + 1 === weirZ && wet(x, z + 1)) {
           // The weir: a stone sill under a falling sheet of water, broken into
-          // whitewater, with a churned pad at its foot. Positional noise
-          // leaves the seeded sequence alone.
+          // whitewater, with a churned pad at its foot.
           const faceZ = z + 0.5;
-          // prettier-ignore
-          falling.push(x - 0.5,0,faceZ, x + 0.5,0,faceZ, x - 0.5,top,faceZ, x + 0.5,0,faceZ, x + 0.5,top,faceZ, x - 0.5,top,faceZ);
+          falling.wall(x - 0.5, faceZ, x + 0.5, faceZ, 0, top);
           box(x, top - 0.375, faceZ - 0.125, 1, 0.25, 0.25, palette.ground.stone);
-          const noise = (k: number) => {
-            const v = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719 + phase) * 43758.5453;
-            return v - Math.floor(v);
-          };
-          for (const side of [-0.25, 0.25]) {
-            const width = noise(side + 1) > 0.5 ? 0.5 : 0.25;
-            const run = top * (0.6 + 0.35 * noise(side + 2));
-            spray.box(x + side, top - run / 2, faceZ + 0.125, width, run, 0.25, palette.water.foam);
-          }
-          const pad = 0.75 + 0.5 * Math.round(noise(3));
-          spray.box(x, 0.125, faceZ + pad / 2, 1, 0.25, pad, palette.water.froth);
+          fallFoam(spray, x, faceZ, top, 0, k => cellNoise(x, z, k, phase), [0.6, 0.35]);
         }
       }
-      if (
-        isWet ||
-        h <= 0.5 ||
-        beach ||
-        Math.abs(x) >= radiusX - 1 ||
-        Math.abs(z) >= radiusZ - 1 ||
-        !free(x, z) ||
-        Math.hypot(x - millX, z - millZ) < 5 ||
-        settled.some(p => Math.hypot(x - p.x, z - p.z) < 5) ||
-        inField(x, z, 1.5) ||
-        inOrchard(x, z, 1.5) ||
-        trail.near(x, z) ||
-        yard.near(x, z, 1.5) ||
-        (Math.abs(z - bridgeZ) < 3 && x >= west - 2 && x <= east + 2)
-      )
+      if (isWet || h <= 0.5 || beach || Math.abs(x) >= radiusX - 1 || Math.abs(z) >= radiusZ - 1 || clear.covers(x, z))
         continue;
-      const c = cover(x, z);
-      const chance = random(),
-        density = standDensity(c);
-      if (chance < density) plant(x, h, z, c > 0.45 ? "pine" : "broadleaf", random() < 0.23);
-      else {
-        // Where no tree grows, the same draw decides on a shrub.
-        const shrub = shrubFor(c, (chance - density) / (1 - density));
-        if (shrub !== undefined) plant(x, h, z, "shrub", false, shrub);
-      }
+      plantStand(plant, x, h, z, cover(x, z), random(), 0.45, () => random() < 0.23);
     }
 
-  const geometry = (vertices: number[]) => {
-    const shape = new THREE.BufferGeometry();
-    shape.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
-    shape.computeVertexNormals();
-    return shape;
-  };
-  const foam = spray.buildMesh();
-  foam.material.transparent = true;
-  foam.material.opacity = 0.55;
-  foam.material.depthWrite = false;
-  foam.castShadow = false;
-  foam.renderOrder = 2;
   return {
     mesh: buildMesh(),
     routes: trail.routes,
     chimney,
-    pond: geometry(pond),
-    head,
-    weir: geometry(falling),
-    foam,
+    extras: [foamMesh(spray)],
+    // The millpond above the weir, and the face of the weir.
+    water: [{ geometry: pond.geometry(), height: head }, { geometry: falling.geometry() }],
     // The mill stands at the heart of the valley, between the hills and
     // the beach, so a vista centred on it fills the frame with land.
     focus: new THREE.Vector3(millX, head + 0.5, millZ),
@@ -602,6 +507,6 @@ export function buildCoast(seed: number, model: boolean, grid = 1, designs = des
       (x, z) => (wet(x, z) ? surface(x, z) - elevation(x, z) : 0),
       2 * Math.max(radiusX, radiusZ) + 1,
     ),
-    bounds: { x: 0, z: 0, width: radiusX * 2 + 1, depth: radiusZ * 2 + 1 },
+    bounds: boundsAround(radiusX, radiusZ),
   };
 }

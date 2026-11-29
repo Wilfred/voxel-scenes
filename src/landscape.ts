@@ -1,0 +1,43 @@
+import type * as THREE from "three";
+import type { Season } from "./day";
+import type { Designs } from "./designs";
+import type { Bounds } from "./terrain";
+import type { VoxelMesh } from "./voxels";
+import type { DepthMap } from "./water";
+
+export type GenerateOptions = {
+  seed: number;
+  // A rectangular model rather than a vista.
+  model: boolean;
+  grid: number;
+  season?: Season;
+  designs?: Designs;
+};
+
+// A walked route as surface points, for checking rises between treads.
+export type Route = { x: number; z: number; y: number }[];
+
+// What every scene generator returns: plain geometry and the places a camera
+// and the page need, independent of how the page renders water or frames
+// the view.
+export type Generated = {
+  mesh: VoxelMesh;
+  depth: DepthMap;
+  routes: Route[];
+  // The building or crossing the eye should settle on.
+  focus: THREE.Vector3;
+  // The direction the focus faces, as an azimuth from +z.
+  facade?: number;
+  chimney?: THREE.Vector3;
+  // The rectangle of terrain a rectangular model shows.
+  bounds: Bounds;
+  // Further meshes shown with the voxels and disposed with them, such as
+  // a seabed or translucent foam.
+  extras?: THREE.Mesh[];
+  // Water surfaces besides the sea plane: flat levels at a height, and
+  // falling sheets with their own heights.
+  water?: { geometry: THREE.BufferGeometry; height?: number }[];
+  // How far the sea plane reaches in a vista, when the scene needs more
+  // than the default.
+  seaExtent?: number;
+};

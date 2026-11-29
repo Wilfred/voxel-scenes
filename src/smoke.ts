@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { palette } from "./palette";
-import { masonry } from "./scale";
+import { constructionVoxel as masonry } from "./scale";
 
 export function createSmoke() {
   const plume = new THREE.Group();
