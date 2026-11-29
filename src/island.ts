@@ -11,7 +11,7 @@ import { grassShade, palette } from "./palette";
 import { penguinColony } from "./penguins";
 import { harbourRandom, seededRandom, wildlifeRandom } from "./random";
 import { findSite, reservoir } from "./sites";
-import { groundColumns, terrainField } from "./terrain";
+import { cachedLattice, groundColumns, terrainField } from "./terrain";
 import { pier, shoreStairs } from "./trail-details";
 import { treePlanter } from "./trees";
 import { creel, villageYard } from "./village";
@@ -34,12 +34,16 @@ export function buildIsland(
   const shape = islandShape(kind, random, density, relief);
   const unit = 0.5;
   // Let offshore shallows grade into the deep floor before the depth map ends.
-  function naturalHeight(worldX: number, worldZ: number) {
+  function outlineHeight(worldX: number, worldZ: number) {
     const height = shape.height(worldX, worldZ);
     const radius = Math.hypot(worldX, worldZ) / shape.scale;
     if (model || radius <= 22) return height;
     return Math.min(height, Math.floor((-oceanDepth * THREE.MathUtils.smoothstep(radius, 22, 31)) / unit) * unit);
   }
+  // Heights are sampled many times on the half-unit lattice while the island
+  // is laid out, so remember each lattice point across the depth map.
+  const lattice = cachedLattice((i, j) => outlineHeight(i * unit, j * unit), (depthExtent / 2 + 4) / unit);
+  const naturalHeight = (x: number, z: number) => lattice(x / unit, z / unit);
 
   // Survey water cells touching dry land. Ranking the nearest one for each
   // shelf lets the house face a short, visible route into the sheltered cove.

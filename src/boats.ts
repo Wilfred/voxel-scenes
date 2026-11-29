@@ -128,11 +128,11 @@ export function dinghyOffshore(
       for (const side of [-1, 0, 1]) if (depth(x + dx * s - dz * side, z + dz * s + dx * side) < 0.6) return false;
     return true;
   };
-  // Headings near the outward bearing whose lanes are clear.
-  const headings = (x: number, z: number) => {
+  // Headings near the outward bearing, nearest first.
+  const turns = (x: number, z: number) => {
     const [dx, dz] = outward(x, z);
     const bearing = Math.atan2(-dz, dx);
-    return [0, 0.25, -0.25, 0.5, -0.5, 0.8, -0.8].map(turn => bearing + turn).filter(h => clearAhead(x, z, h));
+    return [0, 0.25, -0.25, 0.5, -0.5, 0.8, -0.8].map(turn => bearing + turn);
   };
   const site = weightedSite(
     bounds.left,
@@ -147,7 +147,7 @@ export function dinghyOffshore(
         const angle = (k / 12) * Math.PI * 2;
         if (depth(x + clearance * Math.cos(angle), z + clearance * Math.sin(angle)) <= 0) return 0;
       }
-      if (!headings(x, z).length) return 0;
+      if (!turns(x, z).some(h => clearAhead(x, z, h))) return 0;
       const d = depth(x, z);
       return view(x, z) / (1 + (d - 2.5) ** 2);
     },
@@ -155,7 +155,7 @@ export function dinghyOffshore(
   );
   if (!site) return;
   // The bow lies along +x before the boat turns by its heading.
-  const clear = headings(site.x, site.z);
+  const clear = turns(site.x, site.z).filter(h => clearAhead(site.x, site.z, h));
   const heading = clear[Math.floor(random() * Math.min(3, clear.length))];
   sailingDinghy(box, site.x, draught, site.z, heading);
   return site;

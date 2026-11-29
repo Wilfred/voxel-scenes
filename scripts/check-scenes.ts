@@ -49,15 +49,16 @@ for (const { density, seeds } of sweeps) {
           failures.push(`${label}: generation failed: ${error}`);
           continue;
         }
-        const hash = createHash("sha256");
+        // Fingerprint the voxels only when asked; the check itself reads them once.
+        const hash = hashOnly ? createHash("sha256") : undefined;
         let count = 0;
         instances(landscape.mesh, (m, color) => {
-          hash.update(new Float64Array([...m, color]));
+          hash?.update(new Float64Array([...m, color]));
           count++;
           if (!m.every(Number.isFinite)) failures.push(`${label}: instance ${count} has a non-finite transform`);
         });
         if (hashOnly) {
-          console.log(label, count, hash.digest("hex").slice(0, 16));
+          console.log(label, count, hash!.digest("hex").slice(0, 16));
           continue;
         }
         // Walkers climb at most one terrain layer between neighbouring treads.
