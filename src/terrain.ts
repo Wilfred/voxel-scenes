@@ -60,9 +60,9 @@ export function onBoundsRim({ x, z, width, depth }: Bounds, px: number, pz: numb
   return px - 0.5 === left || px + 0.5 === left + width || pz - 0.5 === back || pz + 0.5 === back + depth;
 }
 
-// Draw terrain as one column per cell, standing on a common floor. Each
-// material keeps its own run-merging layer.
-export function groundColumns({ box, terrainLayer }: ReturnType<typeof voxelBatch>, floor = -4) {
+// Draw terrain as one column per cell of `size`, standing on a common floor.
+// Each material keeps its own run-merging layer.
+export function groundColumns({ box, terrainLayer }: ReturnType<typeof voxelBatch>, floor = -4, size = 1) {
   const rock = terrainLayer(),
     soil = terrainLayer(),
     surface = terrainLayer();
@@ -72,17 +72,17 @@ export function groundColumns({ box, terrainLayer }: ReturnType<typeof voxelBatc
     layered(x: number, z: number, h: number, color: number, bedrock = floor) {
       const top = h - 0.5,
         boundary = Math.max(floor, Math.min(top, bedrock));
-      if (boundary > floor) rock(x, (boundary + floor) / 2, z, 1, boundary - floor, 1, palette.ground.stone);
-      if (top > boundary) soil(x, (boundary + top) / 2, z, 1, top - boundary, 1, palette.ground.soil);
-      surface(x, h - 0.25, z, 1, 0.5, 1, color);
+      if (boundary > floor) rock(x, (boundary + floor) / 2, z, size, boundary - floor, size, palette.ground.stone);
+      if (top > boundary) soil(x, (boundary + top) / 2, z, size, top - boundary, size, palette.ground.soil);
+      surface(x, h - 0.25, z, size, 0.5, size, color);
     },
     // A column of one colour from the floor to the surface.
     solid(x: number, z: number, h: number, color: number) {
-      surface(x, (h + floor) / 2, z, 1, h - floor, 1, color);
+      surface(x, (h + floor) / 2, z, size, h - floor, size, color);
     },
     // The water over a cell's bed, where a model's edge cuts through it.
     cutWater(x: number, z: number, bed: number, level: number) {
-      box(x, (bed + level) / 2, z, 1, level - bed, 1, palette.water.cutFace);
+      box(x, (bed + level) / 2, z, size, level - bed, size, palette.water.cutFace);
     },
   };
 }
