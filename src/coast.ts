@@ -102,7 +102,8 @@ export function buildCoast({ seed, model, grid, designs = designsFor(seed) }: Ge
       // Above the weir the bed stays above sea level, so the pond hides the
       // sea surface beneath it.
       const mouth = THREE.MathUtils.clamp(1 - sea / (12 * grid), 0, 1);
-      const deepest = upstream(z) ? 1 : 2.5 + mouth;
+      // The channel deepens toward the mouth in whole terrain layers.
+      const deepest = upstream(z) ? 1 : Math.round(2 * (2.5 + mouth)) / 2;
       const bed = -0.5 - Math.min(deepest, Math.floor(-bank * 2) / 2);
       return surface(x, z) + bed;
     }
