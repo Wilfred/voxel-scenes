@@ -20,7 +20,7 @@ import { depthTexture } from "./water";
 
 export function buildIsland(
   { seed, model, density, designs = designsFor(seed) }: GenerateOptions,
-  kind: IslandKind = "crescent",
+  kind: IslandKind = "tropical",
 ): Generated {
   const bounds = { x: 0, z: 0, width: 76 * density, depth: 56 * density };
   const depthExtent = 128 * density;
@@ -421,7 +421,10 @@ export function buildIsland(
     ],
     (x, z) => [x / Math.hypot(x, z), z / Math.hypot(x, z)],
     // Further from the cottage spreads the scene's interest.
-    (x, z) => facingCamera(x, z) * Math.min(2, Math.hypot(x - home.x, z - home.z) / (20 * density)),
+    (x, z) =>
+      shape.sheltered?.(x, z)
+        ? 0
+        : facingCamera(x, z) * Math.min(2, Math.hypot(x - home.x, z - home.z) / (20 * density)),
     6 * density,
   );
   // Gulls in flight keep over the mainland rather than a narrow spit or
