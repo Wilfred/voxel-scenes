@@ -54,10 +54,35 @@ export function buildIsland(
       if (besideAny(x, z, (nx, nz) => naturalHeight(nx, nz) >= 0, unit)) shoreline.push({ x, z });
     }
   }
+  // A landing needs a channel to the open sea, deep enough for a boat, so
+  // flood inward from the edge of the survey through water a unit deep.
+  const surveyX = Math.ceil(40 * density),
+    surveyZ = Math.ceil(30 * density);
+  const navigable = (x: number, z: number) =>
+    Math.abs(x) <= surveyX && Math.abs(z) <= surveyZ && naturalHeight(x, z) <= -2 * unit;
+  const seaward = new Set<string>();
+  const flood: { x: number; z: number }[] = [];
+  for (let x = -surveyX; x <= surveyX; x += unit) for (const z of [-surveyZ, surveyZ]) flood.push({ x, z });
+  for (let z = -surveyZ; z <= surveyZ; z += unit) for (const x of [-surveyX, surveyX]) flood.push({ x, z });
+  while (flood.length) {
+    const { x, z } = flood.pop()!;
+    const key = cellKey(x, z);
+    if (seaward.has(key) || !navigable(x, z)) continue;
+    seaward.add(key);
+    for (const [dx, dz] of cardinal) flood.push({ x: x + dx * unit, z: z + dz * unit });
+  }
+  // The landing's pier reaches a couple of units out to the channel.
+  const reach = 2;
+  const landings = shoreline.filter(cell => {
+    for (let dz = -reach; dz <= reach; dz += unit)
+      for (let dx = -reach; dx <= reach; dx += unit) if (seaward.has(cellKey(cell.x + dx, cell.z + dz))) return true;
+    return false;
+  });
   function nearestWater(x: number, z: number) {
-    let closest = shoreline[0],
+    const cells = landings.length ? landings : shoreline;
+    let closest = cells[0],
       best = Infinity;
-    for (const cell of shoreline) {
+    for (const cell of cells) {
       const distance = (cell.x - x) ** 2 + (cell.z - z) ** 2;
       if (distance < best) {
         best = distance;
