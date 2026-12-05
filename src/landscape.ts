@@ -30,7 +30,8 @@ export type Generated = {
   focus: THREE.Vector3;
   // The direction the focus faces, as an azimuth from +z.
   facade?: number;
-  chimney?: THREE.Vector3;
+  // Chimney tops that smoke.
+  chimneys?: THREE.Vector3[];
   // The rectangle of terrain a rectangular model shows.
   bounds: Bounds;
   // Further meshes shown with the voxels and disposed with them, such as

@@ -170,9 +170,9 @@ export function buildCoast({ seed, model, density, designs = designsFor(seed) }:
   const homeDoor = { x: Math.round(cabinX + cottageDoor(designs.cottage)), z: cabinZ + 2 };
   const floor = elevation(homeDoor.x, homeDoor.z);
   const cabinFootprint = (x: number, z: number) => Math.abs(x - cabinX) <= 2.5 && Math.abs(z - cabinZ) <= 1.5;
-  const chimney = buildCottage(at(box, cabinX, floor, cabinZ), designs.cottage).add(
-    new THREE.Vector3(cabinX, floor, cabinZ),
-  );
+  const chimneys = [
+    buildCottage(at(box, cabinX, floor, cabinZ), designs.cottage).add(new THREE.Vector3(cabinX, floor, cabinZ)),
+  ];
 
   // The landing runs straight out from the beach below the cottage.
   let beachZ = homeDoor.z;
@@ -200,7 +200,9 @@ export function buildCoast({ seed, model, density, designs = designsFor(seed) }:
   const farmFootprint = (x: number, z: number) => !!farm && Math.abs(x - farm.x) <= 2.5 && Math.abs(z - farm.z) <= 1.5;
   if (farm && farmDoor) {
     const farmFloor = elevation(farmDoor.x, farmDoor.z);
-    buildCottage(at(box, farm.x, farmFloor, farm.z), farmDesign);
+    chimneys.push(
+      buildCottage(at(box, farm.x, farmFloor, farm.z), farmDesign).add(new THREE.Vector3(farm.x, farmFloor, farm.z)),
+    );
     settled.push(farm);
   }
 
@@ -497,7 +499,7 @@ export function buildCoast({ seed, model, density, designs = designsFor(seed) }:
   return {
     mesh: buildMesh(),
     routes: trail.routes,
-    chimney,
+    chimneys,
     extras: [foamMesh(spray)],
     // The millpond above the weir, and the face of the weir.
     water: [{ geometry: pond.geometry(), height: head }, { geometry: falling.geometry() }],
