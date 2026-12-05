@@ -5,7 +5,7 @@ import { lightScene, lightingPresets } from "./lighting";
 import { palette } from "./palette";
 import * as THREE from "three";
 import { createWater } from "./water";
-import { createSmoke, plumeRise } from "./smoke";
+import { createSmoke } from "./smoke";
 import { createSky } from "./sky";
 import { framingPoints, zoomToFit } from "./framing";
 import type { Generated } from "./landscape";
@@ -362,22 +362,6 @@ if (!context) {
     applyZoom();
     surface.eye.value.copy(camera.position).sub(target).normalize();
   }
-  // Every plume rises the same share of the opening view, so smoke reads
-  // alike from a cottage close at hand or a distant one, and never shrinks
-  // below its natural size.
-  function placeSmoke(chimneys: THREE.Vector3[]) {
-    let size = 1;
-    const first = chimneys[0];
-    if (first) {
-      const visible =
-        camera instanceof THREE.PerspectiveCamera
-          ? (2 * camera.position.distanceTo(first) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / fit.zoom
-          : (camera.top - camera.bottom) / fit.zoom;
-      size = Math.max(1, (0.07 * visible) / plumeRise);
-    }
-    smoke.place(chimneys, size);
-    smoke.update(0);
-  }
   function update() {
     window.clearTimeout(pendingDensity);
     clearRays?.();
@@ -395,7 +379,8 @@ if (!context) {
     if (!frame) frame = requestAnimationFrame(draw);
     placeSea(landscape, model);
     frameCamera(landscape, model);
-    placeSmoke(generated.chimneys ?? []);
+    smoke.place(generated.chimneys ?? []);
+    smoke.update(0);
 
     surface.depth.value = generated.depth.texture;
     surface.depthExtent.value = generated.depth.extent;
