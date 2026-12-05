@@ -237,7 +237,7 @@ export function buildHillside({ seed, model, density, designs = designsFor(seed)
   }
   return {
     mesh: buildMesh(),
-    chimney,
+    chimneys: [chimney],
     routes: trail.routes,
     focus: new THREE.Vector3(cabinX, floor, cabinZ),
     bounds,

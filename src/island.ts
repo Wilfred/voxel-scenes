@@ -546,7 +546,7 @@ export function buildIsland(
   }));
   return {
     mesh,
-    chimney,
+    chimneys: [chimney],
     routes: [steps],
     extras: [floor],
     depth,
