@@ -42,21 +42,26 @@ export function framingPoints(
   return points;
 }
 
-export function zoomToFit(camera: THREE.Camera, points: readonly THREE.Vector3[], centerVertically: boolean) {
+// Centring moves the points' bounds to the middle of the image, rather than
+// keeping the camera's target there.
+export function zoomToFit(camera: THREE.Camera, points: readonly THREE.Vector3[], center: boolean) {
   camera.updateMatrixWorld();
   const viewProjection = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
   const projected = new THREE.Vector3();
-  let extentX = 0;
+  let minX = Infinity;
+  let maxX = -Infinity;
   let minY = Infinity;
   let maxY = -Infinity;
   for (const point of points) {
     projected.copy(point).applyMatrix4(viewProjection);
-    extentX = Math.max(extentX, Math.abs(projected.x));
+    minX = Math.min(minX, projected.x);
+    maxX = Math.max(maxX, projected.x);
     minY = Math.min(minY, projected.y);
     maxY = Math.max(maxY, projected.y);
   }
-  const centerY = centerVertically ? (minY + maxY) / 2 : 0;
-  const extent = Math.max(extentX, maxY - centerY, centerY - minY);
+  const centerX = center ? (minX + maxX) / 2 : 0;
+  const centerY = center ? (minY + maxY) / 2 : 0;
+  const extent = Math.max(maxX - centerX, centerX - minX, maxY - centerY, centerY - minY);
   // Leave six percent of the image on each edge.
-  return { zoom: 0.88 / extent, centerY };
+  return { zoom: 0.88 / extent, centerX, centerY };
 }
