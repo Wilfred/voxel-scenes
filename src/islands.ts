@@ -208,7 +208,8 @@ function tropical(
       const channel = Math.exp(-(circular(angle, passAngle) ** 2) / passWidth);
       const motu = Math.exp(-(circular(angle, islet.angle) ** 2) / 0.05) * islet.size;
       const crest = 0.7 + 2.2 * Math.max(0, rim) + 0.6 * motu + 0.3 * rough;
-      let water = band * crest + 0.8 * Math.min(0, rim) - 3.5 * channel;
+      // The pass stays deep enough for a boat however high the reef beside it.
+      let water = Math.min(band * crest + 0.8 * Math.min(0, rim) - 3.5 * channel, 8 * (1 - channel) - 2.5);
       // Outside the rim the reef falls steeply to the ocean floor.
       if (r > 1) water = Math.min(water, (1 + 0.5 * width - r) * 30);
       else {
