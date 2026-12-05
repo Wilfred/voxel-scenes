@@ -422,9 +422,9 @@ export function buildIsland(
     (x, z) => [x / Math.hypot(x, z), z / Math.hypot(x, z)],
     // Further from the cottage spreads the scene's interest.
     (x, z) =>
-      shape.sheltered?.(x, z)
-        ? 0
-        : facingCamera(x, z) * Math.min(2, Math.hypot(x - home.x, z - home.z) / (20 * density)),
+      (shape.sailing?.(x, z) ?? 1) *
+      facingCamera(x, z) *
+      Math.min(2, Math.hypot(x - home.x, z - home.z) / (20 * density)),
     6 * density,
   );
   // Gulls in flight keep over the mainland rather than a narrow spit or

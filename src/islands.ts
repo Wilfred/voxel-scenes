@@ -22,8 +22,9 @@ export type IslandShape = {
   tree: (x: number, z: number, h: number, home: number) => { species: Species; design?: number };
   // Whether trees also grow from the beach, as palms do.
   beachTrees: boolean;
-  // Water enclosed by a reef, where a dinghy would not sail.
-  sheltered?: (x: number, z: number) => boolean;
+  // Where a dinghy sails, as a weight: outside the reef but near enough
+  // to keep the island and boat together in the frame.
+  sailing?: (x: number, z: number) => number;
   // Snow lies on level rock, sea ice floats offshore and penguins stand on both.
   polar?: boolean;
 };
@@ -235,7 +236,10 @@ function tropical(
     },
     tree: tropicalGrove(relief),
     beachTrees: true,
-    sheltered: (worldX, worldZ) => ringRadius(worldX / scale, worldZ / scale) < 1.1,
+    sailing(worldX, worldZ) {
+      const r = ringRadius(worldX / scale, worldZ / scale);
+      return r > 1.1 && r < 1.4 ? 1 : 0;
+    },
   };
 }
 
