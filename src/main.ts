@@ -144,12 +144,19 @@ if (!context) {
   const zoomValue = document.querySelector<HTMLOutputElement>("#zoom-value")!;
   // The opening view fits the scene's place in the frame, centring the whole
   // place or keeping the focus on its third, and zoom scales that.
-  let fit = { zoom: 1, centerY: 0 };
+  let fit = { zoom: 1, centerX: 0, centerY: 0 };
   function applyZoom() {
     const zoom = zoomLevels[zoomIndex];
     camera.zoom = zoom * fit.zoom;
-    // Move the image vertically while keeping the viewing direction.
-    camera.setViewOffset(aspect(), 1, 0, (-fit.centerY * camera.zoom) / 2, aspect(), 1);
+    // Move the image while keeping the viewing direction.
+    camera.setViewOffset(
+      aspect(),
+      1,
+      (fit.centerX * camera.zoom * aspect()) / 2,
+      (-fit.centerY * camera.zoom) / 2,
+      aspect(),
+      1,
+    );
     zoomValue.value = Math.round(zoom * 100) + "%";
     zoomIn.disabled = zoomIndex === zoomLevels.length - 1;
     zoomOut.disabled = zoomIndex === 0;
