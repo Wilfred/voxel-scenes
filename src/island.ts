@@ -107,15 +107,11 @@ export function buildIsland(
       const corners = [-1, 1].flatMap(ox => [-0.5, 0.5].map(oz => naturalHeight(x + ox, z + oz)));
       const shelf = Math.max(...corners) - Math.min(...corners);
       const bayDistance = Math.hypot(shore.x / shape.scale - cove.x, shore.z / shape.scale - cove.z);
-      const facesAway = Math.abs(dx) > Math.abs(dz) ? dx < 0 : dz < 0;
-      return (
-        shelf +
-        Math.abs(h - 2.5) +
-        bayDistance * 0.7 +
-        (facesAway ? 8 : 0) +
-        shape.siteBias(x, z) +
-        Math.hypot(dx, dz) * 0.25
-      );
+      // The camera stands off the facade. Facing +z puts the midday sun to
+      // the front and left of the view, as in the other scenes; facing -x
+      // puts it behind the camera. The other ways look into the sun.
+      const facing = Math.abs(dx) > Math.abs(dz) ? (dx < 0 ? 4 : 30) : dz < 0 ? 30 : 0;
+      return shelf + Math.abs(h - 2.5) + bayDistance * 0.7 + facing + shape.siteBias(x, z) + Math.hypot(dx, dz) * 0.25;
     },
   )!;
   const { x: cottageX, z: cottageZ } = cottage;
