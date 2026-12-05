@@ -33,6 +33,18 @@ export type IslandKind = "tropical" | "isles" | "skerries";
 
 const unit = 0.5;
 
+type Ellipse = { x: number; z: number; rx: number; rz: number; turn: number };
+
+// The normalised radius of a point in a turned ellipse, and its angle
+// around it.
+function inEllipse(e: Ellipse, x: number, z: number) {
+  const c = Math.cos(e.turn),
+    s = Math.sin(e.turn);
+  const u = (x - e.x) * c + (z - e.z) * s,
+    v = (z - e.z) * c - (x - e.x) * s;
+  return { r: Math.hypot(u / e.rx, v / e.rz), angle: Math.atan2(v / e.rz, u / e.rx) };
+}
+
 // Outlines are drawn in units of two terrain cells at voxel density 1.
 export function islandShape(
   kind: IslandKind,
@@ -127,13 +139,6 @@ function tropical(
     rx: (mouth * reach) / 2 + 1,
     rz: main.rx * bayWidth,
     turn: open,
-  };
-  const inEllipse = (e: { x: number; z: number; rx: number; rz: number; turn: number }, x: number, z: number) => {
-    const c = Math.cos(e.turn),
-      s = Math.sin(e.turn);
-    const u = (x - e.x) * c + (z - e.z) * s,
-      v = (z - e.z) * c - (x - e.x) * s;
-    return { r: Math.hypot(u / e.rx, v / e.rz), angle: Math.atan2(v / e.rz, u / e.rx) };
   };
   const ringRadius = (x: number, z: number) => Math.hypot((x - reef.x) / reef.rx, (z - reef.z) / reef.rz);
   const ringAngle = (x: number, z: number) => Math.atan2((z - reef.z) / reef.rz, (x - reef.x) / reef.rx);
@@ -244,49 +249,78 @@ function tropical(
   };
 }
 
-// A chain of wooded islets, the largest with the cottage, joined to its
-// nearest neighbour by a sand spit at low tide.
+// A chain of wooded islands along a drowned ridge, as on a sunken coast
+// such as Dalmatia's: each island is drawn out along the ridge, the largest
+// with the cottage, and sounds of open water lie between them. Softer rock
+// has weathered into coves between headlands. The seed sets the ridge's
+// bearing and bend and the islands strung along it, and sometimes joins the
+// largest to its neighbour with a sand spit.
 function isles(
   random: () => number,
   phase: number,
   scale: number,
   relief: (x: number, z: number) => number,
 ): IslandShape {
-  const main = { x: -3 + random() * 2, z: -1 - random() * 2, rx: 8 + random() * 2, rz: 5.5 + random(), top: 8 };
-  const islets = [main];
-  // Space the smaller islands round the main one, leaving open sounds
-  // between them, and keep every islet inside the rectangular model's frame.
-  const count = 3 + Math.floor(random() * 2);
-  const start = random() * Math.PI * 2;
-  const clamp = (v: number, limit: number) => Math.max(-limit, Math.min(limit, v));
+  // The ridge runs across the frame or diagonally, bowed into an arc that
+  // shelters a sound on one side.
+  const bearing = (random() - 0.5) * 1.3;
+  const bend = (random() < 0.5 ? -1 : 1) * (5 + random() * 8);
+  const along = { x: Math.cos(bearing), z: Math.sin(bearing) };
+  const across = { x: -along.z, z: along.x };
+  const count = 3 + Math.floor(random() * 2.5);
+  const mainIndex = Math.floor(random() * count);
+  type Isle = Ellipse & { top: number; s: number };
+  const isles: Isle[] = [];
+  let s = 0;
   for (let i = 0; i < count; i++) {
-    const angle = start + (i / count) * Math.PI * 2 + (random() - 0.5) * 0.6;
-    const size = 2 + random() * 2.5;
-    const rx = size * (1 + random() * 0.4);
-    const cos = Math.cos(angle),
-      sin = Math.sin(angle);
-    const reach = Math.hypot(cos * main.rx, sin * main.rz) + Math.hypot(cos * rx, sin * size) + 2.5 + random() * 3;
-    islets.push({
-      x: clamp(main.x + cos * reach, 17.5 - rx),
-      z: clamp(main.z + sin * reach, 12.5 - size),
+    const main = i === mainIndex;
+    const rx = main ? 7 + random() * 2.5 : 2.5 + random() * 3.5;
+    const rz = main ? 3.8 + random() * 1.4 : rx * (0.4 + random() * 0.3);
+    if (i > 0) s += isles[i - 1].rx + rx + 0.6 + random() * 1.6;
+    isles.push({
+      x: 0,
+      z: 0,
       rx,
-      rz: size,
+      rz,
+      turn: 0,
+      s,
       // Some islets are bare skerries barely clear of the water.
-      top: random() < 0.3 ? 0.5 + random() : 2 + random() * 5,
+      top: main ? 7 + random() * 2 : random() < 0.25 ? 0.5 + random() : 2 + random() * 4,
     });
   }
-  // The spit joins the main island to its nearest neighbour.
-  const neighbour = islets
-    .slice(1)
-    .reduce((a, b) => (Math.hypot(a.x - main.x, a.z - main.z) < Math.hypot(b.x - main.x, b.z - main.z) ? a : b));
+  // Lay the islands along the bowed ridge, centred, then shrink the chain if
+  // it would leave the rectangular model's frame.
+  const length = s;
+  for (const isle of isles) {
+    const t = length ? isle.s / length - 0.5 : 0;
+    const offset = bend * (1 - 4 * t * t) + (random() - 0.5) * 2;
+    isle.x = along.x * isle.s - (along.x * length) / 2 + across.x * (offset - bend / 2);
+    isle.z = along.z * isle.s - (along.z * length) / 2 + across.z * (offset - bend / 2);
+    // Each island follows the ridge's local direction.
+    isle.turn = bearing + Math.atan((-8 * bend * t) / Math.max(length, 1)) + (random() - 0.5) * 0.4;
+  }
+  const reachX = Math.max(...isles.map(i => Math.abs(i.x) + i.rx));
+  const reachZ = Math.max(...isles.map(i => Math.abs(i.z) + i.rx * 0.7));
+  const fit = Math.min(1.3, 16.5 / reachX, 11.5 / reachZ);
+  for (const isle of isles) {
+    isle.x *= fit;
+    isle.z *= fit;
+    isle.rx *= fit;
+    isle.rz *= fit;
+  }
+  const main = isles[mainIndex];
+  const neighbour = isles[mainIndex + (mainIndex === count - 1 || (mainIndex > 0 && random() < 0.5) ? -1 : 1)];
+  const joined = random() < 0.6;
   function spit(x: number, z: number) {
     const dx = neighbour.x - main.x,
       dz = neighbour.z - main.z;
     const t = Math.max(0, Math.min(1, ((x - main.x) * dx + (z - main.z) * dz) / (dx * dx + dz * dz)));
-    const bend = Math.sin(t * Math.PI) * 1.5;
-    const px = main.x + dx * t - (dz / Math.hypot(dx, dz)) * bend,
-      pz = main.z + dz * t + (dx / Math.hypot(dx, dz)) * bend;
-    return 0.9 - Math.hypot(x - px, z - pz) * 0.45;
+    const curve = Math.sin(t * Math.PI) * 1.5;
+    const px = main.x + dx * t - (dz / Math.hypot(dx, dz)) * curve,
+      pz = main.z + dz * t + (dx / Math.hypot(dx, dz)) * curve;
+    // The bar shelves gently, then drops away like the islands' shores.
+    const d = Math.hypot(x - px, z - pz);
+    return 0.9 - d * 0.45 - Math.max(0, d - 2) * 4;
   }
   return {
     phase,
@@ -295,24 +329,26 @@ function isles(
       const x = worldX / scale,
         z = worldZ / scale;
       const rough = relief(worldX, worldZ);
+      // Weathering cuts coves into the softer rock and leaves headlands.
+      const coves = relief(2.2 * worldX + 137, 2.2 * worldZ - 59);
       let h = -Infinity;
-      for (const isle of islets) {
-        const angle = Math.atan2((z - isle.z) / isle.rz, (x - isle.x) / isle.rx);
-        const edge = 1 + 0.08 * Math.sin(3 * angle + phase + isle.x) + 0.05 * Math.cos(5 * angle - phase);
-        const f = edge - Math.hypot((x - isle.x) / isle.rx, (z - isle.z) / isle.rz);
+      for (const isle of isles) {
+        const { r, angle } = inEllipse(isle, x, z);
+        const edge = 1 + 0.06 * Math.sin(3 * angle + phase + isle.x) + 0.04 * Math.cos(5 * angle - phase);
+        const f = edge - r + (0.45 * coves) / Math.max(1, isle.rz / 3);
         // Land rises in a dome; the seabed falls away more steeply.
         const v = f > 0 ? (f * (1.6 + isle.top * (1 + 0.5 * rough))) / (0.4 + f) : f * 9;
         h = Math.max(h, v);
       }
-      h = Math.max(h, Math.min(0.5, spit(x, z) + 0.2 * rough));
+      if (joined) h = Math.max(h, Math.min(0.5, spit(x, z) + 0.2 * rough));
       return Math.floor(h / unit) * unit;
     },
     cove: { x: (main.x + neighbour.x) / 2, z: (main.z + neighbour.z) / 2 },
     search: {
       left: (main.x - main.rx) * scale,
       right: (main.x + main.rx) * scale,
-      back: (main.z - main.rz) * scale,
-      front: (main.z + main.rz) * scale,
+      back: (main.z - main.rx) * scale,
+      front: (main.z + main.rx) * scale,
     },
     siteBias: () => 0,
     density(x, z) {
