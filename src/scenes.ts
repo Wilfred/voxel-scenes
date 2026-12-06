@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { buildDesert } from "./desert";
 import { buildCoast, coastVistaRadius } from "./coast";
 import { buildHillside } from "./hillside";
 import { buildIsland } from "./island";
@@ -154,6 +155,21 @@ export const scenes: Record<string, Scene> = {
       modelHeight: 26,
     }),
     waterPlane: false,
+    coastal: false,
+    deepWater: palette.water.river,
+  },
+  desert: {
+    name: "Desert",
+    description: "Banded mesas behind a palm oasis, with an adobe house beside the spring",
+    generate: buildDesert,
+    framing: ({ focus }) => ({
+      focus,
+      thirds: true,
+      focusRadius: 26,
+      modelTarget: new THREE.Vector3(0, 2, 0),
+      modelHeight: 30,
+    }),
+    waterPlane: true,
     coastal: false,
     deepWater: palette.water.river,
   },
