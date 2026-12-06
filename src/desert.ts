@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { masonryCourses } from "./building";
+import { casement, masonryCourses } from "./building";
 import { clearings } from "./clearings";
 import { designNames, designsFor } from "./designs";
 import type { GenerateOptions, Generated } from "./landscape";
@@ -21,12 +21,29 @@ const fanPalm = designNames.palm.indexOf("Fan palm");
 
 // A flat-roofed adobe house of two storeys stepped back, with projecting
 // roof beams, parapets, a ladder to the roof and a shaded ramada beside the
-// door.
+// door. The door and windows are recessed by a half-course.
 export function adobe(box: Box) {
   const course = masonryCourses(box);
   const wall = palette.desert.adobe;
+  // The east face, read from front to back, with its outer course at x 3.
+  const east: typeof course = (u, y, v, w, h, d, tint) => course(v, y, -u - w, d, h, w, tint);
   course(-7, -3, -5, 14, 3, 10, palette.desert.sandstone);
-  course(-6, 0, -4, 10, 6, 8, wall);
+  course(-6, 0, -4, 9, 6, 7, wall);
+  // The front course, with the door and a window.
+  course(-6, 0, 3, 3, 6, 1, wall);
+  course(-3, 0, 3, 2, 4, 0.5, palette.wood);
+  course(-3, 4, 3, 2, 2, 1, wall);
+  course(-1, 0, 3, 1, 6, 1, wall);
+  course(0, 0, 3, 3, 1, 1, wall);
+  casement(course, 0, 1, 3, 3, 3, wall);
+  course(0, 4, 3, 3, 2, 1, wall);
+  course(3, 0, 3, 1, 6, 1, wall);
+  // The east course, with a window under the upper storey.
+  east(-3, 0, 3, 3, 6, 1, wall);
+  east(0, 0, 3, 3, 1, 1, wall);
+  casement(east, 0, 1, 3, 3, 3, wall);
+  east(0, 4, 3, 3, 2, 1, wall);
+  east(3, 0, 3, 1, 6, 1, wall);
   course(-6, 6, -4, 10, 0.5, 8, wall);
   // A parapet round the lower roof.
   for (const [x, z, w, d] of [
@@ -35,22 +52,23 @@ export function adobe(box: Box) {
   ])
     course(x, 6.5, z, w, 1, d, wall);
   // The upper storey stands back over the rear rooms.
-  course(-6, 6, -4, 6, 5, 4, wall);
+  course(-6, 6, -4, 6, 5, 3, wall);
+  course(-6, 6, -1, 2, 5, 1, wall);
+  course(-4, 6, -1, 3, 1, 1, wall);
+  casement(course, -4, 7, -1, 3, 3, wall);
+  course(-4, 10, -1, 3, 1, 1, wall);
+  course(-1, 6, -1, 1, 5, 1, wall);
   course(-6, 11, -4, 6, 0.5, 4, wall);
   // Beams project from the head of each storey's front wall.
   for (let x = -5; x <= 3; x += 2) course(x, 5, 4, 0.5, 0.5, 1, palette.wood);
   for (let x = -5; x <= -1; x += 2) course(x, 10, 0, 0.5, 0.5, 1, palette.wood);
-  // Door, windows and a ladder to the lower roof.
-  course(-3, 0, 3.75, 2, 4, 0.5, palette.wood);
-  course(-3.25, 4, 3.75, 2.5, 0.5, 0.5, palette.wood);
-  course(0.5, 2, 3.75, 2, 2, 0.5, palette.cottage.glass);
-  course(4, 2, 0, 0.5, 2, 2, palette.cottage.glass);
-  course(-4, 7.5, 0, 2, 2, 0.25, palette.cottage.glass);
-  for (const z of [-1, 1.5]) course(4.25, 0, z, 0.5, 9, 0.5, palette.wood);
-  for (let y = 1; y < 9; y += 2) course(4.25, y, -1, 0.5, 0.5, 3, palette.wood);
+  course(-3.5, 4, 4, 3, 0.5, 0.5, palette.wood);
+  // A ladder against the east wall up to the lower roof.
+  for (const z of [0.5, 3]) course(4, 0, z, 0.5, 9, 0.5, palette.wood);
+  for (let y = 1; y < 9; y += 2) course(4, y, 0.5, 0.5, 0.5, 3, palette.wood);
   // The ramada: four posts carrying a roof of poles, beside the door.
   for (const x of [4.5, 8.5]) for (const z of [0.5, 4.5]) course(x, 0, z, 0.5, 5.5, 0.5, palette.wood);
-  for (let z = 0.5; z <= 5; z += 1) course(4, 5.5, z, 5.5, 0.5, 0.5, palette.sawnWood);
+  for (let z = 0.5; z <= 5; z += 1) course(4.5, 5.5, z, 5, 0.5, 0.5, palette.sawnWood);
 }
 
 // Banded mesas and buttes stand behind a spring-fed oasis on a floor of low

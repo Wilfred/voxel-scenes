@@ -25,12 +25,14 @@ export function fenceBuilder(box: Box, elevation: Field) {
     const span = Math.abs(endX - x) + Math.abs(endZ - z) - timber;
     const cx = (x + endX) / 2,
       cz = (z + endZ) / 2;
+    // A gate's rails are half as thick, flush with one face of the posts.
     const thickness = gate ? timber / 2 : timber;
+    const shift = gate ? timber / 4 : 0;
     for (const offset of [timber, 2.5 * timber]) {
       box(
-        cx,
+        alongX ? cx : cx + shift,
         floor + offset + timber / 4,
-        cz,
+        alongX ? cz + shift : cz,
         alongX ? span : thickness,
         timber / 2,
         alongX ? thickness : span,

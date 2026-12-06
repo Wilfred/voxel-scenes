@@ -7,14 +7,14 @@ type Model = (box: Box) => void;
 
 // Farm and woodland animals face +x. Smaller animals are drawn larger than
 // life, keeping their order of size, so the shapes that identify them read
-// from the wallpaper camera. The sheep uses cells two fifths larger than
-// eighth-metre ones.
+// from the wallpaper camera. Animals share eighth-metre cells, a quarter of a
+// construction voxel; the sheep is two fifths larger than life on them.
 export const sheep: Model = box => {
-  const cell = lattice(box, 7 / 80);
-  for (const x of [-3.5, 2.5]) for (const z of [-1, 1]) cell(x - 0.5, 0, z - 0.5, x + 0.5, 2, z + 0.5, p.animal.dark);
-  cell(-5, 2, -2.5, 4, 7, 2.5, p.animal.fleece);
-  cell(4, 3, -1.5, 7, 6, 1.5, p.animal.dark);
-  for (const z of [-2, 2]) cell(4, 5, z - 0.5, 5, 6, z + 0.5, p.animal.dark);
+  const cell = lattice(box, 1 / 16);
+  for (const x of [-6, 3]) for (const z of [-2, 1]) cell(x, 0, z, x + 2, 3, z + 1, p.animal.dark);
+  cell(-7, 3, -3, 6, 10, 3, p.animal.fleece);
+  cell(6, 4, -2, 10, 8, 2, p.animal.dark);
+  for (const z of [-3, 2]) cell(6, 7, z, 7, 8, z + 1, p.animal.dark);
 };
 // A belted cow at life size on eighth-metre cells: a dark body with a white
 // band round its middle, which reads across a field.
@@ -56,11 +56,11 @@ export const horse: Model = box => {
   cell(6, 19, -0.5, 7, 21, 0.5, p.animal.hide);
   // The head runs down and forward at 45 degrees from the poll to a dark
   // nose, clear of the neck beneath the jaw.
-  cell(7, 19, -0.75, 10, 21, 0.75, p.animal.bay);
-  cell(9, 17, -0.75, 12, 19, 0.75, p.animal.bay);
-  cell(11, 15, -0.75, 13, 17, 0.75, p.animal.bay);
-  cell(13, 15, -0.75, 14, 17, 0.75, p.animal.hide);
-  for (const z of [-0.75, 0.25]) cell(7, 21, z, 8, 23, z + 0.5, p.animal.bay);
+  cell(7, 19, -1, 10, 21, 1, p.animal.bay);
+  cell(9, 17, -1, 12, 19, 1, p.animal.bay);
+  cell(11, 15, -1, 13, 17, 1, p.animal.bay);
+  cell(13, 15, -1, 14, 17, 1, p.animal.hide);
+  cell(7, 21, -1, 8, 23, 1, p.animal.bay);
   cell(-8, 7, -0.5, -7, 12, 0.5, p.animal.hide);
 };
 // A red deer stag a little larger than life, keeping its order of size above
@@ -71,8 +71,8 @@ export const horse: Model = box => {
 // and branching antlers on eighth-metre cells, like the cow's head.
 export const deer: Model = box => {
   const cell = lattice(box, 1 / 8);
-  for (const x of [-2, 1]) for (const z of [-1, 0.5]) cell(x, 0, z, x + 1, 3, z + 0.5, p.animal.dark);
-  cell(-3, 3, -1, 2, 5, 1, p.animal.fur);
+  for (const x of [-3, 1]) for (const z of [-1, 0.5]) cell(x, 0, z, x + 1, 3, z + 0.5, p.animal.dark);
+  cell(-4, 3, -1, 2, 5, 1, p.animal.fur);
   cell(1, 5, -1, 2, 7, 1, p.animal.fur);
   cell(1, 7, -1, 3, 8, 1, p.animal.fur);
   // Each beam rises from the crown of the head and sweeps back and out, with
@@ -90,14 +90,14 @@ export const deer: Model = box => {
     tine(-1, 23, 0, 25, 3, 4);
   }
 };
-// A slatted creel about 60 centimetres long with a rope handle, on
-// sixteenth-metre cells.
+// A slatted creel about 75 centimetres long with a rope handle, on the
+// animals' eighth-metre cells.
 export const creel: Model = box => {
-  const cell = lattice(box, 1 / 32);
-  cell(-5, 0, -3.5, 5, 1, 3.5, p.wood);
-  for (const x of [-4.5, 4.5]) cell(x - 0.5, 1, -3.5, x + 0.5, 5, 3.5, p.wood);
-  for (const z of [-3, 3]) cell(-4, 1, z - 0.5, 4, 5, z + 0.5, p.wood);
-  cell(-0.5, 5, -3.5, 0.5, 6, 3.5, p.cloth.canvas);
+  const cell = lattice(box, 1 / 16);
+  cell(-3, 0, -2, 3, 1, 2, p.wood);
+  for (const x of [-3, 2]) cell(x, 1, -2, x + 1, 3, 2, p.wood);
+  for (const z of [-2, 1]) cell(-2, 1, z, 2, 3, z + 1, p.wood);
+  cell(-1, 3, -2, 1, 4, 2, p.cloth.canvas);
 };
 
 // A two-metre handcart on eighth-metre cells. The wheels stand clear of the
@@ -117,26 +117,32 @@ export const cart: Model = box => {
   }
   cell(-2, 5, -4, 2, 7, -3, p.wood);
 };
+// A market stall on half-course cells. It stands half a cell off centre so
+// that five even stripes of the awning rest on the posts, flush with their
+// outer faces.
 export const stall: Model = box => {
-  for (const x of [-0.875, 0.875]) for (const z of [-0.4375, 0.4375]) box(x, 0.6875, z, 0.125, 1.375, 0.125, p.wood);
-  box(0, 0.5625, 0, 1.875, 0.125, 1, p.wood);
-  // Five stripes of the awning rest on the posts, flush with their outer faces.
-  for (let i = 0; i < 5; i++)
-    box((i - 2) * 0.375, 1.4375, 0, 0.375, 0.125, 1.25, i % 2 ? p.cloth.canvas : p.cloth.dyed);
+  const cell = lattice(box, 1 / 8);
+  for (const x of [-7, 7]) for (const z of [-4, 3]) cell(x, 0, z, x + 1, 11, z + 1, p.wood);
+  cell(-7, 4, -4, 8, 5, 4, p.wood);
+  for (let i = 0; i < 5; i++) cell(3 * i - 7, 11, -5, 3 * i - 4, 12, 5, i % 2 ? p.cloth.canvas : p.cloth.dyed);
 };
 
+// An orchard tree on the construction voxel: a trunk one voxel across under
+// a crown of two crossed tiers with their corners rounded, and fruit or
+// blossom set half into the crown's faces.
 export function appleTree(box: Box, blossom = false) {
-  box(0, 0.65, 0, 0.5, 1.3, 0.5, p.wood);
-  box(0, 1.75, 0, 2, 1, 1.5, p.green.leaf);
-  box(0, 2, 0, 1.5, 1.5, 2, p.green.leaf);
-  box(0, 2.875, 0, 1, 0.25, 1, p.green.leafTip);
+  const v = 0.25;
+  box(0, 2.5 * v, 0, v, 5 * v, v, p.wood);
+  box(0, 7 * v, 0, 9 * v, 4 * v, 7 * v, p.green.leaf);
+  box(0, 8 * v, 0, 7 * v, 6 * v, 9 * v, p.green.leaf);
+  box(0, 11.5 * v, 0, 5 * v, v, 5 * v, p.green.leafTip);
   for (const [x, y, z] of [
-    [0.75, 1.75, 0.8],
-    [-0.8, 1.5, 0.65],
-    [0.25, 2.25, 1],
-    [1, 1.75, -0.5],
+    [4, 6.5, 3.5],
+    [-3, 5.5, 4.5],
+    [1, 9.5, 4.5],
+    [4.5, 6.5, -2],
   ])
-    box(x, y, z, 0.25, 0.25, 0.25, blossom ? p.harvest.blossom : p.harvest.apple);
+    box(x * v, y * v, z * v, v, v, v, blossom ? p.harvest.blossom : p.harvest.apple);
 }
 export const mill: Model = box => {
   const course = masonryCourses(box);

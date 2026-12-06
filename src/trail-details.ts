@@ -19,9 +19,19 @@ export function firewood(box: Box, x: number, h: number, z: number) {
   }
 }
 
+// A post as thick as a fence post carrying a half-course signboard on its face.
 export function waypost(box: Box, x: number, h: number, z: number, acrossBridge = false) {
-  box(x, h + 0.375, z, 0.125, 0.75, 0.125, palette.wood);
-  box(x, h + 0.8125, z, acrossBridge ? 0.125 : 0.75, 0.25, acrossBridge ? 0.75 : 0.125, palette.wood);
+  box(x, h + 3.5 * (timber / 2), z, timber, 7 * (timber / 2), timber, palette.wood);
+  const face = timber / 4;
+  box(
+    acrossBridge ? x + face : x,
+    h + 6 * (timber / 2),
+    acrossBridge ? z : z + face,
+    acrossBridge ? timber / 2 : 3 * timber,
+    timber,
+    acrossBridge ? 3 * timber : timber / 2,
+    palette.wood,
+  );
 }
 
 export function footbridge(box: Box, west: number, east: number, bridgeZ: number, elevation: Field) {

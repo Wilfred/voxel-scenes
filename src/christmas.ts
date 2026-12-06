@@ -21,7 +21,7 @@ export function christmasTree(box: Box, glow: Box) {
     box(0, y, 0, (width - 2) * v, height, width * v, palette.green.pine);
     box(0, base + height + v / 4, 0, (width - 2) * v, v / 2, (width - 2) * v, palette.ground.snow);
     // Lights along each face, alternating colours round the tree.
-    const reach = (width * v) / 2 + v / 8;
+    const reach = (width * v) / 2 + v / 4;
     let i = tier;
     for (let along = -(width - 3) / 2; along <= (width - 3) / 2; along += 2) {
       for (const [fx, fz] of [
@@ -42,14 +42,18 @@ export function christmasTree(box: Box, glow: Box) {
   glow(0, star, 0, v / 2, 3 * (v / 2), v / 2, gold);
   glow(0, star, 0, 3 * (v / 2), v / 2, v / 2, gold);
   glow(0, star, 0, v / 2, v / 2, 3 * (v / 2), gold);
-  // Presents wrapped in red and gold on the snow in front of the tree.
+  // Presents wrapped in red and gold on the snow in front of the tree, on
+  // eighth-metre cells. A ribbon runs over each one from front to back.
+  const cell = lattice(box, 1 / 16);
   for (const [x, z, size, wrap, ribbon] of [
-    [-0.25, 1.4, 0.375, red, gold],
-    [0.25, 1.45, 0.25, gold, red],
-    [0.6, 1.25, 0.3125, red, gold],
+    [-7, 19, 6, red, gold],
+    [2, 21, 4, gold, red],
+    [7, 17, 5, red, gold],
   ] as const) {
-    box(x, size / 2, z, size, size, size, wrap);
-    box(x, size / 2 + 0.01, z, size / 4, size + 0.02, size + 0.02, ribbon);
+    const band = x + Math.floor(size / 2) - 1;
+    cell(x, 0, z, band, size, z + size, wrap);
+    cell(band, 0, z, band + 2, size, z + size, ribbon);
+    cell(band + 2, 0, z, x + size, size, z + size, wrap);
   }
 }
 
@@ -64,11 +68,11 @@ export function snowman(box: Box) {
   cell(-3, 10, -3, 3, 11, 3, red);
   cell(1, 6, 3, 2, 10, 4, red);
   cell(-2, 11, -2, 2, 15, 2, snow);
-  cell(2, 12, -0.5, 4, 13, 0.5, carrot);
-  for (const z of [-1.5, 0.5]) cell(2, 13, z, 2.5, 14, z + 1, coal);
-  for (const y of [7, 8.5]) cell(3, y, -0.5, 3.5, y + 1, 0.5, coal);
-  cell(-3, 15, -3, 3, 15.5, 3, coal);
-  cell(-2, 15.5, -2, 2, 17, 2, coal);
+  cell(2, 12, -1, 4, 13, 1, carrot);
+  for (const z of [-2, 1]) cell(2, 13, z, 3, 14, z + 1, coal);
+  for (const y of [7, 9]) cell(3, y, -1, 4, y + 1, 1, coal);
+  cell(-3, 15, -3, 3, 16, 3, coal);
+  cell(-2, 16, -2, 2, 18, 2, coal);
 }
 
 // A holly wreath for a door, facing +z, centred on a point of the door's

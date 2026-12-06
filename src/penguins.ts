@@ -31,20 +31,19 @@ export function addPenguin(box: Box, x: number, y: number, z: number, heading = 
   // The white front wraps round the forward half of each flank.
   cell(-3, 1, -3, 1, 7, 3, back);
   cell(1, 1, -3, 3, 7, 3, front);
-  cell(-2, 7, -2.5, 1, 10, 2.5, back);
-  cell(1, 7, -2.5, 3, 9, 2.5, front);
+  cell(-2, 7, -2, 1, 10, 2, back);
+  cell(1, 7, -2, 3, 9, 2, front);
   cell(1, 9, -2, 3, 10, 2, bib);
   cell(-4, 1, -1, -3, 2, 1, back);
   for (const side of [-1, 1]) {
     // Flippers held a little out from the flanks, over the edge of the white.
-    cell(-2, 3, side * 3, 1.5, 9, side * 3.5, back);
-    // Golden ear patches that fade down the sides of the neck.
-    cell(0, 10, side * 1.5, 1.5, 12, side * 2, ear);
-    cell(0.5, 9, side * 2, 1.5, 10, side * 2.5, ear);
+    cell(-2, 3, side * 3, 1, 9, side * 4, back);
+    // Golden ear patches either side of the head, flush with the shoulders.
+    cell(0, 10, side * 1, 2, 12, side * 2, ear);
   }
-  cell(-1.5, 10, -1.5, 2, 14, 1.5, back);
-  cell(2, 12, -0.5, 4, 13, 0.5, back);
-  cell(2, 11, -0.5, 3, 12, 0.5, bill);
+  cell(-1, 10, -1, 2, 14, 1, back);
+  cell(2, 12, -1, 4, 13, 1, back);
+  cell(2, 11, -1, 3, 12, 1, bill);
 }
 
 // Penguins stand in a loose colony on level snow or ice by the water. The
