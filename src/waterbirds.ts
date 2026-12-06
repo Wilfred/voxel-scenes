@@ -106,13 +106,13 @@ export function waterfowl(
 // and its wings raised a little over its back.
 export const swan = (box: Box) => {
   const cell = lattice(box, 1 / 16);
-  cell(-6, -1, -2.5, 4, 3, 2.5, palette.swan.white);
+  cell(-6, -1, -3, 4, 3, 3, palette.swan.white);
   cell(-7, 2, -2, -3, 4, 2, palette.swan.white);
   cell(-8, 3, -1, -6, 5, 1, palette.swan.white);
   cell(3, 3, -1, 5, 9, 1, palette.swan.white);
   cell(4, 9, -1, 7, 11, 1, palette.swan.white);
-  cell(7, 9, -0.5, 9, 10, 0.5, palette.swan.bill);
-  cell(6.5, 10, -0.5, 7.5, 11, 0.5, palette.swan.knob);
+  cell(7, 9, -1, 9, 10, 1, palette.swan.bill);
+  cell(7, 10, -1, 8, 11, 1, palette.swan.knob);
 };
 
 // A pair of swans on open water within `radius` of a point, side

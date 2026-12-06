@@ -15,6 +15,7 @@ import { cachedLattice, groundColumns, terrainField } from "./terrain";
 import { pier, shoreStairs } from "./trail-details";
 import { treePlanter } from "./trees";
 import { creel, villageYard } from "./village";
+import { constructionVoxel as voxel } from "./scale";
 import { facing, voxelBatch } from "./voxels";
 import { depthTexture } from "./water";
 
@@ -336,8 +337,11 @@ export function buildIsland(
     const y = naturalHeight(x, z);
     if (y > -0.5 || y < -2.5) continue;
     if (model && (Math.abs(x) + 0.5 >= bounds.width / 2 || Math.abs(z) + 0.5 >= bounds.depth / 2)) continue;
-    const size = 0.22 + random() * 0.52;
-    box(x, y, z, size, size * 0.7, size * 0.8, palette.ground.stone);
+    // Each stone is one to three construction voxels across, on their grid.
+    const size = Math.max(1, Math.round((0.22 + random() * 0.52) / voxel));
+    const [w, h, d] = [size, Math.max(1, Math.round(size * 0.7)), Math.max(1, Math.round(size * 0.8))];
+    const snap = (v: number, n: number) => (Math.round(v / voxel - n / 2) + n / 2) * voxel;
+    box(snap(x, w), snap(y, h), snap(z, d), w * voxel, h * voxel, d * voxel, palette.ground.stone);
   }
   const landing = { x: end.x + pierX, z: end.z + pierZ };
   // Sea ice drifts in floes across the open water, clear of the land and

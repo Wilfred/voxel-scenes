@@ -173,11 +173,12 @@ size. Decks, piles, rails and walls use multiples of that unit across scenes.
 Adapt a structure’s span and width to its job while keeping the same thickness
 for comparable members.
 
-The half-course, a quarter of a metre, is the one shared subdivision. Use it for
+The half-course, a quarter of a metre, is the shared subdivision. Use it for
 a small functional detail such as a signboard, sill or window reveal, in trees
-and buildings alike. Animals and hand-sized props such as creels can
-use their own finer grid so their legs and heads read at the established body
-size. Keep a single detail scale within each model.
+and buildings alike. Animals and hand-sized props such as creels can go one
+step finer, to eighth-metre cells, so their legs and heads read at the
+established body size. Nothing solid is finer than that. Keep a single detail
+scale within each model.
 Water, foam and smoke can depart from the solid grid for surface and air effects.
 
 Give cottage windows deep reveals. At wallpaper scale one inset pane, or a
