@@ -13,9 +13,6 @@ export const palette = {
     // Glossy tropical broadleaves, between the palms and the pines.
     tropical: 0x46784a,
     tropicalTip: 0x5a8c52,
-    // Willow leaves are paler and greyer than other broadleaves.
-    willow: 0x7c9257,
-    willowTip: 0x8ea063,
     grass: 0x7e8c5d,
     // One grass hue, cooler and darker in hollows and warmer on crests.
     grassShades: [0x6c7f56, 0x76875a, 0x7e8c5d, 0x89935f, 0x959b63],
@@ -69,23 +66,24 @@ export const palette = {
     blossom: 0xe8cec1,
     coconut: 0xb7843f,
     banana: 0xb7a24e,
-    pumpkin: 0xc8743a,
     straw: 0xcdb27a,
-    // The darker, weathered thatch of an older stack.
-    thatch: 0xa48c5c,
+    // Standing wheat, a little deeper than the straw of its stubble.
+    wheat: 0xbf9f5e,
   },
-  // Autumn crowns, from turning gold to rust, and the bare grey of a
-  // dead tree.
-  autumn: { gold: 0xc59a45, amber: 0xb87a3d, rust: 0x9a5538, deadwood: 0x8c8478 },
-  // Wildflowers and water plants that colour a pond margin.
-  bloom: { lily: 0xece4d2, lilyPad: 0x4f7c4a, iris: 0xd7b84a },
-  // Sun-baked sandstone in bands, from pale crust to deep red.
-  desert: { crust: 0xd8b48a, sandstone: 0xc58a5c, red: 0xa8603f, deep: 0x8c4d36, oasis: 0x6c8a4c },
-  walker: { skin: 0xd9b48a },
-  // Grey herons and white swans.
-  wader: { grey: 0x9aa3a3, dark: 0x4d5657, white: 0xf1efe3, bill: 0xd9864a, yellow: 0xd7b84a },
-  // Low mist and cloud: pale and partly transparent.
-  air: { mist: 0xeef1ee, cloud: 0xf4f3ee, cloudShade: 0xc9d2d6 },
+  // Weathered masonry, and the dark of an opening in a ruined wall or the
+  // ironwork of a lighthouse lantern.
+  ruin: { weathered: 0x9aa3a3, opening: 0x4d5657 },
+  // Sun-baked sandstone in bands, from pale crust to deep red, with the
+  // green of an oasis and the plaster of adobe walls.
+  desert: {
+    crust: 0xd8b48a,
+    sandstone: 0xc58a5c,
+    red: 0xa8603f,
+    deep: 0x8c4d36,
+    oasis: 0x6c8a4c,
+    adobe: 0xc9a07a,
+  },
+  swan: { white: 0xf1efe3, bill: 0xd9864a, knob: 0x2c2f31 },
   // Coats and feathers of farm and woodland animals.
   animal: {
     fleece: 0xe4ddd0,
@@ -97,7 +95,7 @@ export const palette = {
   },
   // A pale hull and a tan sail, light enough to read against the sea.
   boat: { hull: 0xe3dccb, sail: 0xd9b48a },
-  cloth: { canvas: 0xb9ab92, dyed: 0x5a7f4e, linen: 0xeae5d8, coat: 0x6b5a48 },
+  cloth: { canvas: 0xb9ab92, dyed: 0x5a7f4e, coat: 0x6b5a48 },
   gull: { white: 0xf1efe3, wing: 0xabb6b8, tip: 0x4d5657 },
   // Christmas decorations: red and gold, and warm lights that shine unlit.
   christmas: {

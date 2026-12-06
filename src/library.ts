@@ -1,6 +1,6 @@
 import { fenceBuilder } from "./fences";
 import { contactRays } from "./contact-rays";
-import { animals, village } from "./village";
+import { animals, swan, village } from "./village";
 import { christmasTree, snowman, wreath } from "./christmas";
 import { buildOutbuilding, buildingNames } from "./outbuildings";
 import * as THREE from "three";
@@ -14,7 +14,7 @@ import { palette } from "./palette";
 import { firewood, footbridge, pier, shoreStairs, waypost } from "./trail-details";
 import { reedbed, treeStudy, type Species } from "./trees";
 import { voxelBatch, type Box } from "./voxels";
-import { sketchBuildings, sketchLife, sketchNature } from "./sketches";
+import { landmarks } from "./landmarks";
 
 const defaultYaw = 0.5,
   defaultPitch = 0.35;
@@ -185,10 +185,6 @@ function library(renderer: THREE.WebGLRenderer) {
     }
   }
 
-  const scale = { name: "Stone bothy, for scale", draw: (box: Box) => buildCottage(box, 0) };
-  section("sketch-buildings", "Sketches: buildings and crossings", [...sketchBuildings, scale]);
-  section("sketch-nature", "Sketches: water and woodland", [...sketchNature, scale]);
-  section("sketch-life", "Sketches: wildlife and props", sketchLife, false);
   section("pines", "Pines", trees("pine"));
   section("broadleaf", "Broadleaf trees", trees("broadleaf"));
   section("palms", "Palms", trees("palm"));
@@ -214,10 +210,12 @@ function library(renderer: THREE.WebGLRenderer) {
       draw: (box: Box) => addBird(box, 0, 0, 0, species),
     })),
     { name: "Emperor penguin", draw: box => addPenguin(box, 0, 0, 0) },
+    { name: "Mute swan", draw: swan },
   ]);
   section("animals", "Land animals", animals);
   section("boats", "Boats", boats, false);
   section("village", "Village and orchard", village, false);
+  section("landmarks", "Landmarks", landmarks, false);
   section(
     "christmas",
     "Christmas",
