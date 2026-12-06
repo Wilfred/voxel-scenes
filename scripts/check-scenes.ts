@@ -5,6 +5,8 @@ import { createHash } from "node:crypto";
 import { createServer } from "vite";
 import type * as THREE from "three";
 import { terrainDensity } from "../src/density.ts";
+import { palette } from "../src/palette.ts";
+import { constructionVoxel } from "../src/scale.ts";
 import type { Generated } from "../src/landscape.ts";
 
 const server = await createServer({ server: { middlewareMode: true }, appType: "custom", logLevel: "error" });
@@ -23,6 +25,10 @@ const sweeps = [
   { density: 0.8, seeds: seeds.slice(0, 2) },
 ];
 const failures: string[] = [];
+// Blocks off the quarter-voxel grid, once for each scene, size and colour.
+// Water may depart from the solid grid.
+const offGrid = new Map<string, string>();
+const water = new Set<number>(Object.values(palette.water));
 
 function instances(mesh: THREE.InstancedMesh, visit: (matrix: number[], color: number) => void) {
   const matrix = new Matrix4(),
@@ -57,6 +63,14 @@ for (const { density, seeds } of sweeps) {
           hash?.update(new Float64Array([...m, color]));
           count++;
           if (!m.every(Number.isFinite)) failures.push(`${label}: instance ${count} has a non-finite transform`);
+          // Blocks measure whole quarters of a construction voxel along each axis.
+          for (const axis of water.has(color) ? [] : [0, 4, 8]) {
+            const size = Math.hypot(m[axis], m[axis + 1], m[axis + 2]) / (constructionVoxel / 4);
+            if (Math.abs(size - Math.round(size)) > 1e-6) {
+              offGrid.set(`${name}: ${(size / 4).toFixed(3)} voxels, colour ${color.toString(16)}`, label);
+              break;
+            }
+          }
         });
         if (hashOnly) {
           console.log(label, count, hash!.digest("hex").slice(0, 16));
@@ -79,6 +93,7 @@ for (const { density, seeds } of sweeps) {
   }
 }
 await server.close();
+for (const [block, label] of offGrid) failures.push(`${label}: block off the quarter-voxel grid: ${block}`);
 if (failures.length) {
   console.error(failures.join("\n"));
   process.exit(1);
