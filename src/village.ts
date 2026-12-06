@@ -160,6 +160,20 @@ export const mill: Model = box => {
     }
 };
 
+// A mute swan afloat, facing +x, a little larger than life on eighth-metre
+// cells: its neck held in an upright curve, an orange bill with a dark knob,
+// and its wings raised a little over its back.
+export const swan: Model = box => {
+  const cell = lattice(box, 1 / 16);
+  cell(-6, -1, -2.5, 4, 3, 2.5, p.swan.white);
+  cell(-7, 2, -2, -3, 4, 2, p.swan.white);
+  cell(-8, 3, -1, -6, 5, 1, p.swan.white);
+  cell(3, 3, -1, 5, 9, 1, p.swan.white);
+  cell(4, 9, -1, 7, 11, 1, p.swan.white);
+  cell(7, 9, -0.5, 9, 10, 0.5, p.swan.bill);
+  cell(6.5, 10, -0.5, 7.5, 11, 0.5, p.swan.knob);
+};
+
 export const animals = [
   { name: "Red deer", draw: deer },
   { name: "Grazing sheep", draw: sheep },
