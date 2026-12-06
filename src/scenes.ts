@@ -69,6 +69,11 @@ export const scenes: Record<string, Scene> = {
     "A wooded island of ridges and drowned valleys inside a palm-fringed reef and shallow lagoon, with a cottage above its bay",
     "tropical",
   ),
+  crescent: islandScene(
+    "Crescent",
+    "A palm-fringed crescent bay with a wooded ridge and a cottage above the beach",
+    "crescent",
+  ),
   isles: islandScene(
     "Isles",
     "A chain of wooded islands along a drowned ridge, with a cottage on the largest",
