@@ -9,6 +9,7 @@ import { designNames } from "./designs";
 import { addBird } from "./ducks";
 import { addPenguin } from "./penguins";
 import { boats } from "./boats";
+import { adobe } from "./desert";
 import { lightScene } from "./lighting";
 import { palette } from "./palette";
 import { firewood, footbridge, pier, shoreStairs, waypost } from "./trail-details";
@@ -213,6 +214,7 @@ function library(renderer: THREE.WebGLRenderer) {
   section("animals", "Land animals", animals);
   section("boats", "Boats", boats, false);
   section("village", "Village and orchard", village, false);
+  section("desert", "Desert", [{ name: "Adobe house", draw: adobe }], false);
   section(
     "christmas",
     "Christmas",
