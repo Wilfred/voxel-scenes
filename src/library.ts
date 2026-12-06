@@ -1,12 +1,12 @@
 import { fenceBuilder } from "./fences";
 import { contactRays } from "./contact-rays";
-import { animals, swan, village } from "./village";
+import { animals, village } from "./village";
 import { christmasTree, snowman, wreath } from "./christmas";
 import { buildOutbuilding, buildingNames } from "./outbuildings";
 import * as THREE from "three";
 import { buildCottage } from "./cottage";
 import { designNames } from "./designs";
-import { addBird } from "./ducks";
+import { addBird, swan } from "./waterbirds";
 import { addPenguin } from "./penguins";
 import { boats } from "./boats";
 import { adobe } from "./desert";

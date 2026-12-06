@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { cellKey } from "./cells";
 import { clearings } from "./clearings";
 import { designsFor } from "./designs";
-import { waterfowl } from "./ducks";
+import { swanPair, waterfowl } from "./waterbirds";
 import { farmland } from "./fences";
 import type { GenerateOptions, Generated } from "./landscape";
 import { grassShade, palette } from "./palette";
@@ -155,7 +155,8 @@ export function buildMillpond({
         }
     }
   clear.add((x, z) => orchard.has(cellKey(x, z)));
-  waterfowl(box, pondX, pondZ, phase, (x, z) => -level(x, z), wildlife, Math.ceil(10 * density));
+  const ducks = waterfowl(box, pondX, pondZ, phase, (x, z) => -level(x, z), wildlife, Math.ceil(10 * density));
+  swanPair(box, pondX, pondZ, (x, z) => -level(x, z), wildlife, Math.ceil(10 * density), ducks);
   const plant = treePlanter(box, designs, seed);
   for (let z = -radiusZ; z <= radiusZ; z++)
     for (let x = -radiusX; x <= radiusX; x++) {
