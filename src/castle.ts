@@ -11,7 +11,7 @@ import { findSite, footprintRange, terraceCost, weightedSite } from "./sites";
 import { boundsAround, cachedLattice, landColumns, nearestCell, terrainField } from "./terrain";
 import { terrainTrail } from "./trails";
 import { plantStand, treePlanter } from "./trees";
-import { scarecrow, swan } from "./village";
+import { swan } from "./village";
 import { at, turned, voxelBatch } from "./voxels";
 import { riverDepthMap } from "./water";
 
@@ -20,7 +20,7 @@ const smooth = THREE.MathUtils.smoothstep;
 // A ruined keep on a crag above a river bend. A stone bridge crosses the
 // river where it runs narrowest between dry banks, and a track climbs from
 // it to the keep's gate. Across the river a cottage stands beside a wheat
-// field watched by a scarecrow, below a windmill on the nearest rise.
+// field, below a windmill on the nearest rise.
 export function buildCastle({ seed, model, density, designs = designsFor(seed) }: GenerateOptions): Generated {
   const random = seededRandom(seed);
   const relief = terrainField(seed);
@@ -134,8 +134,8 @@ export function buildCastle({ seed, model, density, designs = designsFor(seed) }
   );
   clear.circle(cottage, 3.5);
 
-  // A wheat field on the gentlest ground beside the cottage, with the
-  // scarecrow in the middle of it, and the windmill on the nearest rise.
+  // A wheat field on the gentlest ground beside the cottage, and the
+  // windmill on the nearest rise.
   const fieldHalf = [4, 3];
   const field = findSite(cottage.x - 18, cottage.x + 18, south + 3, radiusZ - 5, 1, (x, z) => {
     const range = footprintRange(
@@ -159,10 +159,6 @@ export function buildCastle({ seed, model, density, designs = designsFor(seed) }
   clear.add(
     (x, z) => !!field && Math.abs(x - field.x) <= fieldHalf[0] + 1 && Math.abs(z - field.z) <= fieldHalf[1] + 1,
   );
-  if (field) {
-    const h = elevation(field.x, field.z);
-    scarecrow(at(box, field.x + 0.5, h, field.z, 3));
-  }
   const millSite = findSite(cottage.x - 20, cottage.x + 20, south + 3, radiusZ - 4, 1, (x, z) => {
     const range = footprintRange(elevation, x, z, [-1, 1], [-1, 1], (cx, cz) => wet(cx, cz) || clear.covers(cx, cz));
     if (!range || range.high - range.low > 0.5) return Infinity;

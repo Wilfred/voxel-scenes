@@ -95,7 +95,7 @@ export const palette = {
   },
   // A pale hull and a tan sail, light enough to read against the sea.
   boat: { hull: 0xe3dccb, sail: 0xd9b48a },
-  cloth: { canvas: 0xb9ab92, dyed: 0x5a7f4e, coat: 0x6b5a48 },
+  cloth: { canvas: 0xb9ab92, dyed: 0x5a7f4e },
   gull: { white: 0xf1efe3, wing: 0xabb6b8, tip: 0x4d5657 },
   // Christmas decorations: red and gold, and warm lights that shine unlit.
   christmas: {

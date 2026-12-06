@@ -173,19 +173,6 @@ export const swan: Model = box => {
   cell(7, 9, -0.5, 9, 10, 0.5, p.swan.bill);
   cell(6.5, 10, -0.5, 7.5, 11, 0.5, p.swan.knob);
 };
-// A scarecrow in an old coat and hat, its arms out on a crossbar, about two
-// metres tall, on eighth-metre cells.
-export const scarecrow: Model = box => {
-  const cell = lattice(box, 1 / 16);
-  cell(-0.5, 0, -0.5, 0.5, 9, 0.5, p.wood);
-  cell(-1.5, 8, -6, 1.5, 9.5, 6, p.cloth.coat);
-  cell(-1.5, 4, -2, 1.5, 10, 2, p.cloth.coat);
-  for (const z of [-6.5, 5.5]) cell(-0.5, 8, z, 0.5, 9, z + 1, p.harvest.straw);
-  cell(-0.5, 3, -1.5, 0.5, 4, 1.5, p.harvest.straw);
-  cell(-1.5, 10, -1.5, 1.5, 13, 1.5, p.harvest.straw);
-  cell(-2.5, 13, -2.5, 2.5, 13.5, 2.5, p.animal.hide);
-  cell(-1.5, 13.5, -1.5, 1.5, 15, 1.5, p.animal.hide);
-};
 
 export const animals = [
   { name: "Red deer", draw: deer },
@@ -199,7 +186,6 @@ export const village = [
   { name: "Apple tree", draw: appleTree },
   { name: "Handcart", draw: cart },
   { name: "Produce stall", draw: stall },
-  { name: "Scarecrow", draw: scarecrow },
 ];
 
 // Reserve a dry, level footprint near the activity the prop belongs to.
