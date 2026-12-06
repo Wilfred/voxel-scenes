@@ -7,9 +7,10 @@
 //                                       at each lighting stop and at login
 //   node wallpaper.mjs uninstall        remove the schedule and data directory
 import { execFileSync, execSync } from "node:child_process";
-import { copyFile, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { constants } from "node:fs";
+import { access, copyFile, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { basename, dirname, join } from "node:path";
+import { basename, delimiter, dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { daylight } from "../src/day.ts";
 
@@ -35,15 +36,42 @@ async function readConfig(directory: string): Promise<Config> {
   }
 }
 
+async function loadPlaywright() {
+  try {
+    return await import("playwright-core");
+  } catch (error) {
+    if ((error as { code?: string }).code !== "ERR_MODULE_NOT_FOUND") throw error;
+    throw new Error(
+      "playwright-core is not installed. Run `node wallpaper.mjs install`, which installs it alongside the script.",
+    );
+  }
+}
+
+async function findOnPath(names: string[]) {
+  for (const name of names) {
+    for (const directory of (process.env.PATH ?? "").split(delimiter)) {
+      const path = join(directory, name);
+      try {
+        await access(path, constants.X_OK);
+        return path;
+      } catch {
+        // Not in this directory.
+      }
+    }
+  }
+}
+
 async function launchBrowser(chromiumPath: string | undefined) {
-  const { chromium } = await import("playwright-core");
+  const { chromium } = await loadPlaywright();
   const args = ["--enable-unsafe-swiftshader"];
   if (chromiumPath) return chromium.launch({ executablePath: chromiumPath, args });
   try {
     return await chromium.launch({ channel: "chrome", args });
   } catch (error) {
-    if (process.platform !== "win32") throw error;
-    return chromium.launch({ channel: "msedge", args });
+    if (process.platform === "win32") return chromium.launch({ channel: "msedge", args });
+    const executablePath = process.platform === "linux" && (await findOnPath(["chromium", "chromium-browser"]));
+    if (!executablePath) throw error;
+    return chromium.launch({ executablePath, args });
   }
 }
 

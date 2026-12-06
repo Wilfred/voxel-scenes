@@ -52,8 +52,9 @@ Direct sunlight uses shadow maps.
 
 The site publishes a standalone script that renders today's landscape in
 headless Google Chrome and sets it as the desktop wallpaper on macOS, GNOME or
-Windows. It needs Node.js 22 or newer and Google Chrome; Windows can use
-Microsoft Edge instead. Set `CHROMIUM_PATH` to use another Chromium binary.
+Windows. It needs Node.js 22 or newer, npm and Google Chrome. Windows can use
+Microsoft Edge instead, and Linux can use `chromium` or `chromium-browser` on
+the PATH. Set `CHROMIUM_PATH` to use another Chromium binary.
 
 On macOS or Linux, download the script and install it:
 
