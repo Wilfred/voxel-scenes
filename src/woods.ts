@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { cardinal, diagonal } from "./cells";
 import { clearings } from "./clearings";
 import { designsFor } from "./designs";
-import { waterfowl } from "./ducks";
+import { waterfowl } from "./waterbirds";
 import type { GenerateOptions, Generated } from "./landscape";
 import { outbuildingsFor, placeOutbuildings } from "./outbuildings";
 import { grassShade, palette } from "./palette";

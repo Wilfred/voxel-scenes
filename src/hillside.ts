@@ -3,7 +3,7 @@ import { cardinal } from "./cells";
 import { clearings } from "./clearings";
 import { buildCottage, cottageDoor } from "./cottage";
 import { designsFor } from "./designs";
-import { waterfowl } from "./ducks";
+import { waterfowl } from "./waterbirds";
 import { fallFoam, foamMesh, waterSheets } from "./falls";
 import { fenceBuilder } from "./fences";
 import type { GenerateOptions, Generated } from "./landscape";

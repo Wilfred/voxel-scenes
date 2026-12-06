@@ -3,7 +3,7 @@ import { dinghyOffshore, mooredBoat } from "./boats";
 import { besideAny, cardinal, cellKey } from "./cells";
 import { buildCottage, cottageDoor } from "./cottage";
 import { designsFor } from "./designs";
-import { gullsInFlight, waterfowl } from "./ducks";
+import { gullsInFlight, waterfowl } from "./waterbirds";
 import { islandShape, type IslandKind } from "./islands";
 import type { GenerateOptions, Generated } from "./landscape";
 import { outbuildingsFor, placeOutbuildings } from "./outbuildings";

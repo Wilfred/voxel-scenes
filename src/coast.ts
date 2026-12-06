@@ -3,7 +3,7 @@ import { dinghyOffshore, mooredBoat } from "./boats";
 import { clearings } from "./clearings";
 import { buildCottage, cottageDoor } from "./cottage";
 import { designNames, designsFor } from "./designs";
-import { gullsInFlight, waterfowl } from "./ducks";
+import { gullsInFlight, waterfowl } from "./waterbirds";
 import { fallFoam, foamMesh, waterSheets } from "./falls";
 import { farmland, type Stock } from "./fences";
 import type { GenerateOptions, Generated } from "./landscape";

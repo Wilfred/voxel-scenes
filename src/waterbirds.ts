@@ -1,6 +1,6 @@
 import { weightedSite, type Field } from "./sites";
 import { palette } from "./palette";
-import { turned, type Box } from "./voxels";
+import { lattice, turned, type Box } from "./voxels";
 
 export function addBird(
   box: Box,
@@ -98,6 +98,61 @@ export function waterfowl(
     const turn = (random() - 0.5) * (gulls ? 0.5 : 1.5);
     addBird(box, site.x, site.z, (gulls ? Math.PI : heading) + turn, gulls ? "gull" : i % 2 ? "hen" : "drake", level);
   }
+  return placed;
+}
+
+// A mute swan afloat, facing +x, a little larger than life on eighth-metre
+// cells: its neck held in an upright curve, an orange bill with a dark knob,
+// and its wings raised a little over its back.
+export const swan = (box: Box) => {
+  const cell = lattice(box, 1 / 16);
+  cell(-6, -1, -2.5, 4, 3, 2.5, palette.swan.white);
+  cell(-7, 2, -2, -3, 4, 2, palette.swan.white);
+  cell(-8, 3, -1, -6, 5, 1, palette.swan.white);
+  cell(3, 3, -1, 5, 9, 1, palette.swan.white);
+  cell(4, 9, -1, 7, 11, 1, palette.swan.white);
+  cell(7, 9, -0.5, 9, 10, 0.5, palette.swan.bill);
+  cell(6.5, 10, -0.5, 7.5, 11, 0.5, palette.swan.knob);
+};
+
+// A pair of swans on open water within `radius` of a point, side
+// by side and facing the same way, clear of the `avoid` points (the ducks).
+export function swanPair(
+  box: Box,
+  x: number,
+  z: number,
+  depth: Field,
+  random: () => number,
+  radius: number,
+  avoid: { x: number; z: number }[],
+) {
+  const site = weightedSite(
+    x - radius,
+    x + radius,
+    z - radius,
+    z + radius,
+    0.5,
+    (cx, cz) => {
+      if (avoid.some(p => Math.hypot(cx - p.x, cz - p.z) < 2.5)) return 0;
+      // Both swans need clear water round them, and the pair favours the
+      // middle of the pond.
+      let near = 0,
+        far = 0;
+      for (let k = 0; k < 8; k++) {
+        const angle = (k / 8) * Math.PI * 2;
+        for (const r of [1, 2.5]) if (depth(cx + r * Math.cos(angle), cz + r * Math.sin(angle)) >= 0.5) near++;
+        for (const r of [4, 6]) if (depth(cx + r * Math.cos(angle), cz + r * Math.sin(angle)) >= 0.5) far++;
+      }
+      return near === 16 ? 0.02 + (far / 16) ** 4 : 0;
+    },
+    random,
+  );
+  if (!site) return;
+  const heading = random() * Math.PI * 2;
+  // The mate swims a little behind and to one side.
+  const [ax, az] = [Math.cos(heading), -Math.sin(heading)];
+  swan(turned(box, site.x, 0, site.z, heading));
+  swan(turned(box, site.x - 0.75 * ax + 1.1 * az, 0, site.z - 0.75 * az - 1.1 * ax, heading + 0.2));
 }
 
 // Gulls fly high over open land, where they show white against the grass.
