@@ -1,6 +1,6 @@
 import { fenceBuilder } from "./fences";
 import { contactRays } from "./contact-rays";
-import { animals, village } from "./village";
+import { animals, swan, village } from "./village";
 import { christmasTree, snowman, wreath } from "./christmas";
 import { buildOutbuilding, buildingNames } from "./outbuildings";
 import * as THREE from "three";
@@ -210,6 +210,7 @@ function library(renderer: THREE.WebGLRenderer) {
       draw: (box: Box) => addBird(box, 0, 0, 0, species),
     })),
     { name: "Emperor penguin", draw: box => addPenguin(box, 0, 0, 0) },
+    { name: "Mute swan", draw: swan },
   ]);
   section("animals", "Land animals", animals);
   section("boats", "Boats", boats, false);

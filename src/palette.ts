@@ -94,6 +94,7 @@ export const palette = {
     carrot: 0xd9864a,
   },
   penguin: { back: 0x2c2f31, front: 0xf1efe3, bib: 0xf1dfa6, ear: 0xe2a338, bill: 0xd9864a },
+  swan: { white: 0xf1efe3, bill: 0xd9864a, knob: 0x2c2f31 },
   duck: {
     breast: 0xb6ac90,
     hen: 0x957452,
