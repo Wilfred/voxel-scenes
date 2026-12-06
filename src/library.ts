@@ -14,6 +14,7 @@ import { palette } from "./palette";
 import { firewood, footbridge, pier, shoreStairs, waypost } from "./trail-details";
 import { reedbed, treeStudy, type Species } from "./trees";
 import { voxelBatch, type Box } from "./voxels";
+import { sketchBuildings, sketchLife, sketchNature } from "./sketches";
 
 const defaultYaw = 0.5,
   defaultPitch = 0.35;
@@ -184,6 +185,10 @@ function library(renderer: THREE.WebGLRenderer) {
     }
   }
 
+  const scale = { name: "Stone bothy, for scale", draw: (box: Box) => buildCottage(box, 0) };
+  section("sketch-buildings", "Sketches: buildings and crossings", [...sketchBuildings, scale]);
+  section("sketch-nature", "Sketches: water and woodland", [...sketchNature, scale]);
+  section("sketch-life", "Sketches: wildlife and props", sketchLife, false);
   section("pines", "Pines", trees("pine"));
   section("broadleaf", "Broadleaf trees", trees("broadleaf"));
   section("palms", "Palms", trees("palm"));
