@@ -9,8 +9,7 @@ export type GenerateOptions = {
   seed: number;
   // A rectangular model rather than a vista.
   model: boolean;
-  // How many terrain cells the landscape spans for its framing: at 2, twice
-  // as many cells fit across the frame, each drawn half the size.
+  // Terrain cells per unit of the scene dimensions (see terrainDensity).
   density: number;
   season?: Season;
   designs?: Designs;

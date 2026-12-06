@@ -45,7 +45,7 @@ function inEllipse(e: Ellipse, x: number, z: number) {
   return { r: Math.hypot(u / e.rx, v / e.rz), angle: Math.atan2(v / e.rz, u / e.rx) };
 }
 
-// Outlines are drawn in units of two terrain cells at voxel density 1.
+// One unit of the outline spans two scene units before voxel density is applied.
 export function islandShape(
   kind: IslandKind,
   random: () => number,

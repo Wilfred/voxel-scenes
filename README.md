@@ -21,21 +21,21 @@ in `dist/`. Run `npm run preview` to serve that build locally. Run
 that each builds and that its paths climb at most one terrain layer per step.
 
 Voxel density controls how many terrain cells fit across the wallpaper.
-The range is 0.75× to 5× in quarter steps. At 5×, five times as many cells fit
-across the wallpaper. The export size stays the same.
+The range is 0.6× to 4× in 0.2 steps, with 1× as the default. The scene updates
+when you release the slider. The export size stays the same.
 Each landscape draws from four cottages, four pines, four broadleaves and three
 palms using its seed, so
 every design appears across the days. The asset library shows them all, each
 tree with its adult and sapling. Scroll or pinch over the preview, or use the
-− and + buttons, to zoom from 50% to 400%. Click Reset, double-click the
-preview, or press Home while the preview has focus to restore the opening view.
+− and + buttons, to zoom from 50% to 400%. Press R, click Reset, or double-click
+the preview to restore the opening view. Home also works when the preview has focus.
 The controls fade after a few idle seconds and return when you move. Press Space
 or Escape, or tap the preview on a touch screen, to toggle them at any time.
 Hiding them keeps them out of the way for a minute while you move around; the
 button in the corner brings them back.
 
 The opening seed comes from the local calendar date. Reload to revisit today's
-landscape, or use the New button in the top bar for a random seed. The `scene`,
+landscape, or press N or click the New button for a random seed. The `scene`,
 `framing`, `light`, `seed` and `size` URL parameters open a particular composition,
 for example `?scene=woods&framing=model&light=morning&seed=123&size=2560x1600`. In Orchard millpond, follow
 the headrace past the waterwheel to the duck pond and the cart track to the
