@@ -1,5 +1,6 @@
 import { dailySeed, daylight, daylightIndex, orchardSeason } from "./day";
 import { contactRays } from "./contact-rays";
+import { terrainDensity } from "./density";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { lightScene, lightingPresets } from "./lighting";
 import { palette } from "./palette";
@@ -108,8 +109,8 @@ if (!context) {
   const sceneSelect = document.querySelector<HTMLSelectElement>("#scene")!;
   const densityInput = document.querySelector<HTMLInputElement>("#density")!;
   const densityValue = document.querySelector<HTMLOutputElement>("#density-value")!;
-  // The voxel density of the landscape on show.
-  let density = 1;
+  // Terrain cells per unit of the landscape on show.
+  let density = terrainDensity(densityInput.valueAsNumber);
   const framing = document.querySelector<HTMLSelectElement>("#framing")!;
   const generate = document.querySelector<HTMLButtonElement>("#generate")!;
   let landscape: Landscape | undefined;
@@ -398,12 +399,11 @@ if (!context) {
     surface.eye.value.copy(camera.position).sub(target).normalize();
   }
   function update() {
-    window.clearTimeout(pendingDensity);
     clearRays?.();
     clearRays = undefined;
     if (landscape) disposeLandscape(landscape);
 
-    density = Number(densityInput.value);
+    density = terrainDensity(densityInput.valueAsNumber);
     densityValue.value = densityInput.value + "×";
     const model = framing.value === "model";
     landscape = generateLandscape(model);
@@ -431,11 +431,11 @@ if (!context) {
     preview();
   }
 
-  let pendingDensity = 0;
   densityInput.oninput = () => {
     densityValue.value = densityInput.value + "×";
-    window.clearTimeout(pendingDensity);
-    pendingDensity = window.setTimeout(update, 150);
+  };
+  densityInput.onchange = () => {
+    if (density !== terrainDensity(densityInput.valueAsNumber)) update();
   };
   framing.onchange = sceneSelect.onchange = update;
   sizeSelect.onchange = () => {
@@ -446,12 +446,13 @@ if (!context) {
     applyLighting();
     preview();
   };
-  generate.onclick = () => {
+  function regenerate() {
     seed = crypto.getRandomValues(new Uint32Array(1))[0];
     update();
-  };
+  }
+  generate.onclick = regenerate;
   document.querySelector<HTMLButtonElement>("#save")!.onclick = () => {
-    if (density !== Number(densityInput.value)) update();
+    if (density !== terrainDensity(densityInput.valueAsNumber)) update();
     const light = daylight[lightSlider.valueAsNumber].key;
     const variant = `-${framing.value}-${densityInput.value}x-${light}`;
     const zoomSuffix = zoomValue.value === "100%" ? "" : `-zoom${parseInt(zoomValue.value, 10)}`;
@@ -519,13 +520,26 @@ if (!context) {
   document.querySelector<HTMLButtonElement>("#hide-controls")!.onclick = hideControls;
   document.querySelector<HTMLButtonElement>("#show-controls")!.onclick = showControls;
   document.addEventListener("keydown", event => {
-    if (event.code !== "Space" && event.key !== "Escape") {
-      wakeControls(event);
+    if (event.code === "Space" || event.key === "Escape") {
+      if (event.defaultPrevented) return;
+      event.preventDefault();
+      if (!event.repeat) toggleControls();
       return;
     }
-    if (event.defaultPrevented) return;
+    wakeControls(event);
+    if (event.defaultPrevented || event.repeat || event.isComposing || event.ctrlKey || event.altKey || event.metaKey)
+      return;
+    const key = event.key.toLowerCase();
+    if (key !== "n" && key !== "r") return;
+    const focus = event.target;
+    if (
+      focus instanceof HTMLElement &&
+      (focus.isContentEditable || focus.matches("input:not([type=range]), textarea, select"))
+    )
+      return;
     event.preventDefault();
-    if (!event.repeat) toggleControls();
+    if (key === "n") regenerate();
+    else resetView();
   });
   // A tap is a brief touch that neither turns nor pinches the scene.
   let tap: { x: number; y: number; time: number } | undefined;

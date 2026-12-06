@@ -26,8 +26,9 @@
                 <option value="hillside">Hillside falls</option>
                 <option value="coast">Coast and valley</option>
                 <option value="christmas">Christmas cottage</option>
+                <option value="desert">Desert oasis</option>
               </select>
-              <button id="generate">New island</button>
+              <button id="generate" aria-keyshortcuts="N" title="Generate a new scene (N)">New island</button>
             </div>
           </div>
           <div class="field">
@@ -62,13 +63,13 @@
               <button id="zoom-out" class="square" aria-label="Zoom out" title="Zoom out">−</button>
               <output id="zoom-value" aria-label="Zoom level">100%</output>
               <button id="zoom-in" class="square" aria-label="Zoom in" title="Zoom in">+</button>
-              <button id="reset-camera">Reset</button>
+              <button id="reset-camera" aria-keyshortcuts="R" title="Reset the camera (R)">Reset</button>
             </div>
           </div>
           <div class="field">
             <label for="density">Voxel density</label>
             <div class="inputs">
-              <input id="density" type="range" min="0.75" max="5" step="0.25" value="1" />
+              <input id="density" type="range" min="0.6" max="4" step="0.2" value="1" />
               <output id="density-value" for="density">1×</output>
             </div>
           </div>

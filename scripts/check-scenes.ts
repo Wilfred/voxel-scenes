@@ -4,6 +4,7 @@
 import { createHash } from "node:crypto";
 import { createServer } from "vite";
 import type * as THREE from "three";
+import { terrainDensity } from "../src/density.ts";
 import type { Generated } from "../src/landscape.ts";
 
 const server = await createServer({ server: { middlewareMode: true }, appType: "custom", logLevel: "error" });
@@ -18,8 +19,8 @@ const seeds = [dailySeed(new Date(2026, 10, 22)), ...Array.from({ length: 11 }, 
 // where positions scaled by the density fall between terrain cells, on a few.
 const sweeps = [
   { density: 1, seeds },
-  { density: 0.75, seeds: seeds.slice(0, 2) },
-  { density: 1.25, seeds: seeds.slice(0, 2) },
+  { density: 0.6, seeds: seeds.slice(0, 2) },
+  { density: 0.8, seeds: seeds.slice(0, 2) },
 ];
 const failures: string[] = [];
 
@@ -44,7 +45,7 @@ for (const { density, seeds } of sweeps) {
         const label = `${name} seed ${seed} ${model ? "model" : "vista"}${density === 1 ? "" : ` density ${density}`}`;
         let landscape: Generated;
         try {
-          landscape = scene.generate({ seed, model, density });
+          landscape = scene.generate({ seed, model, density: terrainDensity(density) });
         } catch (error) {
           failures.push(`${label}: generation failed: ${error}`);
           continue;
