@@ -73,10 +73,11 @@ export function groundColumns({ box, terrainLayer }: ReturnType<typeof voxelBatc
     surface = terrainLayer();
   return {
     // A half-unit surface block over soil, which itself lies over bedrock
-    // wherever the rock rises above the floor.
+    // wherever the rock rises above the floor. The rock rises in whole
+    // terrain layers.
     layered(x: number, z: number, h: number, color: number, bedrock = floor) {
       const top = h - 0.5,
-        boundary = Math.max(floor, Math.min(top, bedrock));
+        boundary = Math.max(floor, Math.min(top, Math.round(2 * bedrock) / 2));
       if (boundary > floor) rock(x, (boundary + floor) / 2, z, size, boundary - floor, size, palette.ground.stone);
       if (top > boundary) soil(x, (boundary + top) / 2, z, size, top - boundary, size, palette.ground.soil);
       surface(x, h - 0.25, z, size, 0.5, size, color);
