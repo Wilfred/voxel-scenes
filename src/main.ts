@@ -61,15 +61,20 @@ if (!context) {
   const screenSize = [screen.width, screen.height].map(side => Math.round(side * devicePixelRatio));
   const sizes = [
     screenSize,
+    [3840, 2160],
     [2560, 1600],
     [2560, 1440],
     [1920, 1080],
-    [3840, 2160],
     [1280, 720],
     [1024, 768],
     [800, 600],
     [640, 480],
   ];
+  const requestedSize = params.get("size");
+  const requested = requestedSize?.match(/^(\d+)x(\d+)$/);
+  if (requested) sizes.push([Number(requested[1]), Number(requested[2])]);
+  // List sizes from the most pixels to the fewest.
+  sizes.sort(([w1, h1], [w2, h2]) => w2 * h2 - w1 * h1 || w2 - w1);
   for (const [width, height] of sizes) {
     const value = `${width}x${height}`;
     if ([...sizeSelect.options].some(option => option.value === value)) continue;
@@ -77,13 +82,7 @@ if (!context) {
       `${width} × ${height}` + (width === screenSize[0] && height === screenSize[1] ? " (this screen)" : "");
     sizeSelect.add(new Option(label, value));
   }
-  const requestedSize = params.get("size");
-  if (requestedSize && /^\d+x\d+$/.test(requestedSize)) {
-    if (![...sizeSelect.options].some(option => option.value === requestedSize)) {
-      sizeSelect.add(new Option(requestedSize.replace("x", " × "), requestedSize));
-    }
-    sizeSelect.value = requestedSize;
-  }
+  sizeSelect.value = requested ? requested[0] : screenSize.join("x");
   function exportSize() {
     const [width, height] = sizeSelect.value.split("x").map(Number);
     return { width, height };
@@ -131,14 +130,20 @@ if (!context) {
     cameraMoved = false;
     frame = requestAnimationFrame(draw);
   }
-  orbit.addEventListener("change", () => {
+  function redraw() {
     cameraMoved = true;
-    surface.eye.value.copy(camera.position).sub(orbit.target).normalize();
     if (!frame) frame = requestAnimationFrame(draw);
+  }
+  orbit.addEventListener("change", () => {
+    surface.eye.value.copy(camera.position).sub(orbit.target).normalize();
+    redraw();
   });
+  // The buttons and mouse wheel step through these levels; pinching zooms
+  // smoothly between the first and last.
   const zoomLevels = [0.5, 0.67, 0.8, 1, 1.25, 1.5, 2, 2.5, 3, 4];
-  const defaultZoom = zoomLevels.indexOf(1);
-  let zoomIndex = defaultZoom;
+  const minZoom = zoomLevels[0];
+  const maxZoom = zoomLevels[zoomLevels.length - 1];
+  let zoom = 1;
   const zoomIn = document.querySelector<HTMLButtonElement>("#zoom-in")!;
   const zoomOut = document.querySelector<HTMLButtonElement>("#zoom-out")!;
   const zoomValue = document.querySelector<HTMLOutputElement>("#zoom-value")!;
@@ -146,7 +151,6 @@ if (!context) {
   // place or keeping the focus on its third, and zoom scales that.
   let fit = { zoom: 1, centerX: 0, centerY: 0 };
   function applyZoom() {
-    const zoom = zoomLevels[zoomIndex];
     camera.zoom = zoom * fit.zoom;
     // Move the image while keeping the viewing direction.
     camera.setViewOffset(
@@ -158,31 +162,62 @@ if (!context) {
       1,
     );
     zoomValue.value = Math.round(zoom * 100) + "%";
-    zoomIn.disabled = zoomIndex === zoomLevels.length - 1;
-    zoomOut.disabled = zoomIndex === 0;
+    zoomIn.disabled = zoom >= maxZoom;
+    zoomOut.disabled = zoom <= minZoom;
   }
-  function setZoom(index: number) {
-    zoomIndex = index;
+  function setZoom(level: number) {
+    zoom = THREE.MathUtils.clamp(level, minZoom, maxZoom);
     applyZoom();
-    preview();
+    redraw();
   }
-  zoomIn.onclick = () => setZoom(zoomIndex + 1);
-  zoomOut.onclick = () => setZoom(zoomIndex - 1);
+  // Step to the next level in a direction, from wherever a pinch left off.
+  function stepZoom(direction: number) {
+    const next =
+      direction > 0 ? zoomLevels.find(l => l > zoom * 1.01) : [...zoomLevels].reverse().find(l => l < zoom / 1.01);
+    if (next) setZoom(next);
+  }
+  zoomIn.onclick = () => stepZoom(1);
+  zoomOut.onclick = () => stepZoom(-1);
   function resetView() {
     orbit.reset();
-    setZoom(defaultZoom);
+    setZoom(1);
   }
   document.querySelector<HTMLButtonElement>("#reset-camera")!.onclick = resetView;
   canvas.addEventListener(
     "wheel",
     event => {
-      if (event.ctrlKey || event.deltaY === 0) return;
+      if (event.deltaY === 0) return;
       event.preventDefault();
-      const next = zoomIndex - Math.sign(event.deltaY);
-      if (next >= 0 && next < zoomLevels.length) setZoom(next);
+      // A trackpad pinch arrives as a wheel event with the control key.
+      if (event.ctrlKey) setZoom(zoom * Math.exp(-event.deltaY * 0.01));
+      else stepZoom(-Math.sign(event.deltaY));
     },
     { passive: false },
   );
+  // Two fingers pinch to zoom. The orbit controls ignore a second touch
+  // because their own zoom and pan are off.
+  const touches = new Map<number, { x: number; y: number }>();
+  let pinch: { distance: number; zoom: number } | undefined;
+  function touchSpread() {
+    const [a, b] = [...touches.values()];
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  }
+  canvas.addEventListener("pointerdown", event => {
+    if (event.pointerType !== "touch") return;
+    touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (touches.size === 2) pinch = { distance: touchSpread(), zoom };
+  });
+  canvas.addEventListener("pointermove", event => {
+    if (!touches.has(event.pointerId)) return;
+    touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pinch && touches.size === 2) setZoom((pinch.zoom * touchSpread()) / pinch.distance);
+  });
+  for (const type of ["pointerup", "pointercancel"]) {
+    canvas.addEventListener(type, event => {
+      touches.delete((event as PointerEvent).pointerId);
+      if (touches.size < 2) pinch = undefined;
+    });
+  }
   canvas.ondblclick = resetView;
   canvas.onkeydown = event => {
     switch (event.key) {
@@ -434,7 +469,7 @@ if (!context) {
     if (density !== Number(densityInput.value)) update();
     const light = daylight[lightSlider.valueAsNumber].key;
     const variant = `-${framing.value}-${densityInput.value}x-${light}`;
-    const zoomSuffix = zoomIndex === defaultZoom ? "" : `-zoom${parseInt(zoomValue.value, 10)}`;
+    const zoomSuffix = zoomValue.value === "100%" ? "" : `-zoom${parseInt(zoomValue.value, 10)}`;
     const filename = `${sceneSelect.value}-${seed}${variant}${zoomSuffix}-${sizeSelect.value}.png`;
     const { width, height } = exportSize();
     renderer.setSize(width, height, false);
@@ -467,40 +502,57 @@ if (!context) {
   update();
   // The overlays fade after a few idle seconds and return on movement.
   // Closing them keeps them away for a minute while the viewer turns the
-  // scene, unless keyboard focus moves into the controls.
+  // scene, unless keyboard focus moves into the controls or the viewer asks
+  // for them back. On a touch screen a tap on the scene shows or hides them.
   const quietPeriod = 60_000;
   const overlays = [document.querySelector("header")!, toolbox];
   let idleTimer = 0;
   let quietUntil = 0;
   function wakeControls(event?: Event) {
+    if (event instanceof PointerEvent && event.pointerType === "touch" && event.target === canvas) return;
     const intoControls = event?.type === "focusin" && overlays.some(o => o.contains(event.target as Node));
     if (intoControls) quietUntil = 0;
     else if (performance.now() < quietUntil) return;
-    document.body.classList.remove("idle");
+    document.body.classList.remove("idle", "quiet");
     clearTimeout(idleTimer);
     idleTimer = window.setTimeout(() => document.body.classList.add("idle"), 3200);
   }
   function hideControls() {
     quietUntil = performance.now() + quietPeriod;
     clearTimeout(idleTimer);
-    document.body.classList.add("idle");
+    document.body.classList.add("idle", "quiet");
     canvas.focus();
   }
+  function showControls() {
+    quietUntil = 0;
+    wakeControls();
+  }
+  function toggleControls() {
+    if (document.body.classList.contains("idle")) showControls();
+    else hideControls();
+  }
   document.querySelector<HTMLButtonElement>("#hide-controls")!.onclick = hideControls;
+  document.querySelector<HTMLButtonElement>("#show-controls")!.onclick = showControls;
   document.addEventListener("keydown", event => {
-    if (event.code !== "Space") {
+    if (event.code !== "Space" && event.key !== "Escape") {
       wakeControls(event);
       return;
     }
     if (event.defaultPrevented) return;
     event.preventDefault();
-    if (event.repeat) return;
-    if (document.body.classList.contains("idle")) {
-      quietUntil = 0;
-      wakeControls();
-    } else {
-      hideControls();
-    }
+    if (!event.repeat) toggleControls();
+  });
+  // A tap is a brief touch that neither turns nor pinches the scene.
+  let tap: { x: number; y: number; time: number } | undefined;
+  canvas.addEventListener("pointerdown", event => {
+    if (event.pointerType !== "touch") return;
+    tap = event.isPrimary ? { x: event.clientX, y: event.clientY, time: event.timeStamp } : undefined;
+  });
+  canvas.addEventListener("pointerup", event => {
+    if (!tap || !event.isPrimary) return;
+    const still = Math.hypot(event.clientX - tap.x, event.clientY - tap.y) < 10;
+    if (still && event.timeStamp - tap.time < 300) toggleControls();
+    tap = undefined;
   });
   for (const event of ["pointermove", "pointerdown", "focusin", "input", "change", "wheel"]) {
     document.addEventListener(event, wakeControls, { passive: true });

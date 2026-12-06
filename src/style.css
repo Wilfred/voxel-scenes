@@ -10,22 +10,13 @@ body {
     system-ui,
     sans-serif;
 }
-header,
-.controls,
-#status {
-  padding-inline: clamp(1rem, 2vw, 2rem);
-}
-header,
-.controls,
-.scene-controls:not([hidden]) {
+header {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 0.75rem;
   flex-wrap: wrap;
-}
-header {
-  justify-content: space-between;
-  padding-block: 0.75rem;
+  padding: 0.75rem clamp(1rem, 2vw, 2rem);
 }
 h1 {
   font:
@@ -41,9 +32,6 @@ canvas {
   width: 100%;
   aspect-ratio: var(--aspect, 16 / 9);
 }
-.controls {
-  margin-top: 1rem;
-}
 select,
 button {
   background: #fbfaf5;
@@ -54,45 +42,10 @@ button {
   font: inherit;
   cursor: pointer;
 }
-select {
-  margin-left: 0.35rem;
-}
-#save {
-  background: #294e40;
-  color: white;
-  margin-left: auto;
-}
-#resolution,
-#light {
-  width: 7rem;
-  vertical-align: middle;
-  accent-color: #294e40;
-}
-.lighting-control {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-}
-#light-value {
-  min-width: 4em;
-}
-#density-value {
-  display: inline-block;
-  min-width: 3em;
-  font-variant-numeric: tabular-nums;
-}
 header a,
 .library a {
   color: #294e40;
   text-underline-offset: 0.2em;
-}
-#seed {
-  margin-right: auto;
-}
-#hide-controls {
-  padding: 0.15rem 0.6rem;
-  font-size: 1.25rem;
-  line-height: 1;
 }
 .library {
   max-width: 96rem;
@@ -145,6 +98,7 @@ header a,
 }
 
 .wallpaper {
+  --control: 2.5rem;
   position: fixed;
   inset: 0;
   display: grid;
@@ -154,9 +108,15 @@ header a,
 .wallpaper > canvas {
   width: min(100%, 177.77778dvh);
   height: auto;
+  touch-action: none;
+  cursor: grab;
+}
+.wallpaper > canvas:active {
+  cursor: grabbing;
 }
 .wallpaper header,
 .toolbox,
+#show-controls,
 .wallpaper #status:not(:empty) {
   position: absolute;
   z-index: 1;
@@ -165,87 +125,193 @@ header a,
   box-shadow: 0 2px 12px #142c272a;
   transition: opacity 0.22s;
 }
+.wallpaper header,
+.toolbox {
+  left: max(0.6rem, env(safe-area-inset-left));
+  right: max(0.6rem, env(safe-area-inset-right));
+  padding: 0.6rem 0.9rem;
+}
 .wallpaper header {
   top: max(0.6rem, env(safe-area-inset-top));
-  inset-inline: 0.6rem;
-  padding: 0.5rem 0.9rem;
-}
-.scene-controls {
-  flex-basis: 100%;
-}
-.wallpaper h1 {
-  font-size: 1.5rem;
+  display: block;
 }
 .toolbox {
-  inset-inline: 0.6rem;
   bottom: max(0.6rem, env(safe-area-inset-bottom));
-  padding: 0.65rem 0.85rem;
   max-height: 65dvh;
   overflow: auto;
-}
-.toolbox .controls {
-  margin: 0;
-  padding: 0;
 }
 .wallpaper #status {
   position: absolute;
   margin: 0;
+  padding-inline: 1rem;
 }
-body.idle .wallpaper {
-  cursor: none;
+
+/* Both panels share one layout: labelled fields in a wrapping row, with
+   each field's inputs on a common control height. */
+.title {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+.wallpaper h1 {
+  font-size: 1.5rem;
+}
+.title a {
+  margin-left: auto;
+}
+.scene-controls:not([hidden]),
+.controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+}
+.scene-controls {
+  margin-top: 0.5rem;
+}
+.field,
+.inputs,
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.field {
+  gap: 0.6rem;
+}
+.actions {
+  margin-left: auto;
+}
+.wallpaper select,
+.wallpaper button {
+  height: var(--control);
+  padding-block: 0;
+}
+.wallpaper .square {
+  width: var(--control);
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+  font-size: 1.2rem;
+  line-height: 1;
+}
+.wallpaper .square svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+.wallpaper button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+#save {
+  background: #294e40;
+  border-color: #294e40;
+  color: white;
+}
+.wallpaper input[type="range"] {
+  width: 7rem;
+  margin: 0;
+  accent-color: #294e40;
+}
+.wallpaper output {
+  font-variant-numeric: tabular-nums;
+}
+#light-value {
+  min-width: 4.5em;
+}
+#density-value {
+  min-width: 2.5em;
+}
+#zoom-value {
+  min-width: 4ch;
+  text-align: center;
+}
+
+/* Hidden controls leave a small button to bring them back. A mouse
+   brings them back by moving, except after they were closed. */
+#show-controls {
+  right: max(0.6rem, env(safe-area-inset-right));
+  bottom: max(0.6rem, env(safe-area-inset-bottom));
+  border: 0;
+  background: rgb(249 249 240 / 70%);
+  opacity: 0;
+  pointer-events: none;
+}
+body.idle #show-controls {
+  opacity: 0.8;
+  pointer-events: auto;
+}
+@media (hover: hover) and (pointer: fine) {
+  body.idle:not(.quiet) #show-controls {
+    opacity: 0;
+    pointer-events: none;
+  }
 }
 body.idle .wallpaper header,
 body.idle .toolbox {
   opacity: 0;
   pointer-events: none;
 }
-@media (max-width: 650px) {
+body.idle .wallpaper,
+body.idle .wallpaper > canvas {
+  cursor: none;
+}
+body.quiet .wallpaper,
+body.quiet .wallpaper > canvas {
+  cursor: auto;
+}
+
+@media (pointer: coarse) {
+  .wallpaper {
+    --control: 2.75rem;
+  }
+}
+/* On a phone each field takes a row, with labels in one column across
+   both panels. */
+@media (max-width: 40rem) {
   .wallpaper header,
+  .toolbox {
+    padding: 0.5rem 0.75rem;
+  }
+  .wallpaper h1 {
+    font-size: 1.25rem;
+  }
+  .wallpaper #seed {
+    font-size: 0.75rem;
+  }
   .scene-controls:not([hidden]),
-  .toolbox .controls {
-    gap: 0.35rem 0.65rem;
+  .controls {
+    gap: 0.4rem;
+  }
+  .field,
+  .actions {
+    flex-basis: 100%;
+  }
+  .field > :first-child {
+    flex: 0 0 4.75rem;
+    line-height: 1.2;
+  }
+  .inputs {
+    flex: 1;
+    min-width: 0;
+  }
+  .inputs select,
+  .inputs input[type="range"] {
+    flex: 1;
+    min-width: 0;
   }
   .wallpaper select,
   .wallpaper button {
-    padding: 0.3rem;
+    padding-inline: 0.5rem;
   }
-  .wallpaper #seed {
-    font-size: 0.7rem;
+  #save {
+    flex: 1;
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .wallpaper header,
-  .toolbox {
+  .toolbox,
+  #show-controls {
     transition: none;
   }
-}
-
-.wallpaper > canvas {
-  touch-action: none;
-  cursor: grab;
-}
-.wallpaper > canvas:active {
-  cursor: grabbing;
-}
-body.idle .wallpaper > canvas {
-  cursor: none;
-}
-
-.zoom {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-}
-.zoom button {
-  min-width: 2.75rem;
-  min-height: 2.75rem;
-}
-.zoom button:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-#zoom-value {
-  min-width: 4ch;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
 }

@@ -26,12 +26,13 @@ across the wallpaper. The export size stays the same.
 Each landscape draws from four cottages, four pines, four broadleaves and three
 palms using its seed, so
 every design appears across the days. The asset library shows them all, each
-tree with its adult and sapling. Scroll over the preview or use the − and +
-buttons to zoom from 50% to 300%. Click Reset camera, double-click the preview,
-or press Home while the preview has focus to restore the opening view.
+tree with its adult and sapling. Scroll or pinch over the preview, or use the
+− and + buttons, to zoom from 50% to 400%. Click Reset, double-click the
+preview, or press Home while the preview has focus to restore the opening view.
 The controls fade after a few idle seconds and return when you move. Press Space
-to toggle them at any time. Hiding them with Space or × keeps them out of the
-way for a minute while you move around.
+or Escape, or tap the preview on a touch screen, to toggle them at any time.
+Hiding them keeps them out of the way for a minute while you move around; the
+button in the corner brings them back.
 
 The opening seed comes from the local calendar date. Reload to revisit today's
 landscape, or use the New button in the top bar for a random seed. The `scene`,

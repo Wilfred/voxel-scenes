@@ -2,75 +2,103 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Voxel Scenes</title>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
     <main class="wallpaper">
       <header>
-        <h1>Voxel Scenes</h1>
-        <span id="seed"></span><a href="./assets.html">Asset library</a>
+        <div class="title">
+          <h1>Voxel Scenes</h1>
+          <span id="seed"></span><a href="./assets.html">Asset library</a>
+        </div>
         <div class="scene-controls">
-          <label
-            >Scene
-            <select id="scene">
-              <option value="island">Lagoon island</option>
-              <option value="isles">Island chain</option>
-              <option value="skerries">Winter skerries</option>
-              <option value="woods">Woodland stream</option>
-              <option value="millpond">Orchard millpond</option>
-              <option value="hillside">Hillside falls</option>
-              <option value="coast">Coast and valley</option>
-              <option value="christmas">Christmas cottage</option>
-            </select></label
-          >
-          <label class="lighting-control">
-            Lighting <input id="light" type="range" min="0" step="1" />
-            <span id="light-value" aria-hidden="true"></span>
-          </label>
-          <button id="generate">New island</button>
+          <div class="field">
+            <label for="scene">Scene</label>
+            <div class="inputs">
+              <select id="scene">
+                <option value="island">Lagoon island</option>
+                <option value="isles">Island chain</option>
+                <option value="skerries">Winter skerries</option>
+                <option value="woods">Woodland stream</option>
+                <option value="millpond">Orchard millpond</option>
+                <option value="hillside">Hillside falls</option>
+                <option value="coast">Coast and valley</option>
+                <option value="christmas">Christmas cottage</option>
+              </select>
+              <button id="generate">New island</button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="light">Lighting</label>
+            <div class="inputs">
+              <input id="light" type="range" min="0" step="1" />
+              <output id="light-value" for="light"></output>
+            </div>
+          </div>
         </div>
       </header>
       <canvas
         tabindex="0"
-        title="Drag or use the arrow keys to rotate. Scroll to zoom. Double-click or press Home to reset."
+        title="Drag or use the arrow keys to rotate. Scroll or pinch to zoom. Double-click or press Home to reset."
         role="img"
         aria-label="A wooded island of ridges and drowned valleys inside a palm-fringed reef and shallow lagoon, with a cottage above its bay"
       ></canvas>
       <div class="toolbox">
         <div class="controls">
-          <label
-            >Framing
-            <select id="framing">
-              <option value="vista">Vista</option>
-              <option value="model">Rectangular model</option>
-            </select></label
-          >
-          <div class="zoom" role="group" aria-label="Camera zoom">
-            <button id="zoom-out" aria-label="Zoom out" title="Zoom out">−</button>
-            <output id="zoom-value" aria-label="Zoom level">100%</output>
-            <button id="zoom-in" aria-label="Zoom in" title="Zoom in">+</button>
+          <div class="field">
+            <label for="framing">Framing</label>
+            <div class="inputs">
+              <select id="framing">
+                <option value="vista">Vista</option>
+                <option value="model">Rectangular model</option>
+              </select>
+            </div>
           </div>
-          <button id="reset-camera">Reset camera</button>
-          <label
-            >Voxel density <input id="density" type="range" min="0.75" max="5" step="0.25" value="1" />
-            <output id="density-value" for="density">1×</output></label
-          >
-          <label
-            >Size
-            <select id="size"></select
-          ></label>
-          <button id="save">Save PNG</button>
-          <button
-            id="hide-controls"
-            aria-label="Hide controls"
-            title="Hide controls for a minute. Press Space to toggle controls."
-          >
-            ×
-          </button>
+          <div class="field" role="group" aria-labelledby="view-label">
+            <span class="label" id="view-label">View</span>
+            <div class="inputs">
+              <button id="zoom-out" class="square" aria-label="Zoom out" title="Zoom out">−</button>
+              <output id="zoom-value" aria-label="Zoom level">100%</output>
+              <button id="zoom-in" class="square" aria-label="Zoom in" title="Zoom in">+</button>
+              <button id="reset-camera">Reset</button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="density">Voxel density</label>
+            <div class="inputs">
+              <input id="density" type="range" min="0.75" max="5" step="0.25" value="1" />
+              <output id="density-value" for="density">1×</output>
+            </div>
+          </div>
+          <div class="field">
+            <label for="size">Size</label>
+            <div class="inputs"><select id="size"></select></div>
+          </div>
+          <div class="actions">
+            <button id="save">Save PNG</button>
+            <button
+              id="hide-controls"
+              class="square"
+              aria-label="Hide controls"
+              title="Hide controls. Press Space or Escape to toggle them."
+            >
+              ×
+            </button>
+          </div>
         </div>
       </div>
+      <button
+        id="show-controls"
+        class="square"
+        aria-label="Show controls"
+        title="Show controls. Press Space or Escape to toggle them."
+      >
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+        </svg>
+      </button>
       <p id="status" role="status"></p>
     </main>
     <script type="module" src="/src/main.ts"></script>
