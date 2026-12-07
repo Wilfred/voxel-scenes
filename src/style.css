@@ -89,6 +89,39 @@ header a,
 .asset-grid figcaption {
   padding-top: 0.35rem;
 }
+.library h3 {
+  margin-block: 1.5rem 0.6rem;
+  font-size: 1.05rem;
+  font-weight: 500;
+}
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(9rem, 100%), 1fr));
+  gap: 0.9rem 1rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.swatches li {
+  display: flex;
+  flex-direction: column;
+}
+.swatches .chip {
+  display: flex;
+  height: 3.5rem;
+  margin-bottom: 0.35rem;
+  overflow: hidden;
+  border: 1px solid #a5ada0;
+  border-radius: 0.4rem;
+}
+.swatches .chip span {
+  flex: 1;
+}
+.swatches code {
+  font-size: 0.8rem;
+  color: #5b6a60;
+  overflow-wrap: anywhere;
+}
 /* Leave a strip beside the models where a touch scrolls the page. */
 @media (max-width: 40rem) {
   .asset-grid {

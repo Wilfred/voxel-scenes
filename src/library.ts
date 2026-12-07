@@ -258,6 +258,57 @@ function library(renderer: THREE.WebGLRenderer) {
   );
 }
 
+// "sawnWood" becomes "Sawn wood".
+function label(key: string) {
+  const words = key.replace(/[A-Z]/g, c => " " + c.toLowerCase());
+  return words[0].toUpperCase() + words.slice(1);
+}
+
+function hex(colour: number) {
+  return "#" + colour.toString(16).padStart(6, "0");
+}
+
+// Swatches for each material family in the shared palette.
+function paletteSection() {
+  const section = document.createElement("section");
+  section.id = "palette";
+  const heading = document.createElement("h2");
+  heading.textContent = "Colour palette";
+  section.append(heading);
+  type Entry = number | readonly number[];
+  const families = new Map<string, [string, Entry][]>();
+  for (const [key, value] of Object.entries(palette)) {
+    if (typeof value === "number") families.set("wood", [...(families.get("wood") ?? []), [key, value]]);
+    else families.set(key, Object.entries(value as Record<string, Entry>));
+  }
+  for (const [family, entries] of families) {
+    const title = document.createElement("h3");
+    title.textContent = label(family);
+    const list = document.createElement("ul");
+    list.className = "swatches";
+    for (const [name, value] of entries) {
+      const colours = typeof value === "number" ? [value] : value;
+      const item = document.createElement("li");
+      const chip = document.createElement("div");
+      chip.className = "chip";
+      for (const colour of colours) {
+        const band = document.createElement("span");
+        band.style.background = hex(colour);
+        band.title = hex(colour);
+        chip.append(band);
+      }
+      const caption = document.createElement("span");
+      caption.textContent = label(name);
+      const code = document.createElement("code");
+      code.textContent = colours.map(hex).join(" ");
+      item.append(chip, caption, code);
+      list.append(item);
+    }
+    section.append(title, list);
+  }
+  document.querySelector("#collection")!.append(section);
+}
+
 const canvas = document.createElement("canvas");
 const context = canvas.getContext("webgl2", { antialias: true });
 if (context) {
@@ -268,3 +319,4 @@ if (context) {
   document.querySelector("#collection")!.textContent =
     "Viewing the models requires WebGL 2. Check that hardware acceleration is enabled.";
 }
+paletteSection();
