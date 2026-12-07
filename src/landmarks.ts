@@ -52,33 +52,53 @@ export function windmill(box: Box) {
   }
 }
 
-// A white lighthouse about fourteen metres tall with a red band, a railed
-// gallery and a lantern lit at dusk, drawn to `glow`.
+// A small cliff-top lighthouse about ten metres tall: an eight-metre tower
+// tapering from four metres across to three, with a red band, a railed
+// gallery, and a lantern that shines unlit, drawn to `glow`, framed by dark
+// glazing bars.
 export function lighthouse(box: Box, glow: Box) {
   const course = masonryCourses(box);
-  course(-4, -4, -4, 8, 4, 8, p.ground.stone);
-  drum(course, 0, 8, 3, p.cottage.plaster);
-  drum(course, 8, 2, 2.5, p.cottage.plaster);
-  drum(course, 10, 4, 2.5, p.christmas.red);
-  drum(course, 14, 10, 2, p.cottage.plaster);
-  course(-1, 0, 2.5, 2, 4, 0.5, p.wood);
-  course(-0.5, 9, 2, 1, 2, 0.5, p.cottage.glass);
-  course(-0.5, 17, 1.5, 1, 2, 0.5, p.cottage.glass);
-  // The gallery and its rail.
-  drum(course, 24, 0.5, 3, p.ruin.opening);
-  for (const [x, z, w, d] of [
-    [-3, -3, 6, 0.5],
-    [-3, 2.5, 6, 0.5],
-    [-3, -3, 0.5, 6],
-    [2.5, -3, 0.5, 6],
+  course(-5, -4, -5, 10, 4, 10, p.ground.stone);
+  drum(course, 0, 6, 4, p.cottage.plaster);
+  drum(course, 6, 4, 3.5, p.cottage.plaster);
+  drum(course, 10, 2, 3.5, p.christmas.red);
+  drum(course, 12, 4, 3, p.cottage.plaster);
+  course(-1, 0, 3.5, 2, 4, 0.5, p.wood);
+  course(-1.5, 4, 3.5, 3, 0.5, 0.75, p.ground.stone);
+  course(-0.5, 7, 3, 1, 2, 0.5, p.cottage.glass);
+  course(-0.5, 13, 2.5, 1, 2, 0.5, p.cottage.glass);
+  // The gallery, with a slim rail on posts round its edge.
+  drum(course, 16, 0.5, 4, p.ruin.opening);
+  for (const [x, z] of [
+    [-3.75, -3.75],
+    [3.5, -3.75],
+    [-3.75, 3.5],
+    [3.5, 3.5],
+    [-0.125, 3.5],
+    [3.5, -0.125],
   ])
-    course(x, 25.5, z, w, 0.5, d, p.ruin.opening);
-  // Glazing round a lamp that shines unlit.
-  drum(course, 24.5, 3, 1.5, p.cottage.glass, 0.5);
-  masonryCourses(glow)(-1.25, 25, -1.25, 2.5, 2, 2.5, p.christmas.lights[2]);
-  drum(course, 27.5, 1, 2, p.ruin.opening);
-  course(-1, 28.5, -1, 2, 1, 2, p.ruin.opening);
-  course(-0.5, 29.5, -0.5, 1, 0.5, 1, p.ruin.opening);
+    course(x, 16.5, z, 0.25, 1, 0.25, p.ruin.opening);
+  for (const [x, z, w, d] of [
+    [-3.75, -3.75, 7.5, 0.25],
+    [-3.75, 3.5, 7.5, 0.25],
+    [-3.75, -3.75, 0.25, 7.5],
+    [3.5, -3.75, 0.25, 7.5],
+  ])
+    course(x, 17.25, z, w, 0.25, d, p.ruin.opening);
+  // The lantern: a lit drum two metres across behind glazing bars.
+  drum(masonryCourses(glow), 16.5, 3, 2, p.christmas.lights[2], 0.5);
+  for (const [x, z] of [
+    [-2, -2],
+    [1.75, -2],
+    [-2, 1.75],
+    [1.75, 1.75],
+    [-0.125, 1.75],
+    [1.75, -0.125],
+  ])
+    course(x, 16.5, z, 0.25, 3, 0.25, p.ruin.opening);
+  drum(course, 19.5, 1, 2.5, p.ruin.opening);
+  drum(course, 20.5, 0.5, 1.5, p.ruin.opening, 0.5);
+  course(-0.5, 21, -0.5, 1, 0.5, 1, p.ruin.opening);
 }
 
 // A ruined square keep, ten metres high where it stands whole. Its walls are
