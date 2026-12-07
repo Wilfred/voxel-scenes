@@ -116,9 +116,9 @@ natural scale.
 
 ## Model proportions
 
-Use two metres per world unit. A half-metre masonry voxel is 0.25 world units.
-Cottage walls occupy 14 × 10 masonry voxels (7 × 5 metres), and a doorway is
-two voxels wide and four high. Trees use the same half-metre voxel. These dimensions describe the depicted landscape. The camera and screen
+Use two metres per world unit. A voxel is half a metre, 0.25 world units.
+Cottage walls occupy 14 × 10 voxels (7 × 5 metres), and a doorway is
+two voxels wide and four high. Trees use the same voxel. These dimensions describe the depicted landscape. The camera and screen
 size determine its apparent miniature scale.
 
 Treat the scale as a guideline. These are decorative images, not accurate
@@ -167,17 +167,16 @@ rather than regular bars.
 ## When to subdivide a voxel
 
 Terrain, paths and stair rises follow their terrain lattice. Buildings, trees
-and built structures share one 0.25-world-unit construction voxel (half a metre
-in the landscape), so a crown and a wall beside it show blocks of the same
+and built structures share one voxel, so a crown and a wall beside it show blocks of the same
 size. Decks, piles, rails and walls use multiples of that unit across scenes.
 Adapt a structure’s span and width to its job while keeping the same thickness
 for comparable members.
 
-The half-course, a quarter of a metre, is the shared subdivision. Use it for
-a small functional detail such as a signboard, sill or window reveal, in trees
-and buildings alike. Animals and hand-sized props such as creels can go one
-step finer, to eighth-metre cells, so their legs and heads read at the
-established body size. Nothing solid is finer than that. Keep a single detail
+The half-voxel is the shared subdivision. Use it for a small functional detail
+such as a signboard, sill or window reveal, in trees and buildings alike.
+Animals and hand-sized props such as creels can go one step finer, to
+quarter-voxel cells, so their legs and heads read at the established body
+size. Nothing solid is finer than that. Keep a single detail
 scale within each model.
 Water, foam and smoke can depart from the solid grid for surface and air effects.
 

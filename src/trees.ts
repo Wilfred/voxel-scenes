@@ -6,7 +6,7 @@ import { cellNoise } from "./random";
 import type { Box } from "./voxels";
 
 export type Species = "pine" | "broadleaf" | "palm" | "tropical" | "shrub";
-// Trees share the half-metre construction voxel with buildings. Each tier is
+// Trees share the voxel with buildings. Each tier is
 // width, height and depth in voxels, from the trunk up, centred on a trunk
 // one voxel across. Odd widths keep every crown symmetric about its trunk.
 // A one-voxel tier below the top is bare trunk; a one-voxel top is a leader.
@@ -320,7 +320,7 @@ export function treePlanter(box: Box, designs: Designs, seed = 0, snow = false) 
   // names one. Tropical trees and shrubs fill different roles, so callers
   // always name them.
   return (x: number, ground: number, z: number, species: Species, sapling: boolean, design?: number) => {
-    // Centre the trunk on a construction voxel so every tier edge lies on the grid.
+    // Centre the trunk on a voxel so every tier edge lies on the grid.
     const gx = Math.floor(x / voxel);
     const gy = Math.round(ground / voxel);
     const gz = Math.floor(z / voxel);
@@ -389,7 +389,7 @@ export function treePlanter(box: Box, designs: Designs, seed = 0, snow = false) 
       const at = [cx + part.x * voxel, ground + part.y * voxel, cz + part.z * voxel] as const;
       if (part.round) tier(box, ...at, part);
       else box(...at, part.width * voxel, part.height * voxel, part.depth * voxel, part.color);
-      // Snow settles on the half-course over the whole top of each tier, out
+      // Snow settles half a voxel deep over the whole top of each tier, out
       // to the branch tips, and caps the leader, so the crown's top is white.
       if (snow && part.part !== "trunk") {
         const { width, depth } = part;
@@ -488,7 +488,7 @@ export function treeStudy(box: Box, species: Species, index: number) {
 }
 
 // A reedbed standing in shallow water beside a bank: a dense clump of
-// stalks rising from the bed to clear the surface on the half-course, with
+// stalks rising from the bed to clear the surface in half-voxel steps, with
 // the dark heads of bulrushes on a few. They take the broadleaves' light
 // green and the shared timber brown, so the palette gains no colours. Reeds grow along stretches of shore,
 // chosen by smooth positional noise that leaves the seeded sequence alone,

@@ -101,7 +101,7 @@ export function waterfowl(
   return placed;
 }
 
-// A mute swan afloat, facing +x, a little larger than life on eighth-metre
+// A mute swan afloat, facing +x, a little larger than life on quarter-voxel
 // cells: its neck held in an upright curve, an orange bill with a dark knob,
 // and its wings raised a little over its back.
 export const swan = (box: Box) => {

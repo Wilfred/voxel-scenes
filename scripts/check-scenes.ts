@@ -63,7 +63,7 @@ for (const { density, seeds } of sweeps) {
           hash?.update(new Float64Array([...m, color]));
           count++;
           if (!m.every(Number.isFinite)) failures.push(`${label}: instance ${count} has a non-finite transform`);
-          // Blocks measure whole quarters of a construction voxel along each axis.
+          // Blocks measure whole quarter-voxels along each axis.
           for (const axis of water.has(color) ? [] : [0, 4, 8]) {
             const size = Math.hypot(m[axis], m[axis + 1], m[axis + 2]) / (constructionVoxel / 4);
             if (Math.abs(size - Math.round(size)) > 1e-6) {

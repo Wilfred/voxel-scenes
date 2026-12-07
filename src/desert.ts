@@ -21,7 +21,7 @@ const fanPalm = designNames.palm.indexOf("Fan palm");
 
 // A flat-roofed adobe house of two storeys stepped back, with projecting
 // roof beams, parapets, a ladder to the roof and a shaded ramada beside the
-// door. The door and windows are recessed by a half-course.
+// door. The door and windows are recessed by half a voxel.
 export function adobe(box: Box) {
   const course = masonryCourses(box);
   const wall = palette.desert.adobe;

@@ -2,7 +2,7 @@ import { weightedSite, type Field } from "./sites";
 import { palette } from "./palette";
 import { lattice, turned, type Box } from "./voxels";
 
-// Boats are built on the half-course, an eighth of a world unit, so a hull
+// Boats are built on half-voxel cells, so a hull
 // has planked sides and a seat. Each block gives opposite corners in cells,
 // with the bow toward +x; `heading` turns the whole boat about its centre.
 function hullLattice(box: Box, x: number, y: number, z: number, heading: number) {
@@ -53,7 +53,7 @@ export function sailingDinghy(box: Box, x: number, y: number, z: number, heading
   cell(1, 1, -2, 3, 2, 2, palette.sawnWood);
   cell(3, 1, -0.5, 4, 26, 0.5, palette.wood);
   cell(-8, 4, -0.5, 3, 5, 0.5, palette.wood);
-  // The sail steps in from the boom to the masthead in two-cell courses.
+  // The sail steps in from the boom to the masthead in two-cell steps.
   for (let row = 0; row < 10; row++) {
     const reach = Math.round(11 * (1 - row / 10));
     if (reach <= 0) break;

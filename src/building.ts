@@ -16,7 +16,7 @@ export function masonryCourses(box: Box) {
   };
 }
 
-// The opening replaces the outer wall course. A half-course reveal catches
+// The opening replaces the outer wall course. A half-voxel reveal catches
 // light under the head and along the jambs, even in a small facade.
 export function casement(
   course: ReturnType<typeof masonryCourses>,
