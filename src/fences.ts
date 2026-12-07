@@ -7,7 +7,7 @@ import { seededRandom } from "./random";
 import type { Box } from "./voxels";
 
 // Each post is shared by the bays that meet there. Step the rails at a post
-// when neighbouring bays sit on different terrain courses.
+// when neighbouring bays sit on different terrain layers.
 export function fenceBuilder(box: Box, elevation: Field) {
   const posts = new Map<string, { x: number; z: number; bottom: number; top: number }>();
   function bay(x: number, z: number, endX: number, endZ: number, gate = false) {

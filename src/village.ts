@@ -7,8 +7,8 @@ type Model = (box: Box) => void;
 
 // Farm and woodland animals face +x. Smaller animals are drawn larger than
 // life, keeping their order of size, so the shapes that identify them read
-// from the wallpaper camera. Animals share eighth-metre cells, a quarter of a
-// construction voxel; the sheep is two fifths larger than life on them.
+// from the wallpaper camera. Animals share quarter-voxel cells; the sheep is two
+// fifths larger than life on them.
 export const sheep: Model = box => {
   const cell = lattice(box, 1 / 16);
   for (const x of [-6, 3]) for (const z of [-2, 1]) cell(x, 0, z, x + 2, 3, z + 1, p.animal.dark);
@@ -16,7 +16,7 @@ export const sheep: Model = box => {
   cell(6, 4, -2, 10, 8, 2, p.animal.dark);
   for (const z of [-3, 2]) cell(6, 7, z, 7, 8, z + 1, p.animal.dark);
 };
-// A belted cow at life size on eighth-metre cells: a dark body with a white
+// A belted cow at life size on quarter-voxel cells: a dark body with a white
 // band round its middle, which reads across a field.
 export const cow: Model = box => {
   const cell = lattice(box, 1 / 16);
@@ -29,7 +29,7 @@ export const cow: Model = box => {
   for (const z of [-1, 1]) cell(8, 11, z * 2 - 0.5, 9, 12, z * 2 + 0.5, p.animal.hide);
   cell(-10, 6, -0.5, -9, 10, 0.5, p.animal.hide);
 };
-// A bay horse a little larger than life on eighth-metre cells, like the cow,
+// A bay horse a little larger than life on quarter-voxel cells, like the cow,
 // in the proportions of a well-made horse: square, as tall at the withers as
 // it is long from shoulder to buttock, with legs as long as the chest is deep
 // and a level back. The neck runs up and forward at about 45 degrees under a
@@ -64,11 +64,11 @@ export const horse: Model = box => {
   cell(-8, 7, -0.5, -7, 12, 0.5, p.animal.hide);
 };
 // A red deer stag a little larger than life, keeping its order of size above
-// the sheep. Its body is built on the half-course, a quarter metre, so its
+// the sheep. Its body is built on half-voxel cells, so its
 // blocks stay chunky at the wallpaper camera. Its legs are half a block
 // wide, at the outer edges of the body, so each pair stands apart as the
 // sheep's and cow's do. It has plain fur with no more than a stub of a tail,
-// and branching antlers on eighth-metre cells, like the cow's head.
+// and branching antlers on quarter-voxel cells, like the cow's head.
 export const deer: Model = box => {
   const cell = lattice(box, 1 / 8);
   for (const x of [-3, 1]) for (const z of [-1, 0.5]) cell(x, 0, z, x + 1, 3, z + 0.5, p.animal.dark);
@@ -91,7 +91,7 @@ export const deer: Model = box => {
   }
 };
 // A slatted creel about 75 centimetres long with a rope handle, on the
-// animals' eighth-metre cells.
+// animals' quarter-voxel cells.
 export const creel: Model = box => {
   const cell = lattice(box, 1 / 16);
   cell(-3, 0, -2, 3, 1, 2, p.wood);
@@ -100,7 +100,7 @@ export const creel: Model = box => {
   cell(-1, 3, -2, 1, 4, 2, p.cloth.canvas);
 };
 
-// A two-metre handcart on eighth-metre cells. The wheels stand clear of the
+// A two-metre handcart on quarter-voxel cells. The wheels stand clear of the
 // bed on the ground, and a pair of legs props the handles.
 export const cart: Model = box => {
   const cell = lattice(box, 1 / 16);
@@ -117,7 +117,7 @@ export const cart: Model = box => {
   }
   cell(-2, 5, -4, 2, 7, -3, p.wood);
 };
-// A market stall on half-course cells. It stands half a cell off centre so
+// A market stall on half-voxel cells. It stands half a cell off centre so
 // that five even stripes of the awning rest on the posts, flush with their
 // outer faces.
 export const stall: Model = box => {
@@ -127,7 +127,7 @@ export const stall: Model = box => {
   for (let i = 0; i < 5; i++) cell(3 * i - 7, 11, -5, 3 * i - 4, 12, 5, i % 2 ? p.cloth.canvas : p.cloth.dyed);
 };
 
-// An orchard tree on the construction voxel: a trunk one voxel across under
+// An orchard tree on the voxel grid: a trunk one voxel across under
 // a crown of two crossed tiers with their corners rounded, and fruit or
 // blossom set half into the crown's faces.
 export function appleTree(box: Box, blossom = false) {

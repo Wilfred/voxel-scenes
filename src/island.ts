@@ -337,7 +337,7 @@ export function buildIsland(
     const y = naturalHeight(x, z);
     if (y > -0.5 || y < -2.5) continue;
     if (model && (Math.abs(x) + 0.5 >= bounds.width / 2 || Math.abs(z) + 0.5 >= bounds.depth / 2)) continue;
-    // Each stone is one to three construction voxels across, on their grid.
+    // Each stone is one to three voxels across, on their grid.
     const size = Math.max(1, Math.round((0.22 + random() * 0.52) / voxel));
     const [w, h, d] = [size, Math.max(1, Math.round(size * 0.7)), Math.max(1, Math.round(size * 0.8))];
     const snap = (v: number, n: number) => (Math.round(v / voxel - n / 2) + n / 2) * voxel;

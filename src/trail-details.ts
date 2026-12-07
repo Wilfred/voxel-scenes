@@ -19,7 +19,7 @@ export function firewood(box: Box, x: number, h: number, z: number) {
   }
 }
 
-// A post as thick as a fence post carrying a half-course signboard on its face.
+// A post as thick as a fence post carrying a half-voxel signboard on its face.
 export function waypost(box: Box, x: number, h: number, z: number, acrossBridge = false) {
   box(x, h + 3.5 * (timber / 2), z, timber, 7 * (timber / 2), timber, palette.wood);
   const face = timber / 4;
@@ -35,7 +35,7 @@ export function waypost(box: Box, x: number, h: number, z: number, acrossBridge 
 }
 
 export function footbridge(box: Box, west: number, east: number, bridgeZ: number, elevation: Field) {
-  // All timber faces sit on the quarter-unit grid, including the submerged
+  // All timber faces sit on the voxel grid, including the submerged
   // posts. The deck meets the higher bank with one step on the lower side.
   const deck = Math.max(elevation(east, bridgeZ), elevation(west, bridgeZ));
   const span = east - west - 1;

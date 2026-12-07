@@ -63,7 +63,7 @@ export function buildYuletide({ seed, model, density, designs = designsFor(seed)
   const batch = voxelBatch();
   const { buildMesh } = batch;
   const columns = groundColumns(batch);
-  // Deep snow lies on every tiled roof, a half-course over each step.
+  // Deep snow lies on every tiled roof, half a voxel deep over each step.
   const box: Box = (x, y, z, w, h, d, color, yaw) => {
     batch.box(x, y, z, w, h, d, color, yaw);
     if (color === palette.cottage.tile) batch.box(x, y + h / 2 + 1 / 16, z, w, 1 / 8, d, palette.ground.snow, yaw);

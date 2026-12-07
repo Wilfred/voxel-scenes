@@ -43,7 +43,7 @@ export function christmasTree(box: Box, glow: Box) {
   glow(0, star, 0, 3 * (v / 2), v / 2, v / 2, gold);
   glow(0, star, 0, v / 2, v / 2, 3 * (v / 2), gold);
   // Presents wrapped in red and gold on the snow in front of the tree, on
-  // eighth-metre cells. A ribbon runs over each one from front to back.
+  // quarter-voxel cells. A ribbon runs over each one from front to back.
   const cell = lattice(box, 1 / 16);
   for (const [x, z, size, wrap, ribbon] of [
     [-7, 19, 6, red, gold],
@@ -58,7 +58,7 @@ export function christmasTree(box: Box, glow: Box) {
 }
 
 // A snowman of three stacked blocks in a scarf and hat, facing +x, about
-// two metres tall on eighth-metre cells so its face reads from afar.
+// two metres tall on quarter-voxel cells so its face reads from afar.
 export function snowman(box: Box) {
   const cell = lattice(box, 1 / 16);
   const { snow } = palette.ground;
@@ -76,7 +76,7 @@ export function snowman(box: Box) {
 }
 
 // A holly wreath for a door, facing +z, centred on a point of the door's
-// face: a ring of half-course greenery with a red bow at its foot.
+// face: a ring of half-voxel greenery with a red bow at its foot.
 export function wreath(box: Box, x: number, y: number, z: number) {
   const c = treeVoxel / 2;
   for (let i = -1; i <= 1; i++)

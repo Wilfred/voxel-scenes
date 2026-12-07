@@ -3,7 +3,7 @@ import { palette } from "./palette";
 import type { Box } from "./voxels";
 
 // An emperor penguin standing upright, facing `heading` from +x, on
-// eighth-metre cells. It is drawn about half as tall again as life, at
+// quarter-voxel cells. It is drawn about half as tall again as life, at
 // 1.75 metres, so the black back, white front and golden ear patches read
 // from the wallpaper camera.
 export function addPenguin(box: Box, x: number, y: number, z: number, heading = 0) {
