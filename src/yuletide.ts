@@ -1,3 +1,4 @@
+import { voxel } from "./scale";
 import * as THREE from "three";
 import { christmasTree, snowman, wreath } from "./christmas";
 import { buildCottage, cottageDoor } from "./cottage";
@@ -66,7 +67,8 @@ export function buildYuletide({ seed, model, density, designs = designsFor(seed)
   // Deep snow lies on every tiled roof, half a voxel deep over each step.
   const box: Box = (x, y, z, w, h, d, color, yaw) => {
     batch.box(x, y, z, w, h, d, color, yaw);
-    if (color === palette.cottage.tile) batch.box(x, y + h / 2 + 1 / 16, z, w, 1 / 8, d, palette.ground.snow, yaw);
+    if (color === palette.cottage.tile)
+      batch.box(x, y + h / 2 + voxel / 4, z, w, voxel / 2, d, palette.ground.snow, yaw);
   };
   const glow = voxelBatch();
   const bounds = boundsAround(radiusX, radiusZ);

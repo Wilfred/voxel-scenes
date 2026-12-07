@@ -1,12 +1,12 @@
 import * as THREE from "three";
 import { palette } from "./palette";
-import { constructionVoxel as masonry } from "./scale";
+import { voxel } from "./scale";
 
 // A small plume of voxel puffs over each chimney, drifting slowly downwind
 // toward +x.
 export function createSmoke() {
   const plume = new THREE.Group();
-  const geometry = new THREE.BoxGeometry(masonry, masonry, masonry);
+  const geometry = new THREE.BoxGeometry(voxel, voxel, voxel);
   const puffsPerPlume = 4;
   let puffs: { mesh: THREE.Mesh<THREE.BoxGeometry, THREE.MeshLambertMaterial>; phase: number }[] = [];
   function place(chimneys: readonly THREE.Vector3[]) {

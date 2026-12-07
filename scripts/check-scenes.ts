@@ -6,7 +6,7 @@ import { createServer } from "vite";
 import type * as THREE from "three";
 import { terrainDensity } from "../src/density.ts";
 import { palette } from "../src/palette.ts";
-import { constructionVoxel } from "../src/scale.ts";
+import { voxel } from "../src/scale.ts";
 import type { Generated } from "../src/landscape.ts";
 
 const server = await createServer({ server: { middlewareMode: true }, appType: "custom", logLevel: "error" });
@@ -65,7 +65,7 @@ for (const { density, seeds } of sweeps) {
           if (!m.every(Number.isFinite)) failures.push(`${label}: instance ${count} has a non-finite transform`);
           // Blocks measure whole quarter-voxels along each axis.
           for (const axis of water.has(color) ? [] : [0, 4, 8]) {
-            const size = Math.hypot(m[axis], m[axis + 1], m[axis + 2]) / (constructionVoxel / 4);
+            const size = Math.hypot(m[axis], m[axis + 1], m[axis + 2]) / (voxel / 4);
             if (Math.abs(size - Math.round(size)) > 1e-6) {
               offGrid.set(`${name}: ${(size / 4).toFixed(3)} voxels, colour ${color.toString(16)}`, label);
               break;

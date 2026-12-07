@@ -1,5 +1,5 @@
 import { palette } from "./palette";
-import { casement, masonryCourses, pitchedRoof } from "./building";
+import { casement, voxelBlocks, pitchedRoof } from "./building";
 import type { Field } from "./sites";
 import { cardinal, cellKey, type Cell } from "./cells";
 import { facing, type Box } from "./voxels";
@@ -14,26 +14,26 @@ export function outbuildingsFor(density: number, kinds: Kind[], from = [1.5, 1.5
 }
 
 export function buildOutbuilding(box: Box, kind: Kind) {
-  const course = masonryCourses(box);
+  const block = voxelBlocks(box);
   const { wood, ground, cottage } = palette;
-  course(-5, -4, -3, 10, 4, 6, ground.stone);
+  block(-5, -4, -3, 10, 4, 6, ground.stone);
   if (kind === "shelter") {
-    course(-5, 0, -3, 10, 4, 1, wood);
-    for (const x of [-5, 4]) course(x, 0, 2, 1, 6, 1, wood);
-    course(-4, 0, -2, 6, 1, 2, wood);
-    for (let i = 0; i < 3; i++) course(-6, 4 + i, -4 + i * 2, 12, 1, 4, cottage.tile);
+    block(-5, 0, -3, 10, 4, 1, wood);
+    for (const x of [-5, 4]) block(x, 0, 2, 1, 6, 1, wood);
+    block(-4, 0, -2, 6, 1, 2, wood);
+    for (let i = 0; i < 3; i++) block(-6, 4 + i, -4 + i * 2, 12, 1, 4, cottage.tile);
   } else {
     const wall = kind === "store" ? ground.stone : wood;
-    course(-5, 0, -3, 10, 5, 1, wall);
-    for (const x of [-5, 4]) course(x, 0, -2, 1, 5, 4, wall);
-    course(-4, 0, -2, 8, 1, 4, ground.stone);
-    course(-5, 0, 2, 3, 5, 1, wall);
-    if (kind === "store") course(-2, 0, 2, 3, 4, 1, wood);
-    course(-2, 4, 2, 3, 1, 1, wall);
-    course(1, 0, 2, 4, 2, 1, wall);
-    casement(course, 1, 2, 2, 3, 3, wall);
-    course(4, 2, 2, 1, 3, 1, wall);
-    pitchedRoof(course, kind === "store" ? "hip" : "gable", 6, 4, 5, 4, wall);
+    block(-5, 0, -3, 10, 5, 1, wall);
+    for (const x of [-5, 4]) block(x, 0, -2, 1, 5, 4, wall);
+    block(-4, 0, -2, 8, 1, 4, ground.stone);
+    block(-5, 0, 2, 3, 5, 1, wall);
+    if (kind === "store") block(-2, 0, 2, 3, 4, 1, wood);
+    block(-2, 4, 2, 3, 1, 1, wall);
+    block(1, 0, 2, 4, 2, 1, wall);
+    casement(block, 1, 2, 2, 3, 3, wall);
+    block(4, 2, 2, 1, 3, 1, wall);
+    pitchedRoof(block, kind === "store" ? "hip" : "gable", 6, 4, 5, 4, wall);
   }
 }
 

@@ -1,4 +1,4 @@
-import { constructionVoxel as voxel } from "./scale";
+import { voxel } from "./scale";
 import { designsFor, type Designs } from "./designs";
 import { palette } from "./palette";
 import { cardinal, cellKey, diagonal } from "./cells";

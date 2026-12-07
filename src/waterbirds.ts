@@ -1,3 +1,4 @@
+import { voxel } from "./scale";
 import { weightedSite, type Field } from "./sites";
 import { palette } from "./palette";
 import { lattice, turned, type Box } from "./voxels";
@@ -105,7 +106,7 @@ export function waterfowl(
 // cells: its neck held in an upright curve, an orange bill with a dark knob,
 // and its wings raised a little over its back.
 export const swan = (box: Box) => {
-  const cell = lattice(box, 1 / 16);
+  const cell = lattice(box, voxel / 4);
   cell(-6, -1, -3, 4, 3, 3, palette.swan.white);
   cell(-7, 2, -2, -3, 4, 2, palette.swan.white);
   cell(-8, 3, -1, -6, 5, 1, palette.swan.white);

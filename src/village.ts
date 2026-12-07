@@ -1,4 +1,5 @@
-import { casement, masonryCourses, pitchedRoof } from "./building";
+import { voxel } from "./scale";
+import { casement, voxelBlocks, pitchedRoof } from "./building";
 import { palette as p } from "./palette";
 import { weightedSite, findSite, type Field } from "./sites";
 import { at, lattice, type Box } from "./voxels";
@@ -10,7 +11,7 @@ type Model = (box: Box) => void;
 // from the wallpaper camera. Animals share quarter-voxel cells; the sheep is two
 // fifths larger than life on them.
 export const sheep: Model = box => {
-  const cell = lattice(box, 1 / 16);
+  const cell = lattice(box, voxel / 4);
   for (const x of [-6, 3]) for (const z of [-2, 1]) cell(x, 0, z, x + 2, 3, z + 1, p.animal.dark);
   cell(-7, 3, -3, 6, 10, 3, p.animal.fleece);
   cell(6, 4, -2, 10, 8, 2, p.animal.dark);
@@ -19,7 +20,7 @@ export const sheep: Model = box => {
 // A belted cow at life size on quarter-voxel cells: a dark body with a white
 // band round its middle, which reads across a field.
 export const cow: Model = box => {
-  const cell = lattice(box, 1 / 16);
+  const cell = lattice(box, voxel / 4);
   for (const x of [-7, 5]) for (const z of [-2, 2]) cell(x - 1, 0, z - 1, x + 1, 5, z + 1, p.animal.hide);
   cell(-9, 5, -3, -3, 11, 3, p.animal.hide);
   cell(-3, 5, -3, 1, 11, 3, p.animal.fleece);
@@ -36,7 +37,7 @@ export const cow: Model = box => {
 // dark mane, half as long again as the head, which angles down to a dark
 // muzzle. It has dark lower legs, upright ears and a hanging tail.
 export const horse: Model = box => {
-  const cell = lattice(box, 1 / 16);
+  const cell = lattice(box, voxel / 4);
   // Each leg tapers from a bay forearm or thigh to a slim lower leg with a
   // dark hoof.
   for (const x of [-6, 4])
@@ -70,14 +71,14 @@ export const horse: Model = box => {
 // sheep's and cow's do. It has plain fur with no more than a stub of a tail,
 // and branching antlers on quarter-voxel cells, like the cow's head.
 export const deer: Model = box => {
-  const cell = lattice(box, 1 / 8);
+  const cell = lattice(box, voxel / 2);
   for (const x of [-3, 1]) for (const z of [-1, 0.5]) cell(x, 0, z, x + 1, 3, z + 0.5, p.animal.dark);
   cell(-4, 3, -1, 2, 5, 1, p.animal.fur);
   cell(1, 5, -1, 2, 7, 1, p.animal.fur);
   cell(1, 7, -1, 3, 8, 1, p.animal.fur);
   // Each beam rises from the crown of the head and sweeps back and out, with
   // a brow tine and a middle tine reaching forward and a forked crown.
-  const fine = lattice(box, 1 / 16);
+  const fine = lattice(box, voxel / 4);
   for (const side of [-1, 1]) {
     const tine = (x0: number, y0: number, x1: number, y1: number, z0: number, z1: number) =>
       side > 0 ? fine(x0, y0, z0, x1, y1, z1, p.animal.dark) : fine(x0, y0, -z1, x1, y1, -z0, p.animal.dark);
@@ -93,7 +94,7 @@ export const deer: Model = box => {
 // A slatted creel about 75 centimetres long with a rope handle, on the
 // animals' quarter-voxel cells.
 export const creel: Model = box => {
-  const cell = lattice(box, 1 / 16);
+  const cell = lattice(box, voxel / 4);
   cell(-3, 0, -2, 3, 1, 2, p.wood);
   for (const x of [-3, 2]) cell(x, 1, -2, x + 1, 3, 2, p.wood);
   for (const z of [-2, 1]) cell(-2, 1, z, 2, 3, z + 1, p.wood);
@@ -103,7 +104,7 @@ export const creel: Model = box => {
 // A two-metre handcart on quarter-voxel cells. The wheels stand clear of the
 // bed on the ground, and a pair of legs props the handles.
 export const cart: Model = box => {
-  const cell = lattice(box, 1 / 16);
+  const cell = lattice(box, voxel / 4);
   cell(-3, 4, -4, 3, 5, 4, p.wood);
   for (const side of [-1, 1]) {
     const [inner, outer] = side > 0 ? [2, 3] : [-3, -2];
@@ -121,7 +122,7 @@ export const cart: Model = box => {
 // that five even stripes of the awning rest on the posts, flush with their
 // outer faces.
 export const stall: Model = box => {
-  const cell = lattice(box, 1 / 8);
+  const cell = lattice(box, voxel / 2);
   for (const x of [-7, 7]) for (const z of [-4, 3]) cell(x, 0, z, x + 1, 11, z + 1, p.wood);
   cell(-7, 4, -4, 8, 5, 4, p.wood);
   for (let i = 0; i < 5; i++) cell(3 * i - 7, 11, -5, 3 * i - 4, 12, 5, i % 2 ? p.cloth.canvas : p.cloth.dyed);
@@ -131,7 +132,7 @@ export const stall: Model = box => {
 // a crown of two crossed tiers with their corners rounded, and fruit or
 // blossom set half into the crown's faces.
 export function appleTree(box: Box, blossom = false) {
-  const v = 0.25;
+  const v = voxel;
   box(0, 2.5 * v, 0, v, 5 * v, v, p.wood);
   box(0, 7 * v, 0, 9 * v, 4 * v, 7 * v, p.green.leaf);
   box(0, 8 * v, 0, 7 * v, 6 * v, 9 * v, p.green.leaf);
@@ -145,24 +146,24 @@ export function appleTree(box: Box, blossom = false) {
     box(x * v, y * v, z * v, v, v, v, blossom ? p.harvest.blossom : p.harvest.apple);
 }
 export const mill: Model = box => {
-  const course = masonryCourses(box);
-  course(-8, -4, -5, 16, 4, 10, p.ground.stone);
-  course(-8, 0, -5, 16, 8, 9, p.cottage.plaster);
+  const block = voxelBlocks(box);
+  block(-8, -4, -5, 16, 4, 10, p.ground.stone);
+  block(-8, 0, -5, 16, 8, 9, p.cottage.plaster);
   for (let x = -8; x < 8; x++) {
     const door = x >= -5 && x <= -3;
-    course(x, 0, 4, 1, 2, 1, door ? p.wood : p.ground.stone);
-    if (x < 1 || x > 5) course(x, 2, 4, 1, 3, 1, door ? p.wood : p.cottage.plaster);
-    course(x, 5, 4, 1, 3, 1, p.cottage.plaster);
+    block(x, 0, 4, 1, 2, 1, door ? p.wood : p.ground.stone);
+    if (x < 1 || x > 5) block(x, 2, 4, 1, 3, 1, door ? p.wood : p.cottage.plaster);
+    block(x, 5, 4, 1, 3, 1, p.cottage.plaster);
   }
-  casement(course, 1, 2, 4, 5, 3, p.cottage.plaster);
-  pitchedRoof(course, "gable", 9, 6, 8, 6, p.cottage.plaster);
+  casement(block, 1, 2, 4, 5, 3, p.cottage.plaster);
+  pitchedRoof(block, "gable", 9, 6, 8, 6, p.cottage.plaster);
   // Two timber rims joined by paddles on the stream side of the mill.
   for (let y = -4; y <= 4; y++)
     for (let z = -4; z <= 4; z++) {
       const r = Math.hypot(y, z);
       if (r > 4.6 || (r < 3.4 && y !== 0 && z !== 0)) continue;
-      for (const x of [8, 11]) course(x, 2 + y, z, 1, 1, 1, p.wood);
-      if (r >= 3.4 && (y + z) % 2 === 0) course(9, 2 + y, z, 2, 1, 1, p.wood);
+      for (const x of [8, 11]) block(x, 2 + y, z, 1, 1, 1, p.wood);
+      if (r >= 3.4 && (y + z) % 2 === 0) block(9, 2 + y, z, 2, 1, 1, p.wood);
     }
 };
 
