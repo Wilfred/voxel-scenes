@@ -15,7 +15,7 @@ import { cachedLattice, groundColumns, terrainField } from "./terrain";
 import { pier, shoreStairs } from "./trail-details";
 import { treePlanter } from "./trees";
 import { creel, villageYard } from "./village";
-import { constructionVoxel as voxel } from "./scale";
+import { voxel } from "./scale";
 import { facing, voxelBatch } from "./voxels";
 import { depthTexture } from "./water";
 

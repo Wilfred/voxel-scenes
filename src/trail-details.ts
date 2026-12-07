@@ -1,4 +1,4 @@
-import { constructionVoxel as timber } from "./scale";
+import { voxel } from "./scale";
 import type { Field } from "./sites";
 import { palette } from "./palette";
 import type { Box } from "./voxels";
@@ -12,24 +12,24 @@ export function firewood(box: Box, x: number, h: number, z: number) {
     [2, 5],
   ]) {
     for (let i = 0; i < count; i++) {
-      const logX = x + (i - (count - 1) / 2) * timber;
+      const logX = x + (i - (count - 1) / 2) * voxel;
       const color = (i + tier) % 2 ? palette.sawnWood : palette.wood;
-      box(logX, h + (tier + 0.5) * timber, z, timber, timber, 2 * timber, color);
+      box(logX, h + (tier + 0.5) * voxel, z, voxel, voxel, 2 * voxel, color);
     }
   }
 }
 
 // A post as thick as a fence post carrying a half-voxel signboard on its face.
 export function waypost(box: Box, x: number, h: number, z: number, acrossBridge = false) {
-  box(x, h + 3.5 * (timber / 2), z, timber, 7 * (timber / 2), timber, palette.wood);
-  const face = timber / 4;
+  box(x, h + 3.5 * (voxel / 2), z, voxel, 7 * (voxel / 2), voxel, palette.wood);
+  const face = voxel / 4;
   box(
     acrossBridge ? x + face : x,
-    h + 6 * (timber / 2),
+    h + 6 * (voxel / 2),
     acrossBridge ? z : z + face,
-    acrossBridge ? timber / 2 : 3 * timber,
-    timber,
-    acrossBridge ? 3 * timber : timber / 2,
+    acrossBridge ? voxel / 2 : 3 * voxel,
+    voxel,
+    acrossBridge ? 3 * voxel : voxel / 2,
     palette.wood,
   );
 }
@@ -40,15 +40,15 @@ export function footbridge(box: Box, west: number, east: number, bridgeZ: number
   const deck = Math.max(elevation(east, bridgeZ), elevation(west, bridgeZ));
   const span = east - west - 1;
   const middle = (west + east) / 2;
-  box(middle, deck - timber / 2, bridgeZ, span, timber, 6 * timber, palette.wood);
+  box(middle, deck - voxel / 2, bridgeZ, span, voxel, 6 * voxel, palette.wood);
   for (const side of [-0.75, 0.5]) {
     const z = bridgeZ + side + 0.125;
-    box(middle, deck + 0.625, z, span, timber, timber, palette.wood);
+    box(middle, deck + 0.625, z, span, voxel, voxel, palette.wood);
     const bays = Math.ceil(span / 3);
     for (let i = 0; i <= bays; i++) {
       const left = west + 0.5 + Math.round((((span - 0.25) * i) / bays) * 4) / 4;
       const bottom = elevation(Math.round(left + 0.125), Math.round(z)) - 0.5;
-      box(left + 0.125, (bottom + deck + 0.5) / 2, z, timber, deck + 0.5 - bottom, timber, palette.wood);
+      box(left + 0.125, (bottom + deck + 0.5) / 2, z, voxel, deck + 0.5 - bottom, voxel, palette.wood);
     }
   }
   return deck;
@@ -68,23 +68,23 @@ export function shoreStairs(box: Box, route: Cell[], foundationTop: number, rise
 
 export function pier(box: Box, end: Cell, pierX: number, pierZ: number, naturalHeight: Field) {
   const dockTop = 0.5,
-    length = 6 * timber,
-    width = 4 * timber;
+    length = 6 * voxel,
+    width = 4 * voxel;
   // The final stair ends half a terrain cell beyond its centre.
   const along = (forward: number, side: number) => ({
     x: end.x + pierX * forward + pierZ * side,
     z: end.z + pierZ * forward - pierX * side,
   });
-  const middle = along(timber + length / 2, 0);
-  box(middle.x, dockTop - timber / 2, middle.z, pierX ? length : width, timber, pierX ? width : length, palette.wood);
-  for (const forward of [1.5 * timber, length + timber / 2]) {
+  const middle = along(voxel + length / 2, 0);
+  box(middle.x, dockTop - voxel / 2, middle.z, pierX ? length : width, voxel, pierX ? width : length, palette.wood);
+  for (const forward of [1.5 * voxel, length + voxel / 2]) {
     for (const side of [-1, 1]) {
-      const p = along(forward, (side * (width - timber)) / 2);
-      const foot = Math.min(-timber, Math.floor(naturalHeight(p.x, p.z) / timber) * timber);
-      const cap = forward > length ? dockTop + timber : dockTop - timber;
+      const p = along(forward, (side * (width - voxel)) / 2);
+      const foot = Math.min(-voxel, Math.floor(naturalHeight(p.x, p.z) / voxel) * voxel);
+      const cap = forward > length ? dockTop + voxel : dockTop - voxel;
       // Split the mooring bollard at deck level so no timber occupies the same space twice.
-      box(p.x, (dockTop - timber + foot) / 2, p.z, timber, dockTop - timber - foot, timber, palette.wood);
-      if (cap > dockTop) box(p.x, dockTop + timber / 2, p.z, timber, timber, timber, palette.wood);
+      box(p.x, (dockTop - voxel + foot) / 2, p.z, voxel, dockTop - voxel - foot, voxel, palette.wood);
+      if (cap > dockTop) box(p.x, dockTop + voxel / 2, p.z, voxel, voxel, voxel, palette.wood);
     }
   }
 }

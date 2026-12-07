@@ -1,3 +1,4 @@
+import { voxel } from "./scale";
 import { weightedSite, type Field } from "./sites";
 import { palette } from "./palette";
 import { lattice, turned, type Box } from "./voxels";
@@ -6,7 +7,7 @@ import { lattice, turned, type Box } from "./voxels";
 // has planked sides and a seat. Each block gives opposite corners in cells,
 // with the bow toward +x; `heading` turns the whole boat about its centre.
 function hullLattice(box: Box, x: number, y: number, z: number, heading: number) {
-  return lattice(turned(box, x, y, z, heading), 1 / 8);
+  return lattice(turned(box, x, y, z, heading), voxel / 2);
 }
 
 // An open hull, built in runs of columns from the transom to the stem. Each

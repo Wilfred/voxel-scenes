@@ -1,6 +1,6 @@
 import { cellKey } from "./cells";
 import { palette } from "./palette";
-import { constructionVoxel as timber } from "./scale";
+import { voxel } from "./scale";
 import { findSite, footprintRange, type Field, type Search } from "./sites";
 import { villageYard } from "./village";
 import { seededRandom } from "./random";
@@ -12,7 +12,7 @@ export function fenceBuilder(box: Box, elevation: Field) {
   const posts = new Map<string, { x: number; z: number; bottom: number; top: number }>();
   function bay(x: number, z: number, endX: number, endZ: number, gate = false) {
     const floor = Math.max(elevation(x, z), elevation(endX, endZ));
-    const top = floor + 3 * timber;
+    const top = floor + 3 * voxel;
     for (const [px, pz] of [
       [x, z],
       [endX, endZ],
@@ -22,28 +22,28 @@ export function fenceBuilder(box: Box, elevation: Field) {
       posts.set(key, { x: px, z: pz, bottom: elevation(px, pz), top: Math.max(existing?.top ?? top, top) });
     }
     const alongX = x !== endX;
-    const span = Math.abs(endX - x) + Math.abs(endZ - z) - timber;
+    const span = Math.abs(endX - x) + Math.abs(endZ - z) - voxel;
     const cx = (x + endX) / 2,
       cz = (z + endZ) / 2;
     // A gate's rails are half as thick, flush with one face of the posts.
-    const thickness = gate ? timber / 2 : timber;
-    const shift = gate ? timber / 4 : 0;
-    for (const offset of [timber, 2.5 * timber]) {
+    const thickness = gate ? voxel / 2 : voxel;
+    const shift = gate ? voxel / 4 : 0;
+    for (const offset of [voxel, 2.5 * voxel]) {
       box(
         alongX ? cx : cx + shift,
-        floor + offset + timber / 4,
+        floor + offset + voxel / 4,
         alongX ? cz + shift : cz,
         alongX ? span : thickness,
-        timber / 2,
+        voxel / 2,
         alongX ? thickness : span,
         palette.wood,
       );
     }
-    if (gate) box(cx, floor + 2 * timber, cz, timber, timber, timber, palette.wood);
+    if (gate) box(cx, floor + 2 * voxel, cz, voxel, voxel, voxel, palette.wood);
   }
   function finish() {
     for (const { x, z, bottom, top } of posts.values())
-      box(x, (bottom + top) / 2, z, timber, top - bottom, timber, palette.wood);
+      box(x, (bottom + top) / 2, z, voxel, top - bottom, voxel, palette.wood);
   }
   return { bay, finish };
 }

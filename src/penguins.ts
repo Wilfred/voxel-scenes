@@ -1,3 +1,4 @@
+import { voxel } from "./scale";
 import { weightedSite, type Field } from "./sites";
 import { palette } from "./palette";
 import type { Box } from "./voxels";
@@ -7,7 +8,7 @@ import type { Box } from "./voxels";
 // 1.75 metres, so the black back, white front and golden ear patches read
 // from the wallpaper camera.
 export function addPenguin(box: Box, x: number, y: number, z: number, heading = 0) {
-  const unit = 1 / 16;
+  const unit = voxel / 4;
   const cos = Math.cos(heading),
     sin = Math.sin(heading);
   const cell = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, color: number) => {

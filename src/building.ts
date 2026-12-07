@@ -1,25 +1,17 @@
 import { palette } from "./palette";
-import { constructionVoxel as masonry } from "./scale";
+import { voxel } from "./scale";
 import type { Box } from "./voxels";
 
-export function masonryCourses(box: Box) {
+export function voxelBlocks(box: Box) {
   return (x: number, y: number, z: number, w: number, h: number, d: number, color: number) => {
-    box(
-      (x + w / 2) * masonry,
-      (y + h / 2) * masonry,
-      (z + d / 2) * masonry,
-      w * masonry,
-      h * masonry,
-      d * masonry,
-      color,
-    );
+    box((x + w / 2) * voxel, (y + h / 2) * voxel, (z + d / 2) * voxel, w * voxel, h * voxel, d * voxel, color);
   };
 }
 
-// The opening replaces the outer wall course. A half-voxel reveal catches
+// The opening replaces the outer wall voxel. A half-voxel reveal catches
 // light under the head and along the jambs, even in a small facade.
 export function casement(
-  course: ReturnType<typeof masonryCourses>,
+  block: ReturnType<typeof voxelBlocks>,
   x: number,
   y: number,
   z: number,
@@ -28,20 +20,20 @@ export function casement(
   surround: number,
 ) {
   const trim = 0.5;
-  course(x, y, z, width, trim, 1, surround);
-  course(x, y + height - trim, z, width, trim, 1, surround);
+  block(x, y, z, width, trim, 1, surround);
+  block(x, y + height - trim, z, width, trim, 1, surround);
   const bottom = y + trim,
     clear = height - 2 * trim;
-  course(x, bottom, z, trim, clear, 1, surround);
-  course(x + width - trim, bottom, z, trim, clear, 1, surround);
-  course(x + trim, bottom, z, width - 2 * trim, clear, trim, palette.cottage.glass);
-  if (width >= 4) course(x + Math.floor(width - trim) / 2, bottom, z + trim, trim, clear, trim, surround);
+  block(x, bottom, z, trim, clear, 1, surround);
+  block(x + width - trim, bottom, z, trim, clear, 1, surround);
+  block(x + trim, bottom, z, width - 2 * trim, clear, trim, palette.cottage.glass);
+  if (width >= 4) block(x + Math.floor(width - trim) / 2, bottom, z + trim, trim, clear, trim, surround);
 }
 
 export type Roof = "gable" | "hip" | "saltbox";
 
 export function pitchedRoof(
-  course: ReturnType<typeof masonryCourses>,
+  block: ReturnType<typeof voxelBlocks>,
   shape: Roof,
   halfWidth: number,
   halfDepth: number,
@@ -54,13 +46,13 @@ export function pitchedRoof(
     const back = -halfDepth + (shape === "saltbox" ? Math.floor(i / 2) : i);
     const length = halfDepth - i - back;
     const width = 2 * (halfWidth - inset);
-    // Leave the gable ends in the wall material beneath the top course.
+    // Leave the gable ends in the wall material beneath the top layer.
     if (shape === "hip" || length <= 2 || i + 1 === tiers) {
-      course(-halfWidth + inset, eaves + i, back, width, 1, length, palette.cottage.tile);
+      block(-halfWidth + inset, eaves + i, back, width, 1, length, palette.cottage.tile);
     } else {
-      course(-halfWidth, eaves + i, back, width, 1, 1, palette.cottage.tile);
-      course(-halfWidth, eaves + i, back + length - 1, width, 1, 1, palette.cottage.tile);
-      course(-halfWidth + 1, eaves + i, back + 1, width - 2, 1, length - 2, endWall);
+      block(-halfWidth, eaves + i, back, width, 1, 1, palette.cottage.tile);
+      block(-halfWidth, eaves + i, back + length - 1, width, 1, 1, palette.cottage.tile);
+      block(-halfWidth + 1, eaves + i, back + 1, width - 2, 1, length - 2, endWall);
     }
   }
 }
