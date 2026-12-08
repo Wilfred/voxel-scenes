@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { buildCliff } from "./cliff";
 import { buildDesert } from "./desert";
 import { buildCoast, coastVistaRadius } from "./coast";
 import { buildHillside } from "./hillside";
@@ -162,6 +163,22 @@ export const scenes: Record<string, Scene> = {
     waterPlane: false,
     coastal: false,
     deepWater: palette.water.river,
+  },
+  cliff: {
+    name: "Cliff",
+    description:
+      "A lighthouse on a headland of banded sea cliffs, with the keeper's cottage behind it and sea stacks off the point",
+    generate: buildCliff,
+    framing: ({ focus }) => ({
+      focus,
+      thirds: true,
+      focusRadius: 16,
+      modelTarget: new THREE.Vector3(0, 3, 0),
+      modelHeight: 32,
+    }),
+    waterPlane: true,
+    coastal: true,
+    deepWater: palette.water.sea,
   },
   desert: {
     name: "Desert",

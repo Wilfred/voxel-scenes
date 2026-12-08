@@ -13,6 +13,7 @@ import { adobe } from "./desert";
 import { lightScene } from "./lighting";
 import { palette } from "./palette";
 import { firewood, footbridge, pier, shoreStairs, waypost } from "./trail-details";
+import { lighthouse } from "./lighthouse";
 import { reedbed, treeStudy, type Species } from "./trees";
 import { voxelBatch, type Box } from "./voxels";
 
@@ -215,6 +216,7 @@ function library(renderer: THREE.WebGLRenderer) {
   section("animals", "Land animals", animals);
   section("boats", "Boats", boats, false);
   section("village", "Village and orchard", village, false);
+  section("coast", "Coast", [{ name: "Lighthouse", draw: box => lighthouse(box, box) }], false);
   section("desert", "Desert", [{ name: "Adobe house", draw: adobe }], false);
   section(
     "christmas",
