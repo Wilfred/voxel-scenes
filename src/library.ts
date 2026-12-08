@@ -3,6 +3,7 @@ import { contactRays } from "./contact-rays";
 import { animals, village } from "./village";
 import { christmasTree, snowman, wreath } from "./christmas";
 import { buildOutbuilding, buildingNames } from "./outbuildings";
+import { windmill } from "./windmill";
 import * as THREE from "three";
 import { buildCottage } from "./cottage";
 import { designNames } from "./designs";
@@ -197,14 +198,13 @@ function library(renderer: THREE.WebGLRenderer) {
     "Cottages",
     designNames.cottage.map((name, i) => ({ name, draw: box => buildCottage(box, i) })),
   );
-  section(
-    "outbuildings",
-    "Working buildings",
-    (Object.keys(buildingNames) as (keyof typeof buildingNames)[]).map(kind => ({
+  section("outbuildings", "Working buildings", [
+    ...(Object.keys(buildingNames) as (keyof typeof buildingNames)[]).map(kind => ({
       name: buildingNames[kind],
-      draw: box => buildOutbuilding(box, kind),
+      draw: (box: Box) => buildOutbuilding(box, kind),
     })),
-  );
+    { name: "Tower windmill", draw: windmill },
+  ]);
   section("birds", "Water birds", [
     ...(["drake", "hen", "gull", "flying gull"] as const).map((species, i) => ({
       name: ["Mallard drake", "Mallard hen", "Seagull", "Gull in flight"][i],

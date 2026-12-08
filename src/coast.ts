@@ -17,6 +17,7 @@ import { terrainTrail } from "./trails";
 import { plantStand, treePlanter } from "./trees";
 import { appleTree, cart, cow, deer, horse, mill, sheep, villageYard } from "./village";
 import { at, voxelBatch } from "./voxels";
+import { windmill } from "./windmill";
 import { riverDepthMap } from "./water";
 
 // A vista centres on the mill and fits the land within this many terrain
@@ -206,9 +207,41 @@ export function buildCoast({ seed, model, density, designs = designsFor(seed) }:
     settled.push(farm);
   }
 
+  // A windmill takes the highest level ground within reach of the farm,
+  // where the wind blows clear over the fields.
+  const steadingSite = farm ?? { x: cabinX, z: cabinZ };
+  const windmillSite = findSite(
+    steadingSite.x - 16,
+    steadingSite.x + 16,
+    steadingSite.z - 16,
+    steadingSite.z + 12,
+    1,
+    (x, z) => {
+      if (water(x, z) < 5 || !inView(x, z, 4) || settled.some(p => Math.hypot(x - p.x, z - p.z) < 8)) return Infinity;
+      const range = footprintRange(elevation, x, z, [-1, 1], [-1, 2], (px, pz) => wet(px, pz) || !inBounds(px, pz));
+      if (!range || range.high - range.low > 0.5) return Infinity;
+      return -2 * range.high + Math.hypot(x - steadingSite.x, z - steadingSite.z) * 0.2;
+    },
+  );
+  const windmillFootprint = (x: number, z: number) =>
+    !!windmillSite && Math.abs(x - windmillSite.x) <= 1.5 && Math.abs(z - windmillSite.z) <= 1.5;
+  const windmillDoor = windmillSite && { x: windmillSite.x, z: windmillSite.z + 2 };
+  if (windmillSite) {
+    const base = footprintRange(elevation, windmillSite.x, windmillSite.z, [-1, 1], [-1, 1])!.high;
+    windmill(at(box, windmillSite.x, base, windmillSite.z));
+    settled.push(windmillSite);
+  }
+
   const trail = terrainTrail(
     elevation,
-    (x, z) => dry(x, z) && inBounds(x, z) && !millYard(x, z) && !cabinFootprint(x, z) && !farmFootprint(x, z),
+    (x, z) =>
+      dry(x, z) &&
+      inBounds(x, z) &&
+      !millYard(x, z) &&
+      !cabinFootprint(x, z) &&
+      !farmFootprint(x, z) &&
+      !windmillFootprint(x, z) &&
+      !windmillFootprint(x, z),
   );
   trail.route([
     [homeDoor.x, homeDoor.z],
@@ -222,19 +255,18 @@ export function buildCoast({ seed, model, density, designs = designsFor(seed) }:
     [west, bridgeZ],
     [millDoor.x, millDoor.z],
   ]);
-  // The farm track joins the nearest track on its own side of the river.
+  // The farm and windmill tracks each join the nearest track on their own
+  // side of the river. A building the terrain cuts off simply keeps no track.
   const side = (x: number, z: number) => Math.sign(x - riverX(z));
-  if (farm && farmDoor) {
+  for (const door of [farmDoor, windmillDoor]) {
+    if (!door) continue;
     const join = trail
       .cells()
-      .filter(p => side(p.x, p.z) === side(farmDoor.x, farmDoor.z))
-      .sort(
-        (a, b) => Math.hypot(a.x - farmDoor.x, a.z - farmDoor.z) - Math.hypot(b.x - farmDoor.x, b.z - farmDoor.z),
-      )[0];
-    // A farm the terrain cuts off simply keeps no track.
+      .filter(p => side(p.x, p.z) === side(door.x, door.z))
+      .sort((a, b) => Math.hypot(a.x - door.x, a.z - door.z) - Math.hypot(b.x - door.x, b.z - door.z))[0];
     if (join)
       trail.tryRoute([
-        [farmDoor.x, farmDoor.z],
+        [door.x, door.z],
         [join.x, join.z],
       ]);
   }
