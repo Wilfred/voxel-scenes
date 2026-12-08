@@ -118,7 +118,7 @@ export const scenes: Record<string, Scene> = {
   coast: {
     name: "Coast",
     description:
-      "A river from wooded hills past a millpond, watermill and weir, under a footbridge and out to a beach landing",
+      "A river from wooded hills past a millpond, watermill and weir, under a footbridge and out to a beach landing, with a windmill above the fields",
     generate: buildCoast,
     framing: ({ focus }) => ({
       focus,
