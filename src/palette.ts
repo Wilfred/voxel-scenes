@@ -13,7 +13,6 @@ export const palette = {
     // Glossy tropical broadleaves, between the palms and the pines.
     tropical: 0x46784a,
     tropicalTip: 0x5a8c52,
-    grass: 0x7e8c5d,
     // One grass hue, cooler and darker in hollows and warmer on crests.
     grassShades: [0x6c7f56, 0x76875a, 0x7e8c5d, 0x89935f, 0x959b63],
   },
