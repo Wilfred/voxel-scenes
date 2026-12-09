@@ -95,6 +95,20 @@ the local hour on each run. Sunrise is before 08:00, Morning is 08:00–10:59,
 Midday is 11:00–14:59, Evening is 15:00–17:59, and Sunset is from 18:00. Set
 `light=sunrise`, `morning`, `midday`, `evening` or `sunset` in the URL to pin a stop.
 
+## Phone wallpapers
+
+The site also publishes the day's default landscape at 1080 × 2400 for each
+lighting stop, rendered daily for yesterday, today and tomorrow in UTC:
+
+```
+https://www.wilfred.me.uk/voxel-scenes/wallpapers/YYYY-MM-DD/LIGHT-1080x2400.png
+```
+
+On Android, an automation app such as Tasker or MacroDroid can download the
+file for the local date and lighting stop at 00:00, 08:00, 11:00, 15:00 and
+18:00, then set it as the wallpaper. Locally, `npm run build` followed by
+`npm run phone-wallpapers` writes the files to `dist/wallpapers`.
+
 ## Lighting
 
 The Lighting slider moves through five stops from Sunrise to Sunset while keeping

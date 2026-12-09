@@ -8,11 +8,12 @@
 //   node wallpaper.mjs uninstall        remove the schedule and data directory
 import { execFileSync, execSync } from "node:child_process";
 import { constants } from "node:fs";
-import { access, copyFile, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { access, copyFile, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, delimiter, dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { daylight } from "../src/day.ts";
+import { renderWallpaper } from "./render.ts";
 
 const defaultUrl = "https://www.wilfred.me.uk/voxel-scenes/";
 const label = "uk.me.wilfred.voxel-scenes";
@@ -78,30 +79,7 @@ async function launchBrowser(chromiumPath: string | undefined) {
 async function downloadWallpaper(url: URL, directory: string, chromiumPath: string | undefined) {
   const browser = await launchBrowser(chromiumPath);
   try {
-    const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
-    page.setDefaultTimeout(300_000);
-    const response = await page.goto(url.href, { waitUntil: "domcontentloaded" });
-    if (!response?.ok()) throw new Error(`Could not load Voxel Scenes (HTTP ${response?.status()}).`);
-
-    const status = await page.locator("#status").textContent();
-    if (status?.includes("WebGL")) throw new Error(status);
-    await page.locator("#seed").filter({ hasText: /\d+$/ }).waitFor({ state: "attached" });
-
-    // The site's idle controls can be hidden by the time a headless render finishes.
-    const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#save").dispatchEvent("click")]);
-    const filename = basename(download.suggestedFilename());
-    if (!filename.endsWith(".png")) throw new Error("The site did not export a PNG.");
-
-    const path = join(directory, filename);
-    const temporaryDirectory = await mkdtemp(join(directory, ".download-"));
-    try {
-      const temporaryFile = join(temporaryDirectory, filename);
-      await download.saveAs(temporaryFile);
-      await rename(temporaryFile, path);
-      return path;
-    } finally {
-      await rm(temporaryDirectory, { recursive: true, force: true });
-    }
+    return await renderWallpaper(browser, url, directory);
   } finally {
     await browser.close();
   }

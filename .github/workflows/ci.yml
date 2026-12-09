@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Redeploy daily so the phone wallpapers cover the coming day.
+  schedule:
+    - cron: "23 0 * * *"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -23,13 +27,15 @@ jobs:
       - run: npm run check
       # The runner's Google Chrome renders each scene in software.
       - run: npm run smoke
+      - run: npm run phone-wallpapers
+        if: github.event_name != 'pull_request'
       - uses: actions/upload-pages-artifact@v4
-        if: github.event_name == 'push'
+        if: github.event_name != 'pull_request'
         with:
           path: dist
 
   deploy:
-    if: github.event_name == 'push'
+    if: github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest
     permissions:

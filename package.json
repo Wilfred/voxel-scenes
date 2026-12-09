@@ -9,6 +9,7 @@
     "wallpaper": "node scripts/wallpaper.ts",
     "check": "node scripts/check-scenes.ts",
     "smoke": "node scripts/smoke-test.ts",
+    "phone-wallpapers": "node scripts/phone-wallpapers.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
