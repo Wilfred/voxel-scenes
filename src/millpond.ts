@@ -55,15 +55,6 @@ export function buildMillpond({
   const clear = clearings();
   const millBox = at(box, millX, 0.5, wheelZ);
   mill(millBox);
-  if (season === "wreath") {
-    for (const [x, y] of [
-      [-1, 0.65],
-      [-1, 0.95],
-      [-1.15, 0.8],
-      [-0.85, 0.8],
-    ])
-      millBox(x, y, 1.3, 0.15, 0.15, 0.1, palette.green.pine);
-  }
   // Trees keep back from the mill and its wheel.
   clear.circle({ x: millX, z: wheelZ }, 5);
   const doorX = Math.round(millX - 1);

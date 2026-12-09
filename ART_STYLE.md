@@ -104,12 +104,11 @@ Sunrise can pick out a cool ridge against a
 peach horizon. Late light should catch the opposite faces.
 
 At particular times of year, let the season influence the whole landscape.
-The orchard already blossoms in spring and the mill wears a December wreath.
+The orchard already blossoms in spring.
 The Christmas cottage lies deep in snow: a half-unit of it over the fields,
 on every roof and on each tier of the firs, with a frozen pond below the door.
 Its decorated fir stands no taller than the cottage ridge, and only its lights
-and star shine unlit, so they glow at dusk. A snowman and a door wreath reward
-a closer look. Further cues are still to come: around Halloween, low light
+and star shine unlit, so they glow at dusk. A snowman rewards a closer look. Further cues are still to come: around Halloween, low light
 might throw long tree shadows across a clearing, and a pumpkin lantern might
 stand by a cottage door. Keep them small enough to belong in the scene at its
 natural scale.

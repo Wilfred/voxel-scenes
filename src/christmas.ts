@@ -6,10 +6,9 @@ const { red, gold, lights } = palette.christmas;
 
 // A decorated fir: a narrow cone of tiers, each half a voxel narrower on
 // every side than the one below, with snow on each tier's ledge, a string of
-// lights round every tier and a gold star on top. The cone is about one and
-// a half times as tall as it is wide, like a cut Nordmann fir. Lights and
-// the star go to `glow`, drawn unlit so they shine at dusk. About seven
-// metres tall, a little above the cottage ridge.
+// lights round every tier and a gold star on top. The cone is nearly twice
+// as tall as it is wide, like a cut Nordmann fir. Lights and the star go to
+// `glow`, drawn unlit so they shine at dusk. About six metres tall.
 export function christmasTree(box: Box, glow: Box) {
   const v = voxel;
   box(0, v / 2, 0, v, v, v, palette.wood);
@@ -20,7 +19,7 @@ export function christmasTree(box: Box, glow: Box) {
     box(0, y, 0, width * v, height, (width - 2) * v, colour);
     for (const side of [-1, 1]) box(0, y, (side * (width - 1) * v) / 2, (width - 2) * v, height, v, colour);
   };
-  [7, 6, 5, 4, 3, 2].forEach((width, tier) => {
+  [6, 5, 4, 3, 2].forEach((width, tier) => {
     // Each tier stands on the snow lying on the one below.
     layer(base + 0.75 * v, width, 1.5 * v, palette.green.pine);
     layer(base + 1.75 * v, width, v / 2, palette.ground.snow);

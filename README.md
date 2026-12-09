@@ -39,8 +39,7 @@ landscape, or press N or click the New button for a random seed. The `scene`,
 `framing`, `light`, `seed` and `size` URL parameters open a particular composition,
 for example `?scene=woods&framing=model&light=morning&seed=123&size=2560x1600`. In Orchard millpond, follow
 the headrace past the waterwheel to the duck pond and the cart track to the
-orchard stall. The orchard blossoms in April and May, and a small wreath hangs
-on the mill door in December.
+orchard stall. The orchard blossoms in April and May.
 
 Four short voxel rays estimate contact shade around opaque surfaces. Larger
 landscapes use coarser tracing cells. Three.js Reflector captures the landscape
