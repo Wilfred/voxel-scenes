@@ -13,8 +13,42 @@ export type Species = "pine" | "broadleaf" | "palm" | "tropical" | "shrub";
 // Saplings have their own profiles rather than scaled-down adults.
 type Tier = [number, number, number];
 type Profile = Tier[];
+type Builder = (sapling: boolean) => Part[];
+
+// Sprays of a cedar, in voxels: the centre's offset from the trunk, the
+// height of their underside, and their width and depth.
 // prettier-ignore
-const profiles: Record<"pine" | "broadleaf", [Profile, Profile][]> = {
+const sprays: [number, number, number, number, number][] = [
+  [0, 1, 4, 11, 9],
+  [1, -1, 6, 9, 9],
+  [-1, 0, 8, 9, 9],
+  [0, 0, 10, 7, 9],
+];
+function cedar(sapling: boolean): Part[] {
+  // A young cedar is a narrow cone; it spreads with age.
+  if (sapling)
+    return stack(
+      [
+        [1, 1, 1],
+        [5, 2, 5],
+        [3, 2, 3],
+        [1, 1, 1],
+      ],
+      false,
+    );
+  const parts: Part[] = [{ x: 0, y: 2, z: 0, width: 1, height: 4, depth: 1, part: "trunk" }];
+  // The shaded core fills the space between the sprays, so they read as
+  // layers of one crown rather than plates on a pole.
+  parts.push({ x: 0, y: 7, z: 0, width: 5, height: 6, depth: 5, part: "leaf", round: true });
+  sprays.forEach(([x, z, y, width, depth], i) => {
+    const top = i === sprays.length - 1;
+    parts.push({ x, y: y + 0.5, z, width, height: 1, depth, part: top ? "tip" : "leaf", round: true });
+  });
+  return parts;
+}
+
+// prettier-ignore
+const profiles: Record<"pine" | "broadleaf", ([Profile, Profile] | Builder)[]> = {
   pine: [
     // Scots pine: a long bare trunk under a high, flat-topped crown.
     [[[1,8,1],[7,1,5],[9,2,9],[7,1,7],[3,1,3]], [[1,4,1],[5,2,5],[3,1,3]]],
@@ -24,9 +58,10 @@ const profiles: Record<"pine" | "broadleaf", [Profile, Profile][]> = {
     // Highland fir: a tall, even cone in many short steps from low branches
     // to a pointed leader.
     [[[1,2,1],[7,2,7],[7,1,5],[5,2,5],[5,1,3],[3,2,3],[3,1,1],[1,2,1]], [[1,1,1],[5,2,5],[3,2,3],[1,1,1]]],
-    // Cedar: broad, flat plates spaced up a stout trunk to a flat top,
-    // wider than the tree is tall.
-    [[[1,4,1],[11,1,9],[1,2,1],[9,1,11],[1,2,1],[7,1,7]], [[1,1,1],[5,1,5],[1,1,1],[3,1,3],[1,1,1]]],
+    // Cedar: broad, flat sprays of foliage, widest at the foot of the crown
+    // and each pushed off to a different side on its own limb, around a
+    // dense, shaded core, under a flat top.
+    cedar,
   ],
   broadleaf: [
     // Woodland oak: a broad, spreading crown on a short, stout trunk.
@@ -146,7 +181,6 @@ function bananaLeaves(parts: Part[], y: number, length: number) {
   }
 }
 
-type Builder = (sapling: boolean) => Part[];
 // prettier-ignore
 const freeForms: Record<"palm" | "tropical" | "shrub", (Builder | [Profile, Profile])[]> = {
   palm: [
