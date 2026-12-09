@@ -10,6 +10,7 @@
     "check": "node scripts/check-scenes.ts",
     "smoke": "node scripts/smoke-test.ts",
     "lint": "oxlint",
+    "daily-wallpapers": "node scripts/daily-wallpapers.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
