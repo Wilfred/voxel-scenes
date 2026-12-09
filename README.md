@@ -98,6 +98,20 @@ the local hour on each run. Sunrise is before 08:00, Morning is 08:00–10:59,
 Midday is 11:00–14:59, Evening is 15:00–17:59, and Sunset is from 18:00. Set
 `light=sunrise`, `morning`, `midday`, `evening` or `sunset` in the URL to pin a stop.
 
+## Daily wallpaper images
+
+The site publishes today's default landscape (in UTC) as static PNGs for each
+lighting stop, at 1080 × 2424 (Pixel 9, portrait), 2560 × 1600 and
+1920 × 1080. A scheduled deploy renders them shortly after 00:00 UTC:
+
+```
+https://www.wilfred.me.uk/voxel-scenes/wallpapers/YYYY-MM-DD/LIGHT-SIZE.png
+```
+
+`LIGHT` is `sunrise`, `morning`, `midday`, `evening` or `sunset`, and `SIZE` is
+`1080x2424`, `2560x1600` or `1920x1080`. Locally, `npm run build` followed by
+`npm run daily-wallpapers` writes the files to `dist/wallpapers`.
+
 ## Lighting
 
 The Lighting slider moves through five stops from Sunrise to Sunset while keeping
