@@ -4,7 +4,7 @@ import { seededRandom } from "./random";
 export const designNames = {
   pine: ["Scots pine", "Black spruce", "Highland fir", "Cedar"],
   broadleaf: ["Woodland oak", "Birch", "Hornbeam", "Alder"],
-  cottage: ["Stone bothy", "Orchard house", "Net mender’s house", "Crofter’s cottage"],
+  cottage: ["Stone bothy", "Orchard house", "Net mender’s house", "Crofter’s cottage", "Farmhouse"],
   palm: ["Coconut palm", "Royal palm", "Fan palm"],
   tropical: ["Sea almond", "Banana plant", "Breadfruit"],
   shrub: ["Hazel", "Gorse", "Bramble"],

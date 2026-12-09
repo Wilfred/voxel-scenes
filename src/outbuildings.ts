@@ -1,5 +1,5 @@
 import { palette } from "./palette";
-import { casement, voxelBlocks, pitchedRoof } from "./building";
+import { pitchedRoof, range, voxelBlocks } from "./building";
 import type { Field } from "./sites";
 import { cardinal, cellKey, type Cell } from "./cells";
 import { facing, type Box } from "./voxels";
@@ -13,27 +13,37 @@ export function outbuildingsFor(density: number, kinds: Kind[], from = [1.5, 1.5
   return kinds.filter((_, i) => density >= from[i]);
 }
 
+// Each fits a 10 by 6 voxel plinth with its front face at z = 3.
 export function buildOutbuilding(box: Box, kind: Kind) {
   const block = voxelBlocks(box);
-  const { wood, ground, cottage } = palette;
-  block(-5, -4, -3, 10, 4, 6, ground.stone);
-  if (kind === "shelter") {
-    block(-5, 0, -3, 10, 4, 1, wood);
-    for (const x of [-5, 4]) block(x, 0, 2, 1, 6, 1, wood);
-    block(-4, 0, -2, 6, 1, 2, wood);
-    for (let i = 0; i < 3; i++) block(-6, 4 + i, -4 + i * 2, 12, 1, 4, cottage.tile);
+  const { wood, sawnWood, ground, cottage } = palette;
+  if (kind === "nets") {
+    // A tall, narrow loft of timber boarding on a stone sill under slate,
+    // with a loading door high in the front to hang nets from.
+    block(-4, -4, -3, 8, 4, 6, ground.stone);
+    const walling = { wall: wood, base: { height: 1, color: ground.stone }, door: { height: 4, color: sawnWood } };
+    range(block, [-4, 4], [-3, 3], 9, [{ pattern: ".DD..WW.", y: 1 }], [{ pattern: "..WW.", y: 5 }], walling);
+    block(-3, 5, 3, 2, 3, 0.5, sawnWood);
+    block(-2.5, 8, 3, 1, 0.5, 2, wood);
+    pitchedRoof(block, "gable", 5, 4, 9, 4, wood, cottage.slate);
+  } else if (kind === "store") {
+    // A long, low storehouse of rubble stone under a hipped tile roof, with
+    // wide double doors for carts.
+    block(-5, -4, -3, 10, 4, 6, ground.stone);
+    range(block, [-5, 5], [-3, 3], 5, [{ pattern: ".DDD...WW.", y: 1 }], [], { wall: ground.stone });
+    pitchedRoof(block, "hip", 6, 4, 5, 3, ground.stone, cottage.tile);
   } else {
-    const wall = kind === "store" ? ground.stone : wood;
-    block(-5, 0, -3, 10, 5, 1, wall);
-    for (const x of [-5, 4]) block(x, 0, -2, 1, 5, 4, wall);
-    block(-4, 0, -2, 8, 1, 4, ground.stone);
-    block(-5, 0, 2, 3, 5, 1, wall);
-    if (kind === "store") block(-2, 0, 2, 3, 4, 1, wood);
-    block(-2, 4, 2, 3, 1, 1, wall);
-    block(1, 0, 2, 4, 2, 1, wall);
-    casement(block, 1, 2, 2, 3, 3, wall);
-    block(4, 2, 2, 1, 3, 1, wall);
-    pitchedRoof(block, kind === "store" ? "hip" : "gable", 6, 4, 5, 4, wall);
+    // An open-fronted timber shelter under a lean-to roof of sawn planks,
+    // stacked with logs under cover.
+    block(-5, -4, -3, 10, 4, 6, ground.stone);
+    block(-5, 0, -3, 10, 6, 1, wood);
+    for (const x of [-5, 4]) {
+      block(x, 0, -2, 1, 5, 4, wood);
+      block(x, 0, 2, 1, 4, 1, wood);
+    }
+    for (let x = -4; x < 4; x += 2) block(x, 0, -2, 2, 2 - (x & 2 ? 0.5 : 0), 3, sawnWood);
+    for (let i = 0; i < 3; i++) block(-6, 4 + i, 3 - 2 * i - 1, 12, 1, 2, sawnWood);
+    block(-6, 7, -4, 12, 1, 2, sawnWood);
   }
 }
 

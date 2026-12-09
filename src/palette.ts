@@ -33,7 +33,11 @@ export const palette = {
   },
   cottage: {
     plaster: 0xb9ab92,
+    // Whitewashed walls, the brightest walling in a green landscape.
+    limewash: 0xdcd6c6,
     tile: 0x9a6a50,
+    slate: 0x5e6264,
+    thatch: 0xa88d5c,
     glass: 0x778e89,
     smoke: 0xe4ddd0,
   },
