@@ -2,6 +2,8 @@ export const palette = {
   wood: 0x766048,
   // The pale cut face of sawn and split timber.
   sawnWood: 0xa3845f,
+  // The pale bark of birch and royal palm.
+  paleBark: 0xd8d4c8,
   green: {
     pine: 0x3b6454,
     pineTip: 0x4c7762,
