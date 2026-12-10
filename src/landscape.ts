@@ -15,6 +15,8 @@ export type GenerateOptions = {
   designs?: Designs;
 };
 
+export type Turning = { part: THREE.Mesh; axis: THREE.Vector3; perMinute: number };
+
 // A walked route as surface points, for checking rises between treads.
 export type Route = { x: number; z: number; y: number }[];
 
@@ -36,8 +38,9 @@ export type Generated = {
   // Further meshes shown with the voxels and disposed with them, such as
   // a seabed or translucent foam.
   extras?: THREE.Mesh[];
-  // Extras that turn slowly about their own z axis, such as windmill sails.
-  turning?: THREE.Object3D[];
+  // Extras that turn slowly about an axis through their origin, such as
+  // windmill sails, at a speed in turns a minute.
+  turning?: Turning[];
   // Water surfaces besides the sea plane: flat levels at a height, and
   // falling sheets with their own heights.
   water?: { geometry: THREE.BufferGeometry; height?: number }[];
