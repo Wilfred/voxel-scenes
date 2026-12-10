@@ -1,6 +1,6 @@
 import { voxel } from "./scale";
 import { weightedSite, type Field } from "./sites";
-import { palette } from "./palette";
+import { assetColours, palette } from "./palette";
 import { lattice, turned, type Box } from "./voxels";
 
 // Boats are built on half-voxel cells, so a hull
@@ -50,7 +50,7 @@ export function rowingBoat(box: Box, x: number, y: number, z: number, heading = 
 // A small sailing dinghy with a single tan sail sheeted along its boom.
 export function sailingDinghy(box: Box, x: number, y: number, z: number, heading = 0) {
   const cell = hullLattice(box, x, y, z, heading);
-  hull(cell, [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 2, 2, 2, 1, 1], { hull: palette.boat.hull, trim: palette.wood });
+  hull(cell, [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 2, 2, 2, 1, 1], { hull: assetColours.boat.hull, trim: palette.wood });
   cell(1, 1, -2, 3, 2, 2, palette.sawnWood);
   cell(3, 1, -0.5, 4, 26, 0.5, palette.wood);
   cell(-8, 4, -0.5, 3, 5, 0.5, palette.wood);
@@ -58,7 +58,7 @@ export function sailingDinghy(box: Box, x: number, y: number, z: number, heading
   for (let row = 0; row < 10; row++) {
     const reach = Math.round(11 * (1 - row / 10));
     if (reach <= 0) break;
-    cell(3 - reach, 5 + row * 2, -0.25, 3, 7 + row * 2, 0.25, palette.boat.sail);
+    cell(3 - reach, 5 + row * 2, -0.25, 3, 7 + row * 2, 0.25, assetColours.boat.sail);
   }
 }
 

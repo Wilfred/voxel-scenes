@@ -25,6 +25,11 @@ const settleDelay = 4000,
   settleDuration = 900;
 // One world unit is two metres; the ground grid has one-metre squares.
 const metresPerUnit = 2;
+// A family whose smallest model is at least this fraction of its largest
+// shares one scale. Otherwise each model fills the frame by the cube root of
+// its size ratio, so smaller models stay smaller without becoming tiny.
+const sharedScaleRatio = 0.6,
+  sizeHint = 1 / 3;
 
 type Asset = { name: string; draw: (box: Box) => void };
 
@@ -69,7 +74,7 @@ function library(renderer: THREE.WebGLRenderer) {
     { rootMargin: "200px" },
   );
 
-  function section(id: string, title: string, assets: Asset[], sameScale = true) {
+  function section(id: string, title: string, assets: Asset[]) {
     const section = document.createElement("section");
     section.id = id;
     const heading = document.createElement("h2");
@@ -87,14 +92,16 @@ function library(renderer: THREE.WebGLRenderer) {
       const bounds = new THREE.Box3().setFromObject(mesh);
       return { name, mesh, bounds, sphere: bounds.getBoundingSphere(new THREE.Sphere()) };
     });
-    const familyRadius = Math.max(...models.map(model => model.sphere.radius));
+    const largest = Math.max(...models.map(model => model.sphere.radius));
+    const shared = Math.min(...models.map(model => model.sphere.radius)) >= largest * sharedScaleRatio;
 
     for (const { name, mesh, bounds, sphere } of models) {
+      const viewRadius = shared ? largest : sphere.radius * (largest / sphere.radius) ** sizeHint;
       const figure = document.createElement("figure");
       const canvas = document.createElement("canvas");
       const caption = document.createElement("figcaption");
       caption.textContent = name;
-      const ground = groundGrid(bounds, (sameScale ? familyRadius : sphere.radius) * 1.6);
+      const ground = groundGrid(bounds, viewRadius * 1.6);
       canvas.tabIndex = 0;
       canvas.setAttribute("aria-label", name);
       canvas.width = 480;
@@ -108,7 +115,7 @@ function library(renderer: THREE.WebGLRenderer) {
         settleFrame = 0,
         held = false;
       function render() {
-        const radius = (sameScale ? familyRadius : sphere.radius) * 1.04;
+        const radius = viewRadius * 1.04;
         const horizontal = Math.cos(pitch);
         camera.position
           .set(Math.sin(yaw) * horizontal, Math.sin(pitch), Math.cos(yaw) * horizontal)
@@ -214,49 +221,39 @@ function library(renderer: THREE.WebGLRenderer) {
     { name: "Mute swan", draw: swan },
   ]);
   section("animals", "Land animals", animals);
-  section("boats", "Boats", boats, false);
-  section("village", "Village and orchard", village, false);
-  section("coast", "Coast", [{ name: "Lighthouse", draw: box => lighthouse(box, box) }], false);
-  section("desert", "Desert", [{ name: "Adobe house", draw: adobe }], false);
-  section(
-    "christmas",
-    "Christmas",
-    [
-      { name: "Christmas tree", draw: box => christmasTree(box, box) },
-      { name: "Snowman", draw: snowman },
-    ],
-    false,
-  );
-  section(
-    "structures",
-    "Structures and props",
-    [
-      {
-        name: "Pasture fence and gate",
-        draw: box => {
-          const fence = fenceBuilder(box, () => 0);
-          fence.bay(-2, 0, 0, 0);
-          fence.bay(0, 0, 2, 0, true);
-          fence.finish();
-        },
+  section("boats", "Boats", boats);
+  section("village", "Village and orchard", village);
+  section("coast", "Coast", [{ name: "Lighthouse", draw: box => lighthouse(box, box) }]);
+  section("desert", "Desert", [{ name: "Adobe house", draw: adobe }]);
+  section("christmas", "Christmas", [
+    { name: "Christmas tree", draw: box => christmasTree(box, box) },
+    { name: "Snowman", draw: snowman },
+  ]);
+  section("structures", "Structures and props", [
+    {
+      name: "Pasture fence and gate",
+      draw: box => {
+        const fence = fenceBuilder(box, () => 0);
+        fence.bay(-2, 0, 0, 0);
+        fence.bay(0, 0, 2, 0, true);
+        fence.finish();
       },
-      { name: "Timber footbridge", draw: box => footbridge(box, -3, 3, 0, x => (Math.abs(x) >= 3 ? 0 : -1)) },
-      { name: "Landing pier", draw: box => pier(box, { x: 0, z: 0 }, 1, 0, () => -1) },
-      {
-        name: "Shore stairs",
-        draw: box =>
-          shoreStairs(
-            box,
-            [0, 0.5, 1, 1.5].map(x => ({ x, z: 0 })),
-            2,
-            3,
-          ),
-      },
-      { name: "Waypost", draw: box => waypost(box, 0, 0, 0) },
-      { name: "Stacked firewood", draw: box => firewood(box, 0, 0, 0) },
-    ],
-    false,
-  );
+    },
+    { name: "Timber footbridge", draw: box => footbridge(box, -3, 3, 0, x => (Math.abs(x) >= 3 ? 0 : -1)) },
+    { name: "Landing pier", draw: box => pier(box, { x: 0, z: 0 }, 1, 0, () => -1) },
+    {
+      name: "Shore stairs",
+      draw: box =>
+        shoreStairs(
+          box,
+          [0, 0.5, 1, 1.5].map(x => ({ x, z: 0 })),
+          2,
+          3,
+        ),
+    },
+    { name: "Waypost", draw: box => waypost(box, 0, 0, 0) },
+    { name: "Stacked firewood", draw: box => firewood(box, 0, 0, 0) },
+  ]);
 }
 
 // "sawnWood" becomes "Sawn wood".
@@ -269,13 +266,15 @@ function hex(colour: number) {
   return "#" + colour.toString(16).padStart(6, "0");
 }
 
-// Swatches for each material family in the shared palette.
+// Swatches for each family of main colours. Asset colours are left out.
 function paletteSection() {
   const section = document.createElement("section");
   section.id = "palette";
   const heading = document.createElement("h2");
   heading.textContent = "Colour palette";
-  section.append(heading);
+  const intro = document.createElement("p");
+  intro.textContent = "The main colours that models draw from. A few assets add small colours of their own.";
+  section.append(heading, intro);
   type Entry = number | readonly number[];
   const families = new Map<string, [string, Entry][]>();
   for (const [key, value] of Object.entries(palette)) {

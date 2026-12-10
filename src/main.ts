@@ -150,7 +150,7 @@ if (!context) {
   });
   // The buttons and mouse wheel step through these levels; pinching zooms
   // smoothly between the first and last.
-  const zoomLevels = [0.5, 0.67, 0.8, 1, 1.25, 1.5, 2, 2.5, 3, 4];
+  const zoomLevels = [0.5, 0.67, 0.8, 1, 1.25, 1.5, 2, 2.5, 3, 4, 5];
   const minZoom = zoomLevels[0];
   const maxZoom = zoomLevels[zoomLevels.length - 1];
   let zoom = 1;
@@ -160,14 +160,18 @@ if (!context) {
   // The opening view fits the scene's place in the frame, centring the whole
   // place or keeping the focus on its third, and zoom scales that.
   let fit = { zoom: 1, centerX: 0, centerY: 0 };
+  // Panning shifts the image from the fitted centre, in the same units.
+  const pan = { x: 0, y: 0 };
   function applyZoom() {
     camera.zoom = zoom * fit.zoom;
+    const centerX = fit.centerX + pan.x;
+    const centerY = fit.centerY + pan.y;
     // Move the image while keeping the viewing direction.
     camera.setViewOffset(
       aspect(),
       1,
-      (fit.centerX * camera.zoom * aspect()) / 2,
-      (-fit.centerY * camera.zoom) / 2,
+      (centerX * camera.zoom * aspect()) / 2,
+      (-centerY * camera.zoom) / 2,
       aspect(),
       1,
     );
@@ -188,8 +192,18 @@ if (!context) {
   }
   zoomIn.onclick = () => stepZoom(1);
   zoomOut.onclick = () => stepZoom(-1);
+  // Move the view by a tenth of the visible frame.
+  function panView(dx: number, dy: number) {
+    const step = 0.2 / camera.zoom;
+    pan.x += dx * step;
+    pan.y += dy * step;
+    applyZoom();
+    redraw();
+  }
+  const panKeys: Record<string, [number, number]> = { w: [0, 1], a: [-1, 0], s: [0, -1], d: [1, 0] };
   function resetView() {
     orbit.reset();
+    pan.x = pan.y = 0;
     setZoom(1);
   }
   document.querySelector<HTMLButtonElement>("#reset-camera")!.onclick = resetView;
@@ -564,10 +578,10 @@ if (!context) {
       return;
     }
     wakeControls(event);
-    if (event.defaultPrevented || event.repeat || event.isComposing || event.ctrlKey || event.altKey || event.metaKey)
-      return;
+    if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.altKey || event.metaKey) return;
     const key = event.key.toLowerCase();
-    if (key !== "n" && key !== "r") return;
+    const panKey = panKeys[key];
+    if (!panKey && (event.repeat || (key !== "n" && key !== "r"))) return;
     const focus = event.target;
     if (
       focus instanceof HTMLElement &&
@@ -575,7 +589,8 @@ if (!context) {
     )
       return;
     event.preventDefault();
-    if (key === "n") regenerate();
+    if (panKey) panView(...panKey);
+    else if (key === "n") regenerate();
     else resetView();
   });
   // A tap is a brief touch that neither turns nor pinches the scene.

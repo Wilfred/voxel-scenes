@@ -1,6 +1,6 @@
 import { voxel } from "./scale";
 import { designsFor, type Designs } from "./designs";
-import { palette } from "./palette";
+import { assetColours, palette } from "./palette";
 import { cardinal, cellKey, diagonal } from "./cells";
 import { cellNoise } from "./random";
 import type { Box } from "./voxels";
@@ -388,7 +388,7 @@ export function treePlanter(box: Box, designs: Designs, seed = 0, snow = false) 
     // Birch and royal palm have pale bark.
     const foliage =
       species === "shrub" && index === gorse
-        ? { ...colours.pine, fruit: palette.harvest.banana }
+        ? { ...colours.pine, fruit: palette.accent.yellow }
         : (species === "broadleaf" && index === birch) || (species === "palm" && index === royalPalm)
           ? { ...colours[species], trunk: palette.paleBark }
           : colours[species];
@@ -467,14 +467,14 @@ const colours: Record<Species, Record<Part["part"], number>> = {
     trunk: palette.wood,
     leaf: palette.green.palm,
     tip: palette.green.palmTip,
-    fruit: palette.harvest.coconut,
+    fruit: assetColours.harvest.coconut,
     dead: palette.sawnWood,
   },
   tropical: {
     trunk: palette.wood,
     leaf: palette.green.tropical,
     tip: palette.green.tropicalTip,
-    fruit: palette.harvest.banana,
+    fruit: palette.accent.yellow,
     dead: palette.sawnWood,
   },
   // Shrubs share the broadleaves' greens; gorse is darker, below.
@@ -482,7 +482,7 @@ const colours: Record<Species, Record<Part["part"], number>> = {
     trunk: palette.wood,
     leaf: palette.green.leaf,
     tip: palette.green.leafTip,
-    fruit: palette.harvest.banana,
+    fruit: palette.accent.yellow,
     dead: palette.sawnWood,
   },
 };

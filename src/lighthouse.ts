@@ -1,5 +1,5 @@
 import { drum, voxelBlocks } from "./building";
-import { palette as p } from "./palette";
+import { assetColours, palette as p } from "./palette";
 import type { Box } from "./voxels";
 
 // A small cliff-top lighthouse about ten metres tall: an eight-metre tower
@@ -8,7 +8,8 @@ import type { Box } from "./voxels";
 // unlit behind dark glazing bars. The door faces +z.
 export function lighthouse(box: Box, glow: Box) {
   const block = voxelBlocks(box);
-  const { band, iron, lamp } = p.lighthouse;
+  const { red: band, iron } = p.accent;
+  const { lamp } = assetColours.lights;
   block(-5, -4, -5, 10, 4, 10, p.ground.stone);
   drum(block, 0, 6, 4, p.cottage.plaster);
   drum(block, 6, 4, 3.5, p.cottage.plaster);

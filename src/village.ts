@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { voxel } from "./scale";
 import { casement, voxelBlocks, pitchedRoof } from "./building";
-import { palette as p } from "./palette";
+import { assetColours as a, palette as p } from "./palette";
 import { weightedSite, findSite, type Field } from "./sites";
 import { at, lattice, type Box } from "./voxels";
 
@@ -13,23 +13,23 @@ type Model = (box: Box) => void;
 // fifths larger than life on them.
 export const sheep: Model = box => {
   const cell = lattice(box, voxel / 4);
-  for (const x of [-6, 3]) for (const z of [-2, 1]) cell(x, 0, z, x + 2, 3, z + 1, p.animal.dark);
-  cell(-7, 3, -3, 6, 10, 3, p.animal.fleece);
-  cell(6, 4, -2, 10, 8, 2, p.animal.dark);
-  for (const z of [-3, 2]) cell(6, 7, z, 7, 8, z + 1, p.animal.dark);
+  for (const x of [-6, 3]) for (const z of [-2, 1]) cell(x, 0, z, x + 2, 3, z + 1, a.animal.dark);
+  cell(-7, 3, -3, 6, 10, 3, a.animal.fleece);
+  cell(6, 4, -2, 10, 8, 2, a.animal.dark);
+  for (const z of [-3, 2]) cell(6, 7, z, 7, 8, z + 1, a.animal.dark);
 };
 // A belted cow at life size on quarter-voxel cells: a dark body with a white
 // band round its middle, which reads across a field.
 export const cow: Model = box => {
   const cell = lattice(box, voxel / 4);
-  for (const x of [-7, 5]) for (const z of [-2, 2]) cell(x - 1, 0, z - 1, x + 1, 5, z + 1, p.animal.hide);
-  cell(-9, 5, -3, -3, 11, 3, p.animal.hide);
-  cell(-3, 5, -3, 1, 11, 3, p.animal.fleece);
-  cell(1, 5, -3, 7, 11, 3, p.animal.hide);
-  cell(7, 7, -1.5, 11, 11, 1.5, p.animal.hide);
-  cell(11, 7, -1.5, 12, 9, 1.5, p.animal.muzzle);
-  for (const z of [-1, 1]) cell(8, 11, z * 2 - 0.5, 9, 12, z * 2 + 0.5, p.animal.hide);
-  cell(-10, 6, -0.5, -9, 10, 0.5, p.animal.hide);
+  for (const x of [-7, 5]) for (const z of [-2, 2]) cell(x - 1, 0, z - 1, x + 1, 5, z + 1, a.animal.hide);
+  cell(-9, 5, -3, -3, 11, 3, a.animal.hide);
+  cell(-3, 5, -3, 1, 11, 3, a.animal.fleece);
+  cell(1, 5, -3, 7, 11, 3, a.animal.hide);
+  cell(7, 7, -1.5, 11, 11, 1.5, a.animal.hide);
+  cell(11, 7, -1.5, 12, 9, 1.5, a.animal.muzzle);
+  for (const z of [-1, 1]) cell(8, 11, z * 2 - 0.5, 9, 12, z * 2 + 0.5, a.animal.hide);
+  cell(-10, 6, -0.5, -9, 10, 0.5, a.animal.hide);
 };
 // A bay horse a little larger than life on quarter-voxel cells, like the cow,
 // in the proportions of a well-made horse: square, as tall at the withers as
@@ -43,27 +43,27 @@ export const horse: Model = box => {
   // dark hoof.
   for (const x of [-6, 4])
     for (const z of [-2, 1]) {
-      cell(x, 0, z, x + 1, 2, z + 1, p.animal.hide);
-      cell(x, 2, z, x + 1, 5, z + 1, p.animal.bay);
-      cell(x, 5, z, x + 2, 7, z + 1, p.animal.bay);
+      cell(x, 0, z, x + 1, 2, z + 1, a.animal.hide);
+      cell(x, 2, z, x + 1, 5, z + 1, a.animal.bay);
+      cell(x, 5, z, x + 2, 7, z + 1, a.animal.bay);
     }
-  cell(-7, 7, -2, 6, 13, 2, p.animal.bay);
+  cell(-7, 7, -2, 6, 13, 2, a.animal.bay);
   // The neck climbs in even steps, its crest carrying the mane.
-  cell(3, 13, -1, 8, 15, 1, p.animal.bay);
-  cell(5, 15, -1, 9, 17, 1, p.animal.bay);
-  cell(6, 17, -1, 9, 19, 1, p.animal.bay);
-  cell(2, 13, -0.5, 3, 15, 0.5, p.animal.hide);
-  cell(4, 15, -0.5, 5, 17, 0.5, p.animal.hide);
-  cell(5, 17, -0.5, 6, 19, 0.5, p.animal.hide);
-  cell(6, 19, -0.5, 7, 21, 0.5, p.animal.hide);
+  cell(3, 13, -1, 8, 15, 1, a.animal.bay);
+  cell(5, 15, -1, 9, 17, 1, a.animal.bay);
+  cell(6, 17, -1, 9, 19, 1, a.animal.bay);
+  cell(2, 13, -0.5, 3, 15, 0.5, a.animal.hide);
+  cell(4, 15, -0.5, 5, 17, 0.5, a.animal.hide);
+  cell(5, 17, -0.5, 6, 19, 0.5, a.animal.hide);
+  cell(6, 19, -0.5, 7, 21, 0.5, a.animal.hide);
   // The head runs down and forward at 45 degrees from the poll to a dark
   // nose, clear of the neck beneath the jaw.
-  cell(7, 19, -1, 10, 21, 1, p.animal.bay);
-  cell(9, 17, -1, 12, 19, 1, p.animal.bay);
-  cell(11, 15, -1, 13, 17, 1, p.animal.bay);
-  cell(13, 15, -1, 14, 17, 1, p.animal.hide);
-  cell(7, 21, -1, 8, 23, 1, p.animal.bay);
-  cell(-8, 7, -0.5, -7, 12, 0.5, p.animal.hide);
+  cell(7, 19, -1, 10, 21, 1, a.animal.bay);
+  cell(9, 17, -1, 12, 19, 1, a.animal.bay);
+  cell(11, 15, -1, 13, 17, 1, a.animal.bay);
+  cell(13, 15, -1, 14, 17, 1, a.animal.hide);
+  cell(7, 21, -1, 8, 23, 1, a.animal.bay);
+  cell(-8, 7, -0.5, -7, 12, 0.5, a.animal.hide);
 };
 // A red deer stag a little larger than life, keeping its order of size above
 // the sheep. Its body is built on half-voxel cells, so its
@@ -73,16 +73,16 @@ export const horse: Model = box => {
 // and branching antlers on quarter-voxel cells, like the cow's head.
 export const deer: Model = box => {
   const cell = lattice(box, voxel / 2);
-  for (const x of [-3, 1]) for (const z of [-1, 0.5]) cell(x, 0, z, x + 1, 3, z + 0.5, p.animal.dark);
-  cell(-4, 3, -1, 2, 5, 1, p.animal.fur);
-  cell(1, 5, -1, 2, 7, 1, p.animal.fur);
-  cell(1, 7, -1, 3, 8, 1, p.animal.fur);
+  for (const x of [-3, 1]) for (const z of [-1, 0.5]) cell(x, 0, z, x + 1, 3, z + 0.5, a.animal.dark);
+  cell(-4, 3, -1, 2, 5, 1, a.animal.fur);
+  cell(1, 5, -1, 2, 7, 1, a.animal.fur);
+  cell(1, 7, -1, 3, 8, 1, a.animal.fur);
   // Each beam rises from the crown of the head and sweeps back and out, with
   // a brow tine and a middle tine reaching forward and a forked crown.
   const fine = lattice(box, voxel / 4);
   for (const side of [-1, 1]) {
     const tine = (x0: number, y0: number, x1: number, y1: number, z0: number, z1: number) =>
-      side > 0 ? fine(x0, y0, z0, x1, y1, z1, p.animal.dark) : fine(x0, y0, -z1, x1, y1, -z0, p.animal.dark);
+      side > 0 ? fine(x0, y0, z0, x1, y1, z1, a.animal.dark) : fine(x0, y0, -z1, x1, y1, -z0, a.animal.dark);
     tine(2, 16, 3, 18, 1, 2);
     tine(1, 18, 2, 21, 2, 3);
     tine(0, 21, 1, 23, 3, 4);
@@ -99,7 +99,7 @@ export const creel: Model = box => {
   cell(-3, 0, -2, 3, 1, 2, p.wood);
   for (const x of [-3, 2]) cell(x, 1, -2, x + 1, 3, 2, p.wood);
   for (const z of [-2, 1]) cell(-2, 1, z, 2, 3, z + 1, p.wood);
-  cell(-1, 3, -2, 1, 4, 2, p.cloth.canvas);
+  cell(-1, 3, -2, 1, 4, 2, a.cloth.canvas);
 };
 
 // A two-metre handcart on quarter-voxel cells, its bed 75 centimetres
@@ -154,7 +154,7 @@ export const stall: Model = box => {
   const cell = lattice(box, voxel / 2);
   for (const x of [-7, 7]) for (const z of [-4, 3]) cell(x, 0, z, x + 1, 11, z + 1, p.wood);
   cell(-7, 4, -4, 8, 5, 4, p.wood);
-  for (let i = 0; i < 5; i++) cell(3 * i - 7, 11, -5, 3 * i - 4, 12, 5, i % 2 ? p.cloth.canvas : p.cloth.dyed);
+  for (let i = 0; i < 5; i++) cell(3 * i - 7, 11, -5, 3 * i - 4, 12, 5, i % 2 ? a.cloth.canvas : a.cloth.dyed);
 };
 
 // An orchard tree on the voxel grid: a trunk one voxel across under
@@ -172,7 +172,7 @@ export function appleTree(box: Box, blossom = false) {
     [1, 9.5, 4.5],
     [4.5, 6.5, -2],
   ])
-    box(x * v, y * v, z * v, v, v, v, blossom ? p.harvest.blossom : p.harvest.apple);
+    box(x * v, y * v, z * v, v, v, v, blossom ? a.harvest.blossom : p.accent.red);
 }
 export const mill: Model = box => {
   const block = voxelBlocks(box);

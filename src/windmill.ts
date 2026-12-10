@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { drum, voxelBlocks } from "./building";
-import { palette as p } from "./palette";
+import { assetColours as a, palette as p } from "./palette";
 import { voxel } from "./scale";
 import { at, type Box } from "./voxels";
 
@@ -54,7 +54,7 @@ export function windmillSails(box: Box) {
       if (i < 3) continue;
       for (let j = 1; j <= width; j++) {
         const edge = j === width || ((i === 3 || i === length) && j > 1);
-        block(x + j * sx - 0.5, y + j * sy - 0.5, 0, 1, 1, 0.5, edge ? p.wood : p.cloth.canvas);
+        block(x + j * sx - 0.5, y + j * sy - 0.5, 0, 1, 1, 0.5, edge ? p.wood : a.cloth.canvas);
       }
     }
   }

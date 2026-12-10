@@ -1,11 +1,12 @@
 // Generate each scene across a sweep of seeds and check properties the art
-// direction relies on. Run with `npm run check` (add `--hash` to print a
+// direction relies on, including how sparingly scenes use asset colours. Run with `npm run check` (add `--hash` to print a
 // fingerprint of every landscape, for confirming a refactor changes nothing).
 import { createHash } from "node:crypto";
+import { differenceCiede2000 } from "culori";
 import { createServer } from "vite";
 import type * as THREE from "three";
 import { terrainDensity } from "../src/density.ts";
-import { palette } from "../src/palette.ts";
+import { assetColours, palette } from "../src/palette.ts";
 import { voxel } from "../src/scale.ts";
 import type { Generated } from "../src/landscape.ts";
 
@@ -29,6 +30,34 @@ const failures: string[] = [];
 // Water may depart from the solid grid.
 const offGrid = new Map<string, string>();
 const water = new Set<number>(Object.values(palette.water));
+
+// Asset colours, other than those naming a main colour, must stand apart
+// from every main material colour; a closer one should use the main colour
+// instead. The light family colours the sky and sunlight, not models.
+// Below a CIEDE2000 difference of about 4.5 they look alike at wallpaper
+// scale. Together they may colour only a small share of a scene's blocks.
+const nearestMain = 4.5;
+const assetShare = 0.03;
+type Colours = number | readonly Colours[] | { readonly [name: string]: Colours };
+function named(colours: Colours, path: string): [string, number][] {
+  if (typeof colours === "number") return [[path, colours]];
+  return Object.entries(colours).flatMap(([key, value]) => named(value, `${path}.${key}`));
+}
+const main = named(palette, "palette");
+const mainHexes = new Set(main.map(([, colour]) => colour));
+const assetOnly = new Set<number>();
+const difference = differenceCiede2000();
+const hex = (colour: number) => "#" + colour.toString(16).padStart(6, "0");
+for (const [name, colour] of named(assetColours, "assetColours")) {
+  if (mainHexes.has(colour)) continue;
+  assetOnly.add(colour);
+  for (const [mainName, mainColour] of main) {
+    if (mainName.startsWith("palette.light.")) continue;
+    const delta = difference(hex(colour), hex(mainColour));
+    if (delta < nearestMain)
+      failures.push(`${name} ${hex(colour)} is within ${delta.toFixed(1)} of ${mainName}; use the main colour`);
+  }
+}
 
 function instances(mesh: THREE.InstancedMesh, visit: (matrix: number[], color: number) => void) {
   const matrix = new Matrix4(),
@@ -58,10 +87,12 @@ for (const { density, seeds } of sweeps) {
         }
         // Fingerprint the voxels only when asked; the check itself reads them once.
         const hash = hashOnly ? createHash("sha256") : undefined;
-        let count = 0;
+        let count = 0,
+          assetCount = 0;
         instances(landscape.mesh, (m, color) => {
           hash?.update(new Float64Array([...m, color]));
           count++;
+          if (assetOnly.has(color)) assetCount++;
           if (!m.every(Number.isFinite)) failures.push(`${label}: instance ${count} has a non-finite transform`);
           // Blocks measure whole quarter-voxels along each axis.
           for (const axis of water.has(color) ? [] : [0, 4, 8]) {
@@ -76,6 +107,8 @@ for (const { density, seeds } of sweeps) {
           console.log(label, count, hash!.digest("hex").slice(0, 16));
           continue;
         }
+        if (assetCount > assetShare * count)
+          failures.push(`${label}: asset colours cover ${((100 * assetCount) / count).toFixed(1)}% of blocks`);
         // Walkers climb at most one terrain layer between neighbouring treads.
         for (const route of landscape.routes) {
           for (let i = 1; i < route.length; i++) {
