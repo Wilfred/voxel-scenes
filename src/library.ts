@@ -1,7 +1,7 @@
 import { fenceBuilder } from "./fences";
 import { contactRays } from "./contact-rays";
 import { animals, village } from "./village";
-import { christmasTree, snowman, wreath } from "./christmas";
+import { christmasTree, snowman } from "./christmas";
 import { buildOutbuilding, buildingNames } from "./outbuildings";
 import { windmill } from "./windmill";
 import * as THREE from "three";
@@ -224,7 +224,6 @@ function library(renderer: THREE.WebGLRenderer) {
     [
       { name: "Christmas tree", draw: box => christmasTree(box, box) },
       { name: "Snowman", draw: snowman },
-      { name: "Door wreath", draw: box => wreath(box, 0, 0, 0) },
     ],
     false,
   );

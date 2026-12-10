@@ -13,27 +13,65 @@ export type Species = "pine" | "broadleaf" | "palm" | "tropical" | "shrub";
 // Saplings have their own profiles rather than scaled-down adults.
 type Tier = [number, number, number];
 type Profile = Tier[];
+type Builder = (sapling: boolean) => Part[];
+
+// Sprays of a cedar, in voxels: the centre's offset from the trunk, the
+// height of their underside, and their width and depth.
 // prettier-ignore
-const profiles: Record<"pine" | "broadleaf", [Profile, Profile][]> = {
+const sprays: [number, number, number, number, number][] = [
+  [0, 1, 4, 11, 9],
+  [1, -1, 6, 9, 9],
+  [-1, 0, 8, 9, 9],
+  [0, 0, 10, 7, 9],
+];
+function cedar(sapling: boolean): Part[] {
+  // A young cedar is a narrow cone; it spreads with age.
+  if (sapling)
+    return stack(
+      [
+        [1, 1, 1],
+        [5, 2, 5],
+        [3, 2, 3],
+        [1, 1, 1],
+      ],
+      false,
+    );
+  const parts: Part[] = [{ x: 0, y: 2, z: 0, width: 1, height: 4, depth: 1, part: "trunk" }];
+  // The shaded core fills the space between the sprays, so they read as
+  // layers of one crown rather than plates on a pole.
+  parts.push({ x: 0, y: 7, z: 0, width: 5, height: 6, depth: 5, part: "leaf", round: true });
+  sprays.forEach(([x, z, y, width, depth], i) => {
+    const top = i === sprays.length - 1;
+    parts.push({ x, y: y + 0.5, z, width, height: 1, depth, part: top ? "tip" : "leaf", round: true });
+  });
+  return parts;
+}
+
+// prettier-ignore
+const profiles: Record<"pine" | "broadleaf", ([Profile, Profile] | Builder)[]> = {
   pine: [
-    // Scots pine: a long bare trunk under a high, flattened crown.
-    [[[1,5,1],[5,2,5],[7,2,7],[3,1,3]], [[1,3,1],[5,2,5],[3,1,3]]],
-    // Black spruce: a narrow spire.
-    [[[1,2,1],[5,2,5],[3,3,3],[3,2,3],[1,3,1]], [[1,1,1],[3,2,3],[3,2,3],[1,2,1]]],
-    // Highland fir: a broad, even cone.
-    [[[1,2,1],[9,2,9],[7,2,7],[5,2,5],[3,2,3],[1,2,1]], [[1,1,1],[5,2,5],[3,2,3],[1,1,1]]],
-    // Cedar: flat layers spaced up the trunk.
-    [[[1,2,1],[9,1,9],[1,1,1],[7,1,7],[1,1,1],[5,1,5],[3,1,3]], [[1,1,1],[5,1,5],[1,1,1],[3,1,3],[1,1,1]]],
+    // Scots pine: a long bare trunk under a high, flat-topped crown.
+    [[[1,8,1],[7,1,5],[9,2,9],[7,1,7],[3,1,3]], [[1,4,1],[5,2,5],[3,1,3]]],
+    // Black spruce: a narrow spire, barely tapering, over a skirt of
+    // longer low branches.
+    [[[1,2,1],[5,3,5],[3,7,3],[1,3,1]], [[1,1,1],[3,2,3],[3,2,3],[1,2,1]]],
+    // Highland fir: a tall, even cone in many short steps from low branches
+    // to a pointed leader.
+    [[[1,2,1],[7,2,7],[7,1,5],[5,2,5],[5,1,3],[3,2,3],[3,1,1],[1,2,1]], [[1,1,1],[5,2,5],[3,2,3],[1,1,1]]],
+    // Cedar: broad, flat sprays of foliage, widest at the foot of the crown
+    // and each pushed off to a different side on its own limb, around a
+    // dense, shaded core, under a flat top.
+    cedar,
   ],
   broadleaf: [
-    // Woodland oak: a broad, rounded crown.
-    [[[1,3,1],[7,2,7],[9,3,9],[7,2,7],[3,1,3]], [[1,2,1],[5,2,5],[3,1,3]]],
-    // Birch: a tall pale trunk under a narrow oval crown.
-    [[[1,5,1],[3,2,3],[5,4,5],[3,2,3]], [[1,3,1],[3,3,3],[1,1,1]]],
+    // Woodland oak: a broad, spreading crown on a short, stout trunk.
+    [[[1,4,1],[9,1,9],[11,4,11],[9,2,9],[5,1,5]], [[1,2,1],[5,2,5],[3,1,3]]],
+    // Birch: a tall, pale trunk under a narrow oval crown.
+    [[[1,7,1],[3,2,3],[5,5,5],[3,2,3],[1,1,1]], [[1,3,1],[3,3,3],[1,1,1]]],
     // Hornbeam: a dense, upright egg on a short trunk.
-    [[[1,2,1],[5,2,5],[7,4,7],[5,3,5],[3,1,3]], [[1,1,1],[3,2,3],[5,2,5],[3,1,3]]],
-    // Alder: a narrow cone of leaves.
-    [[[1,3,1],[5,3,5],[3,3,3],[1,1,1]], [[1,2,1],[3,2,3],[3,1,3],[1,1,1]]],
+    [[[1,3,1],[7,2,7],[9,5,9],[7,2,7],[3,1,3]], [[1,1,1],[3,2,3],[5,2,5],[3,1,3]]],
+    // Alder: a narrow, conical crown on a straight trunk.
+    [[[1,4,1],[5,2,5],[7,3,7],[5,3,5],[3,2,3],[1,1,1]], [[1,2,1],[3,2,3],[3,1,3],[1,1,1]]],
   ],
 };
 
@@ -143,7 +181,6 @@ function bananaLeaves(parts: Part[], y: number, length: number) {
   }
 }
 
-type Builder = (sapling: boolean) => Part[];
 // prettier-ignore
 const freeForms: Record<"palm" | "tropical" | "shrub", (Builder | [Profile, Profile])[]> = {
   palm: [
@@ -159,7 +196,7 @@ const freeForms: Record<"palm" | "tropical" | "shrub", (Builder | [Profile, Prof
       if (!sapling) coconuts(parts, top, height);
       return parts;
     },
-    // Royal palm: a tall, straight trunk, a smooth, paler crownshaft and a
+    // Royal palm: a tall, straight, pale grey trunk, a smooth, paler crownshaft and a
     // plume of fronds that rise before they arch over. Old fronds drop
     // cleanly, so nothing hangs below the crownshaft.
     sapling => {
@@ -195,7 +232,7 @@ const freeForms: Record<"palm" | "tropical" | "shrub", (Builder | [Profile, Prof
   ],
   tropical: [
     // Sea almond: flat, widely spaced tiers like a pagoda.
-    [[[1,4,1],[9,1,9],[1,1,1],[7,1,7],[1,1,1],[5,1,5],[3,1,3]], [[1,2,1],[5,1,5],[1,1,1],[3,1,3]]],
+    [[[1,5,1],[9,1,9],[1,1,1],[7,1,7],[1,1,1],[5,1,5],[3,1,3]], [[1,2,1],[5,1,5],[1,1,1],[3,1,3]]],
     // Banana plant: a short stem below broad, arching paddle leaves.
     sapling => {
       const parts: Part[] = [];
@@ -208,9 +245,9 @@ const freeForms: Record<"palm" | "tropical" | "shrub", (Builder | [Profile, Prof
     },
     // Breadfruit: a dense, glossy dome hung with round green fruit.
     sapling => {
-      const tiers: Tier[] = sapling ? [[1,2,1],[5,2,5],[3,1,3]] : [[1,3,1],[7,1,7],[9,3,9],[7,1,7],[3,1,3]];
+      const tiers: Tier[] = sapling ? [[1,2,1],[5,2,5],[3,1,3]] : [[1,4,1],[7,1,7],[9,4,9],[7,2,7],[3,1,3]];
       const parts = stack(tiers, false);
-      if (!sapling) for (const [x, y, z] of [[5,5.5,1],[-1,6.5,5],[-5,4.5,-2],[2,5.5,-5]]) parts.push({ x, y, z, width: 1, height: 1, depth: 1, part: "fruit" });
+      if (!sapling) for (const [x, y, z] of [[5,6.5,1],[-1,7.5,5],[-5,5.5,-2],[2,7.5,-5]]) parts.push({ x, y, z, width: 1, height: 1, depth: 1, part: "fruit" });
       return parts;
     },
   ],
@@ -246,6 +283,10 @@ const freeForms: Record<"palm" | "tropical" | "shrub", (Builder | [Profile, Prof
     },
   ],
 };
+
+// The designs with pale bark, in designNames order.
+const birch = 1,
+  royalPalm = 1;
 
 // Shrub designs, in designNames order.
 const [hazel, gorse, bramble] = [0, 1, 2];
@@ -315,7 +356,8 @@ export function treePlanter(box: Box, designs: Designs, seed = 0, snow = false) 
   type CrownBox = { x: number; y: number; z: number; width: number; height: number; depth: number };
   const stands = new Map<string, CrownBox[]>();
   const adultRoots = new Set<string>();
-  const patchSize = 8;
+  // Bin roots into patches as wide as the widest crown.
+  const patchSize = 11;
   // Pines, broadleaves and palms take the seed's design unless the caller
   // names one. Tropical trees and shrubs fill different roles, so callers
   // always name them.
@@ -328,7 +370,6 @@ export function treePlanter(box: Box, designs: Designs, seed = 0, snow = false) 
     const cz = (gz + 0.5) * voxel;
 
     // A crown growing beside an established adult starts a metre higher.
-    // Bin roots into patches as wide as the widest crown to sample the stand.
     const patchX = Math.floor(gx / patchSize);
     const patchZ = Math.floor(gz / patchSize);
     let crowded = false;
@@ -344,8 +385,13 @@ export function treePlanter(box: Box, designs: Designs, seed = 0, snow = false) 
     }
     const index = design ?? (species === "tropical" || species === "shrub" ? 0 : designs[species]);
     // Gorse takes the darker pine greens, flecked with the banana's yellow.
+    // Birch and royal palm have pale bark.
     const foliage =
-      species === "shrub" && index === gorse ? { ...colours.pine, fruit: palette.harvest.banana } : colours[species];
+      species === "shrub" && index === gorse
+        ? { ...colours.pine, fruit: palette.harvest.banana }
+        : (species === "broadleaf" && index === birch) || (species === "palm" && index === royalPalm)
+          ? { ...colours[species], trunk: palette.paleBark }
+          : colours[species];
     const twist = Math.imul(gx ^ seed, 73856093) ^ Math.imul(gz, 19349663);
     const turn = (twist ^ (twist >>> 16)) & 3;
     const parts = treeParts(species, index, sapling, crowded).map(p => {

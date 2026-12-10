@@ -101,22 +101,50 @@ export const creel: Model = box => {
   cell(-1, 3, -2, 1, 4, 2, p.cloth.canvas);
 };
 
-// A two-metre handcart on quarter-voxel cells. The wheels stand clear of the
-// bed on the ground, and a pair of legs props the handles.
+// A two-metre handcart on quarter-voxel cells, its bed 75 centimetres
+// wide, on wheels 75 centimetres across set out on stub axles. It stands
+// tipped forward with its handles on the ground. The tipped bed is drawn as
+// the cells whose centres fall inside it.
 export const cart: Model = box => {
   const cell = lattice(box, voxel / 4);
-  cell(-3, 4, -4, 3, 5, 4, p.wood);
-  for (const side of [-1, 1]) {
-    const [inner, outer] = side > 0 ? [2, 3] : [-3, -2];
-    cell(inner, 5, -4, outer, 7, 4, p.wood);
-    cell(inner, 4, 4, outer, 5, 12, p.wood);
-    cell(inner, 0, 10, outer, 4, 11, p.wood);
-    const [hub, rim] = side > 0 ? [3, 4] : [-4, -3];
-    cell(hub, 0, -2, rim, 2, 2, p.wood);
-    cell(hub, 2, -4, rim, 6, 4, p.wood);
-    cell(hub, 6, -2, rim, 8, 2, p.wood);
+  // The bed, its sides and front board, and the handles, in cells, level
+  // with the axle at the origin and the handles toward +z.
+  const parts: [number, number, number, number, number, number, number?][] = [
+    [-3, 0, -5, 3, 1, 5, p.sawnWood],
+    [-3, 1, -5, -2, 2, 5],
+    [2, 1, -5, 3, 2, 5],
+    [-2, 1, -5, 2, 2, -4],
+    [-3, 0, 5, -2, 1, 12],
+    [2, 0, 5, 3, 1, 12],
+  ];
+  const axle = 3;
+  // Tip forward until the handle ends rest on the ground.
+  const tilt = Math.asin(axle / 12);
+  const cos = Math.cos(tilt),
+    sin = Math.sin(tilt);
+  for (let y = 0; y < 10; y++)
+    for (let z = -8; z < 14; z++) {
+      // Turn each cell centre back into the level cart.
+      const cy = y + 0.5 - axle,
+        cz = z + 0.5;
+      const ly = cy * cos + cz * sin,
+        lz = cz * cos - cy * sin;
+      for (const [x0, y0, z0, x1, y1, z1, colour = p.wood] of parts)
+        if (ly >= y0 && ly < y1 && lz >= z0 && lz < z1) cell(x0, y, z, x1, y + 1, z + 1, colour);
+    }
+  // Spoked wheels outside the bed, turning on the axle.
+  for (const [inner, outer] of [
+    [-5, -4],
+    [4, 5],
+  ]) {
+    cell(inner < 0 ? outer : inner - 1, axle - 1, -1, inner < 0 ? outer + 1 : inner, axle + 1, 1, p.wood);
+    for (let y = 0; y < 2 * axle; y++)
+      for (let z = -axle; z < axle; z++) {
+        const r = Math.hypot(y + 0.5 - axle, z + 0.5);
+        const spoke = y === axle - 1 || y === axle || z === -1 || z === 0;
+        if (r < axle && (r > axle - 0.75 || spoke)) cell(inner, y, z, outer, y + 1, z + 1, p.wood);
+      }
   }
-  cell(-2, 5, -4, 2, 7, -3, p.wood);
 };
 // A market stall on half-voxel cells. It stands half a cell off centre so
 // that five even stripes of the awning rest on the posts, flush with their

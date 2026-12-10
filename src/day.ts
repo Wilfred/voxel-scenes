@@ -6,12 +6,11 @@ export function dailySeed(date: Date) {
   return hash >>> 0;
 }
 
-export type Season = "blossom" | "wreath" | "harvest";
+export type Season = "blossom" | "harvest";
 
 export function orchardSeason(date: Date): Season {
   const month = date.getMonth();
   if (month === 3 || month === 4) return "blossom";
-  if (month === 11) return "wreath";
   return "harvest";
 }
 

@@ -4,22 +4,25 @@ import { lattice, type Box } from "./voxels";
 
 const { red, gold, lights } = palette.christmas;
 
-// A tall, decorated fir: even tiers tapering to a leader, snow on each tier,
-// a string of lights round every tier and a gold star on top. Lights and the
-// star go to `glow`, drawn unlit so they shine at dusk. About six metres
-// tall, as tall as the cottage ridge.
+// A decorated fir: a narrow cone of tiers, each half a voxel narrower on
+// every side than the one below, with snow on each tier's ledge, a string of
+// lights round every tier and a gold star on top. The cone is nearly twice
+// as tall as it is wide, like a cut Nordmann fir. Lights and the star go to
+// `glow`, drawn unlit so they shine at dusk. About six metres tall.
 export function christmasTree(box: Box, glow: Box) {
   const v = voxel;
-  box(0, v, 0, v, 2 * v, v, palette.wood);
-  let base = 2 * v;
-  const widths = [9, 7, 5, 3];
-  widths.forEach((width, tier) => {
-    const height = 2 * v;
-    const y = base + height / 2;
-    // Round each tier's corners by one voxel.
-    box(0, y, 0, width * v, height, (width - 2) * v, palette.green.pine);
-    box(0, y, 0, (width - 2) * v, height, width * v, palette.green.pine);
-    box(0, base + height + v / 4, 0, (width - 2) * v, v / 2, (width - 2) * v, palette.ground.snow);
+  box(0, v / 2, 0, v, v, v, palette.wood);
+  let base = v;
+  const layer = (y: number, width: number, height: number, colour: number) => {
+    // Round the corners of wide tiers by one voxel.
+    if (width < 5) return box(0, y, 0, width * v, height, width * v, colour);
+    box(0, y, 0, width * v, height, (width - 2) * v, colour);
+    for (const side of [-1, 1]) box(0, y, (side * (width - 1) * v) / 2, (width - 2) * v, height, v, colour);
+  };
+  [6, 5, 4, 3, 2].forEach((width, tier) => {
+    // Each tier stands on the snow lying on the one below.
+    layer(base + 0.75 * v, width, 1.5 * v, palette.green.pine);
+    layer(base + 1.75 * v, width, v / 2, palette.ground.snow);
     // Lights along each face, alternating colours round the tree.
     const reach = (width * v) / 2 + v / 4;
     let i = tier;
@@ -31,11 +34,11 @@ export function christmasTree(box: Box, glow: Box) {
         [0, -1],
       ]) {
         const colour = lights[i++ % lights.length];
-        const drop = (i % 2) * v;
-        glow(fx * reach + fz * along * v, y - drop, fz * reach - fx * along * v, v / 2, v / 2, v / 2, colour);
+        const drop = ((i + tier) % 2) * (v / 2);
+        glow(fx * reach + fz * along * v, base + v - drop, fz * reach - fx * along * v, v / 2, v / 2, v / 2, colour);
       }
     }
-    base += height;
+    base += 2 * v;
   });
   box(0, base + v / 2, 0, v, v, v, palette.green.pine);
   const star = base + 2 * v;
@@ -46,9 +49,9 @@ export function christmasTree(box: Box, glow: Box) {
   // quarter-voxel cells. A ribbon runs over each one from front to back.
   const cell = lattice(box, voxel / 4);
   for (const [x, z, size, wrap, ribbon] of [
-    [-7, 19, 6, red, gold],
-    [2, 21, 4, gold, red],
-    [7, 17, 5, red, gold],
+    [-7, 15, 6, red, gold],
+    [2, 17, 4, gold, red],
+    [7, 14, 5, red, gold],
   ] as const) {
     const band = x + Math.floor(size / 2) - 1;
     cell(x, 0, z, band, size, z + size, wrap);
@@ -73,13 +76,4 @@ export function snowman(box: Box) {
   for (const y of [7, 9]) cell(3, y, -1, 4, y + 1, 1, coal);
   cell(-3, 15, -3, 3, 16, 3, coal);
   cell(-2, 16, -2, 2, 18, 2, coal);
-}
-
-// A holly wreath for a door, facing +z, centred on a point of the door's
-// face: a ring of half-voxel greenery with a red bow at its foot.
-export function wreath(box: Box, x: number, y: number, z: number) {
-  const c = voxel / 2;
-  for (let i = -1; i <= 1; i++)
-    for (let j = -1; j <= 1; j++)
-      if (i || j) box(x + i * c, y + j * c, z + c / 4, c, c, c / 2, j === -1 && i === 0 ? red : palette.green.pine);
 }

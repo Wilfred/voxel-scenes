@@ -1,6 +1,7 @@
 import { voxel } from "./scale";
 import * as THREE from "three";
-import { christmasTree, snowman, wreath } from "./christmas";
+import { roofCoverings } from "./building";
+import { christmasTree, snowman } from "./christmas";
 import { buildCottage, cottageDoor } from "./cottage";
 import { designsFor } from "./designs";
 import type { GenerateOptions, Generated } from "./landscape";
@@ -19,7 +20,7 @@ import { riverDepthMap } from "./water";
 
 // A cottage in a snowbound dell at Christmas: deep snow over the fields,
 // the roofs and the firs, a frozen pond below the door, and a decorated
-// tree, a snowman and a wreath for a closer look.
+// tree and a snowman for a closer look.
 export function buildYuletide({ seed, model, density, designs = designsFor(seed) }: GenerateOptions): Generated {
   const random = seededRandom(seed);
   const relief = terrainField(seed);
@@ -64,11 +65,10 @@ export function buildYuletide({ seed, model, density, designs = designsFor(seed)
   const batch = voxelBatch();
   const { buildMesh } = batch;
   const columns = groundColumns(batch);
-  // Deep snow lies on every tiled roof, half a voxel deep over each step.
+  // Deep snow lies on every roof, half a voxel deep over each step.
   const box: Box = (x, y, z, w, h, d, color, yaw) => {
     batch.box(x, y, z, w, h, d, color, yaw);
-    if (color === palette.cottage.tile)
-      batch.box(x, y + h / 2 + voxel / 4, z, w, voxel / 2, d, palette.ground.snow, yaw);
+    if (roofCoverings.has(color)) batch.box(x, y + h / 2 + voxel / 4, z, w, voxel / 2, d, palette.ground.snow, yaw);
   };
   const glow = voxelBatch();
   const bounds = boundsAround(radiusX, radiusZ);
@@ -78,7 +78,6 @@ export function buildYuletide({ seed, model, density, designs = designsFor(seed)
   const chimney = buildCottage(at(box, cabinX, floor, cabinZ), designs.cottage).add(
     new THREE.Vector3(cabinX, floor, cabinZ),
   );
-  wreath(box, doorX, floor + 0.7, cabinZ + 1);
   clear.circle(cabin, 3.5);
 
   // A trodden path runs from the door down to the ice and out along a lane.
