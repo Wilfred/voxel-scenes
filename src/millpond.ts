@@ -33,7 +33,11 @@ export function buildMillpond({
   const radiusX = Math.ceil((model ? 32 : 86) * density),
     radiusZ = model ? Math.ceil(22 * density) : radiusX;
 
+  // The wheel turns in a pit cut beside the mill wall, deep enough to
+  // clear its paddles.
+  const wheelPit = (x: number, z: number) => Math.abs(z - wheelZ) <= 1 && x >= wheelX - 1 && x <= wheelX;
   const elevation = cachedLattice((x, z) => {
+    if (wheelPit(x, z)) return -1;
     const shoreline = Math.hypot((x - pondX) / 1.4, z - pondZ) - density * (9 + 1.2 * relief(x, z));
     // The headrace straightens at the wheel. Its tail empties into the pond.
     const bend = Math.max(0, wheelZ - 2 - z);
@@ -59,7 +63,7 @@ export function buildMillpond({
   const wheel: Turning = {
     part: pivotMesh(millWheel, new THREE.Vector3(millX, 0.5, wheelZ).add(millAxle)),
     axis: new THREE.Vector3(-1, 0, 0),
-    perMinute: 5,
+    perMinute: 1.5,
   };
   // Trees keep back from the mill and its wheel.
   clear.circle({ x: millX, z: wheelZ }, 5);

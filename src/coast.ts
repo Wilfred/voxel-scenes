@@ -141,7 +141,7 @@ export function buildCoast({ seed, model, density, designs = designsFor(seed) }:
     {
       part: pivotMesh(millWheel, new THREE.Vector3(millX, head + 0.5, millZ).add(millAxle)),
       axis: new THREE.Vector3(-1, 0, 0),
-      perMinute: 5,
+      perMinute: 1.5,
     },
   ];
   const millDoor = { x: Math.round(millX - 1), z: millZ + 2 };
@@ -241,7 +241,7 @@ export function buildCoast({ seed, model, density, designs = designsFor(seed) }:
     turning.push({
       part: pivotMesh(windmillSails, new THREE.Vector3(windmillSite.x, base, windmillSite.z).add(windmillHub)),
       axis: new THREE.Vector3(0, 0, -1),
-      perMinute: 4,
+      perMinute: 1,
     });
     settled.push(windmillSite);
   }
