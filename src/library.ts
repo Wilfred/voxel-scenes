@@ -3,6 +3,7 @@ import { contactRays } from "./contact-rays";
 import { animals, village } from "./village";
 import { christmasTree, snowman } from "./christmas";
 import { buildOutbuilding, buildingNames } from "./outbuildings";
+import { windmill } from "./windmill";
 import * as THREE from "three";
 import { buildCottage } from "./cottage";
 import { designNames } from "./designs";
@@ -13,6 +14,7 @@ import { adobe } from "./desert";
 import { lightScene } from "./lighting";
 import { palette } from "./palette";
 import { firewood, footbridge, pier, shoreStairs, waypost } from "./trail-details";
+import { lighthouse } from "./lighthouse";
 import { reedbed, treeStudy, type Species } from "./trees";
 import { voxelBatch, type Box } from "./voxels";
 
@@ -196,14 +198,13 @@ function library(renderer: THREE.WebGLRenderer) {
     "Cottages",
     designNames.cottage.map((name, i) => ({ name, draw: box => buildCottage(box, i) })),
   );
-  section(
-    "outbuildings",
-    "Working buildings",
-    (Object.keys(buildingNames) as (keyof typeof buildingNames)[]).map(kind => ({
+  section("outbuildings", "Working buildings", [
+    ...(Object.keys(buildingNames) as (keyof typeof buildingNames)[]).map(kind => ({
       name: buildingNames[kind],
-      draw: box => buildOutbuilding(box, kind),
+      draw: (box: Box) => buildOutbuilding(box, kind),
     })),
-  );
+    { name: "Tower windmill", draw: windmill },
+  ]);
   section("birds", "Water birds", [
     ...(["drake", "hen", "gull", "flying gull"] as const).map((species, i) => ({
       name: ["Mallard drake", "Mallard hen", "Seagull", "Gull in flight"][i],
@@ -215,6 +216,7 @@ function library(renderer: THREE.WebGLRenderer) {
   section("animals", "Land animals", animals);
   section("boats", "Boats", boats, false);
   section("village", "Village and orchard", village, false);
+  section("coast", "Coast", [{ name: "Lighthouse", draw: box => lighthouse(box, box) }], false);
   section("desert", "Desert", [{ name: "Adobe house", draw: adobe }], false);
   section(
     "christmas",

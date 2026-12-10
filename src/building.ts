@@ -27,6 +27,13 @@ export function eastward(block: Blocks): Blocks {
   return (u, y, v, w, h, d, c) => block(v, y, -u - w, d, h, w, c);
 }
 
+// An octagonal drum `half` voxels from its centre to each face, its
+// corners cut back by `cut` voxels.
+export function drum(block: Blocks, y: number, h: number, half: number, color: number, cut = 1) {
+  block(-half, y, -half + cut, 2 * half, h, 2 * half - 2 * cut, color);
+  block(-half + cut, y, -half, 2 * half - 2 * cut, h, 2 * half, color);
+}
+
 // The opening replaces the outer wall voxel. A half-voxel reveal catches
 // light under the head and along the jambs, even in a small facade.
 export function casement(

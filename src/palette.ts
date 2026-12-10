@@ -100,6 +100,12 @@ export const palette = {
   },
   penguin: { back: 0x2c2f31, front: 0xf1efe3, bib: 0xf1dfa6, ear: 0xe2a338, bill: 0xd9864a },
   swan: { white: 0xf1efe3, bill: 0xd9864a, knob: 0x2c2f31 },
+  // A lighthouse's painted band, the dark ironwork of its lantern and
+  // gallery, and the lamp, which shines unlit.
+  lighthouse: { band: 0xa8423a, iron: 0x4d5657, lamp: 0xfff1c9 },
+  // Sea cliffs show their rock in bands, with a pale wave-cut shelf at
+  // their foot.
+  cliff: { strata: [0x8f8a7f, 0x7d796f, 0x9c9584, 0x86827a], shelf: 0xa29d90 },
   duck: {
     breast: 0xb6ac90,
     hen: 0x957452,
