@@ -51,6 +51,8 @@ export const palette = {
     frozen: 0xa9c3c8,
     river: 0x477f82,
     froth: 0xa6c3be,
+    // Sunlight through the top of a swell crest.
+    swellCrest: 0x8fcdc6,
     foam: 0xc4d5c7,
     cutFace: 0x508782,
   },

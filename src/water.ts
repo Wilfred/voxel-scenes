@@ -217,6 +217,7 @@ export function createWater(skyMap: THREE.CubeTexture, receiveCloudShadows: (mat
         skyMap: { value: skyMap },
         ripple: surface.ripple,
         glintTint: { value: new THREE.Color(palette.light.sunGlint) },
+        swellCrest: { value: new THREE.Color(palette.water.swellCrest) },
         seabed: surface.depth,
         depthExtent: surface.depthExtent,
         deepWater: surface.deep,
@@ -267,7 +268,7 @@ export function createWater(skyMap: THREE.CubeTexture, receiveCloudShadows: (mat
       uniform sampler2D seabed, swell;
       uniform vec2 swellDirection;
       uniform float swellSize, swellExtent;
-      uniform vec3 glintTint;
+      uniform vec3 glintTint, swellCrest;
       uniform vec3 deepWater, sunlight, viewDirection;
       uniform float waveDrift, wavePhase, ripple, depthExtent;
       float hashWave(vec2 cell) {
@@ -292,6 +293,13 @@ export function createWater(skyMap: THREE.CubeTexture, receiveCloudShadows: (mat
       vec2 swellOffset(vec2 q) {
         vec2 edge = min(q, 1.0 - q);
         return texture2D(swell, q).rg * smoothstep(0.0, 0.08, min(edge.x, edge.y));
+      }
+      float valueNoise(vec2 q) {
+        vec2 cell = floor(q);
+        vec2 f = fract(q);
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hashWave(cell), hashWave(cell + vec2(1, 0)), u.x),
+                   mix(hashWave(cell + vec2(0, 1)), hashWave(cell + 1.0), u.x), u.y);
       }
       vec2 waveOctave(vec2 pos, vec2 frequency, vec2 footprint) {
         vec2 cycles = footprint * frequency;
@@ -327,21 +335,28 @@ export function createWater(skyMap: THREE.CubeTexture, receiveCloudShadows: (mat
       uv += wavePhase - vec2(waveDrift, 0.0);
       // Fade each octave before its wavelength approaches two pixels.
       vec2 footprint = fwidth(uv);
-      vec2 slope = 0.16 * spreading * waveOctave(uv, coastal ? vec2(0.7, 0.22) : vec2(0.35, 0.6), footprint)
+      vec2 slope = (coastal ? 0.12 : 0.16) * waveOctave(uv, coastal ? vec2(0.5, 0.45) : vec2(0.35, 0.6), footprint)
                  + 0.049 * waveOctave(uv + 12.1, vec2(1.1, 2.0), footprint)
                  + 0.014 * waveOctave(uv - 7.2, vec2(3.7, 8.8), footprint);
       vec2 tilt = (slope.x * wind + slope.y * across) * mix(0.10, 0.30, depthFraction);
-      // Short, broken crests catch light even where the sky reflection is uniform.
+      // Swell from the open sea: long, gently curving crests several voxels
+      // apart, each a narrow ridge between broad troughs, running in long
+      // segments that taper at their ends.
       float crest = 0.0;
       if (coastal) {
-        // A second, oblique swell travels more slowly through the wind ripples.
-        float swell = dot(uv, vec2(1.35, -0.58)) + 0.4 * waveDrift;
-        float phase = 2.6 * uv.x + 1.3 * sin(swell * 0.46) + 1.2 * sin(uv.y * 0.68);
-        float resolved = 1.0 - smoothstep(0.5, 2.4, fwidth(phase));
-        float strength = mix(0.35, 1.0, depthFraction) * spreading;
-        float overlap = 0.65 * cos(phase) + 0.35 * cos(swell);
-        crest = strength * resolved * smoothstep(0.48, 0.97, overlap);
-        tilt += strength * resolved * (0.026 * wind * sin(phase) + 0.017 * (wind - 0.43 * across) * sin(swell));
+        float bend = 0.9 * sin(uv.y * 0.11 + 1.7) + 0.5 * sin(uv.y * 0.047 - uv.x * 0.05);
+        float phase = 6.2832 * uv.x / 5.5 + bend;
+        float wave = 0.5 + 0.5 * cos(phase);
+        float resolved = 1.0 - smoothstep(0.6, 2.4, fwidth(phase));
+        float segments = smoothstep(0.3, 0.7, valueNoise(vec2(uv.y / 14.0, uv.x / 9.0) + wavePhase));
+        // Swell arrives in sets of larger waves.
+        float sets = 0.75 + 0.25 * sin(6.2832 * uv.x / 38.0 + 0.6 * bend);
+        float open = smoothstep(0.05, 0.4, depthFraction);
+        float strength = open * spreading * mix(0.2, 1.0, segments) * sets * resolved;
+        crest = strength * pow(wave, 6.0);
+        // The ridge's front face is steeper than its back.
+        float face = -sin(phase) * pow(wave, 3.0) * (sin(phase) > 0.0 ? 0.7 : 1.3);
+        tilt += 0.09 * strength * face * wind;
       }
       // Perspective views see the surface along a different ray at every point.
       vec3 eye = isOrthographic ? viewDirection : normalize(cameraPosition - waterPoint);
@@ -375,7 +390,8 @@ export function createWater(skyMap: THREE.CubeTexture, receiveCloudShadows: (mat
       diffuseColor.a = fresnel + (1.0 - fresnel) * body;
       outgoingLight = (outgoingLight * body * (1.0 - fresnel) + skyLight * fresnel + glintTint * sparkle * cloudSun)
                     / max(diffuseColor.a, 0.001);
-      outgoingLight += skyLight * (0.075 * crest * ripple);
+      // Light through the thin top of each crest tints it toward turquoise.
+      outgoingLight = mix(outgoingLight, swellCrest * (0.55 + 0.45 * skyLight), 0.25 * crest * ripple);
       #include <opaque_fragment>
     `,
           );
