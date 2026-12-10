@@ -266,13 +266,15 @@ function hex(colour: number) {
   return "#" + colour.toString(16).padStart(6, "0");
 }
 
-// Swatches for each material family in the shared palette.
+// Swatches for each family of main colours. Asset colours are left out.
 function paletteSection() {
   const section = document.createElement("section");
   section.id = "palette";
   const heading = document.createElement("h2");
   heading.textContent = "Colour palette";
-  section.append(heading);
+  const intro = document.createElement("p");
+  intro.textContent = "The main colours that models draw from. A few assets add small colours of their own.";
+  section.append(heading, intro);
   type Entry = number | readonly number[];
   const families = new Map<string, [string, Entry][]>();
   for (const [key, value] of Object.entries(palette)) {

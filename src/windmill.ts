@@ -1,5 +1,5 @@
 import { drum, voxelBlocks } from "./building";
-import { palette as p } from "./palette";
+import { assetColours as a, palette as p } from "./palette";
 import type { Box } from "./voxels";
 
 // A whitewashed tower mill about ten metres to the cap, with a timber
@@ -35,8 +35,8 @@ export function windmill(box: Box) {
       const [x, y] = [dx * i, dy * i];
       block(x - 0.5, hub - 0.5 + y, 5, 1, 1, 0.5, p.wood);
       if (i < 3) continue;
-      block(x + sx - 0.5, hub - 0.5 + y + sy, 5, 1, 1, 0.5, p.cloth.canvas);
-      block(x + 2 * sx - 0.5, hub - 0.5 + y + 2 * sy, 5, 1, 1, 0.5, i === 3 || i === 11 ? p.wood : p.cloth.canvas);
+      block(x + sx - 0.5, hub - 0.5 + y + sy, 5, 1, 1, 0.5, a.cloth.canvas);
+      block(x + 2 * sx - 0.5, hub - 0.5 + y + 2 * sy, 5, 1, 1, 0.5, i === 3 || i === 11 ? p.wood : a.cloth.canvas);
       block(x + 3 * sx - 0.5, hub - 0.5 + y + 3 * sy, 5, 1, 1, 0.5, p.wood);
     }
   }
