@@ -4,12 +4,22 @@ import { seededRandom } from "./random";
 import type { LightingPreset } from "./lighting";
 
 const skyShader = `
-  uniform vec3 horizon, zenith, glow, sun;
+  uniform vec3 horizon, zenith, glow, sun, haze;
+  uniform float lowSun;
   vec3 skyColor(vec3 d) {
     vec3 color=mix(horizon,zenith,smoothstep(0.0,0.5,d.y));
     float facing=max(dot(d,sun),0.0);
     color=mix(color,glow,0.35*pow(facing,9.0)*smoothstep(-0.01,0.02,d.y));
-    color=mix(color,glow,0.92*smoothstep(0.99980,0.99995,facing));
+    // A sun on the horizon warms the sky around it and along the skyline,
+    // and its disc pales toward white.
+    color=mix(color,glow,lowSun*0.55*pow(facing,40.0)*smoothstep(-0.03,0.02,d.y));
+    color=mix(color,glow,lowSun*0.3*exp(-abs(d.y)*30.0)*pow(facing,2.0));
+    vec3 disc=mix(glow,vec3(1.0,0.96,0.84),0.6*lowSun);
+    color=mix(color,disc,0.92*smoothstep(0.99980-lowSun*0.0001,0.99995-lowSun*0.00012,facing));
+    // Hazy land and sea run on past the landscape, matching the fog on its
+    // far edge, and the haze thins upward into the sky without a hard
+    // skyline. A low sun sinks into it.
+    color=mix(haze,color,smoothstep(-0.002,0.03,d.y));
     return color;
   }
 `;
@@ -20,9 +30,11 @@ export function createSky(renderer: THREE.WebGLRenderer) {
   const scene = new THREE.Scene();
   const uniforms = {
     horizon: { value: new THREE.Color() },
+    haze: { value: new THREE.Color() },
     zenith: { value: new THREE.Color() },
     sun: { value: new THREE.Vector3() },
     glow: { value: new THREE.Color() },
+    lowSun: { value: 0 },
   };
   const dome = new THREE.Mesh(
     new THREE.SphereGeometry(190, 32, 16),
@@ -88,15 +100,17 @@ export function createSky(renderer: THREE.WebGLRenderer) {
     shadows.update(uniforms.sun.value, shadowDensity);
     return true;
   }
-  function update(seed: number, preset: LightingPreset, horizon: number, density: number) {
-    const key = JSON.stringify([seed, preset, horizon, density]);
+  function update(seed: number, preset: LightingPreset, horizon: number, haze: number, density: number) {
+    const key = JSON.stringify([seed, preset, horizon, haze, density]);
     if (key === previous) return;
     previous = key;
     shadowDensity = density;
     const random = seededRandom(seed ^ 0x1e597c);
     uniforms.horizon.value.setHex(horizon);
+    uniforms.haze.value.setHex(haze);
     uniforms.zenith.value.setHex(preset.zenith);
     uniforms.glow.value.setHex(preset.sunlight);
+    uniforms.lowSun.value = preset.onHorizon ? 1 : 0;
     uniforms.sun.value.set(...preset.position).normalize();
     sun.position.copy(uniforms.sun.value);
     sun.color.setHex(preset.sunlight);

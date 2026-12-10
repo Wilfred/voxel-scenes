@@ -64,6 +64,9 @@ the sky distinct values so their broad shapes read clearly across the wallpaper.
   the horizon to a deeper zenith. Shallow water shows the bed through actual
   transparency, and calm water reflects the nearby banks. Keep ripples broad
   and calm at wallpaper scale.
+- At sunrise and sunset, set the sun on the vista's skyline beside the focus,
+  with a glitter path below it on open water. Light the land from where it
+  sits.
 - Keep silhouettes clear from sunrise to sunset.
 
 ## Signs of life
