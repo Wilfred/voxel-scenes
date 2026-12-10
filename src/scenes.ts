@@ -25,6 +25,9 @@ export type Framing = {
   modelTarget: THREE.Vector3;
   modelHeight: number;
   modelRise?: number;
+  // How far the vista looks down, in degrees: by default far enough to fill
+  // the frame with land and shallowly enough to show the skyline above it.
+  pitch?: number;
 };
 
 export type Scene = {
@@ -157,6 +160,8 @@ export const scenes: Record<string, Scene> = {
       focus,
       thirds: true,
       focusRadius: 16,
+      // Look down over the firs that ring the dell.
+      pitch: 18,
       modelTarget: new THREE.Vector3(-1, 3, 0),
       modelHeight: 26,
     }),

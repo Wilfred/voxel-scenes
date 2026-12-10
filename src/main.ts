@@ -2,7 +2,7 @@ import { dailySeed, daylight, daylightIndex, orchardSeason } from "./day";
 import { contactRays } from "./contact-rays";
 import { terrainDensity } from "./density";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { lightScene, lightingPresets } from "./lighting";
+import { lightScene, lightingPresets, sunToward, type LightingPreset } from "./lighting";
 import { palette } from "./palette";
 import * as THREE from "three";
 import { createWater } from "./water";
@@ -23,6 +23,9 @@ const params = new URLSearchParams(location.search);
 // at the same apparent size. It uses the model's viewing direction through a narrow lens.
 const vistaDistance = 3.1;
 const vistaFov = 36;
+// The highest the horizon may sit in a vista, in clip space. Distant land
+// reaches a little below it, leaving the sky about a fifth of the frame.
+const vistaHorizon = 0.65;
 
 // A generated landscape as the page shows it.
 type Landscape = { scene: Scene; generated: Generated; framing: Framing; water: THREE.Mesh[] };
@@ -120,6 +123,9 @@ if (!context) {
   let started = 0;
   let frame = 0;
   let cameraMoved = false;
+  // Where a sun on the horizon sits, as an azimuth like the camera's, beside
+  // the focus in the opening view.
+  let sunAzimuth = 0;
   function draw(now: number) {
     frame = 0;
     const elapsed = Math.max(0, now - started) / 1000;
@@ -265,17 +271,20 @@ if (!context) {
     const { key, label } = daylight[lightSlider.valueAsNumber];
     lightValue.textContent = label;
     lightSlider.setAttribute("aria-valuetext", label);
-    const preset = lightingPresets[key];
+    const stop: LightingPreset = lightingPresets[key];
+    const preset = stop.onHorizon ? sunToward(stop, sunAzimuth) : stop;
     const midday = key === "midday";
     const horizon = landscape?.scene.coastal && midday ? palette.light.coastalSky : preset.sky;
     const model = camera === modelCamera;
-    sky.update(seed, preset, horizon, density);
+    // A haze a little darker than the sky above it draws the skyline.
+    const haze = new THREE.Color(horizon).lerp(new THREE.Color(preset.cloudShade), 0.4).getHex();
+    sky.update(seed, preset, horizon, haze, density);
     scene.background = model ? new THREE.Color(palette.light.backdrop) : null;
     // Keep the focus crisp and let the haze close in on the far terrain.
     const reach = distance();
     scene.fog = model
       ? new THREE.FogExp2(horizon, preset.haze / density)
-      : new THREE.Fog(horizon, reach * 0.9, reach * (1 + 0.003 / preset.haze));
+      : new THREE.Fog(haze, reach * 0.9, reach * (1 + 0.003 / preset.haze));
     sun.color.setHex(preset.sunlight);
     sun.intensity = preset.sun;
     skyLight.intensity = preset.ambient;
@@ -286,6 +295,7 @@ if (!context) {
     sun.target.updateMatrixWorld();
     surface.sun.value.copy(light).normalize();
     surface.ripple.value = preset.ripple;
+    surface.glitter.value = preset.onHorizon ? 1 : 0;
     fitShadow(light.length() * density);
     renderer.shadowMap.needsUpdate = true;
   }
@@ -356,6 +366,7 @@ if (!context) {
     if (model) {
       target.copy(framing.modelTarget);
       orbit.maxPolarAngle = 1.02;
+      surface.reach.value = Infinity;
       const top = framing.modelHeight * density;
       Object.assign(modelCamera, {
         top,
@@ -368,6 +379,7 @@ if (!context) {
       offset.multiplyScalar(density);
     } else {
       const reach = distance();
+      offset.y = Math.hypot(offset.x, offset.z) * Math.tan(THREE.MathUtils.degToRad(framing.pitch ?? 13));
       const azimuth = Math.atan2(offset.x, offset.z);
       offset.setLength(reach);
       orbit.maxPolarAngle = Math.PI / 2 - THREE.MathUtils.degToRad(12);
@@ -381,7 +393,11 @@ if (!context) {
       }
       vistaCamera.aspect = aspect();
       vistaCamera.near = 0.5;
-      vistaCamera.far = reach * 8;
+      // Reach far enough for the sea to run almost to the skyline.
+      vistaCamera.far = reach * 30;
+      // Dissolve the sea before the far plane or its own edge cuts it off.
+      const seaEdge = (sea.scale.x * sea.geometry.parameters.width) / 2;
+      surface.reach.value = Math.min(vistaCamera.far * 0.95, seaEdge);
     }
     home.setFromVector3(offset);
     orbit.target.copy(target);
@@ -393,10 +409,28 @@ if (!context) {
     camera.updateProjectionMatrix();
     const vista = model ? undefined : { focus: framing.focus, radius: framing.focusRadius * density };
     fit = zoomToFit(camera, framingPoints(generated.mesh, density, vista), model || !framing.thirds);
+    if (!model) {
+      // Lower the land in the frame until the horizon leaves room for sky,
+      // as far as the focus allows.
+      const ahead = new THREE.Vector3(-offset.x, 0, -offset.z).setLength(1e4).add(camera.position);
+      const horizonY = ahead.project(camera).y;
+      const focusY = framing.focus.clone().project(camera).y;
+      if ((horizonY - fit.centerY) * fit.zoom > vistaHorizon) {
+        fit.centerY = Math.min(horizonY - vistaHorizon / fit.zoom, focusY + 0.6 / fit.zoom);
+      }
+    }
     camera.position.setFromSpherical(new THREE.Spherical(home.radius, home.phi + tilt, home.theta + yaw)).add(target);
     orbit.update();
     applyZoom();
     surface.eye.value.copy(camera.position).sub(target).normalize();
+    // Set a low sun halfway out from the centre, on the opposite side to the focus.
+    const side = framing.focus.clone().project(camera).x > 0 ? -1 : 1;
+    const toward = model
+      ? new THREE.Vector3(-offset.x, 0, -offset.z)
+          .normalize()
+          .addScaledVector(new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0), side * 0.3)
+      : new THREE.Vector3(side * 0.5, 0, 0.5).unproject(camera).sub(camera.position);
+    sunAzimuth = Math.atan2(toward.x, toward.z);
   }
   function update() {
     clearRays?.();

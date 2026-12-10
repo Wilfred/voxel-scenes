@@ -2,6 +2,13 @@ import type { daylight } from "./day";
 import * as THREE from "three";
 import { palette } from "./palette";
 
+// Turn a preset's sun to an azimuth, measured like a camera's from +z, keeping its height.
+export function sunToward(preset: LightingPreset, azimuth: number): LightingPreset {
+  const [x, y, z] = preset.position;
+  const r = Math.hypot(x, z);
+  return { ...preset, position: [Math.sin(azimuth) * r, y, Math.cos(azimuth) * r] };
+}
+
 // Light a scene with a sun and a sky, starting at the given preset.
 export function lightScene(scene: THREE.Scene, preset: LightingPreset = lightingPresets.midday) {
   const sun = new THREE.DirectionalLight(preset.sunlight, preset.sun);
@@ -12,7 +19,10 @@ export function lightScene(scene: THREE.Scene, preset: LightingPreset = lighting
 }
 
 export type LightingPreset = {
+  // The direction of the sun. A sun on the horizon is turned to face the
+  // vista camera, so its azimuth here only applies to the other stops.
   position: [number, number, number];
+  onHorizon?: boolean;
   sunlight: number;
   sun: number;
   ambient: number;
@@ -55,7 +65,8 @@ export const lightingPresets = {
     haze: 0.00275,
   },
   sunrise: {
-    position: [-50, 6, -68],
+    position: [-50, 0.7, -68],
+    onHorizon: true,
     sunlight: 0xffd2a1,
     sun: 1.75,
     ambient: 1.62,
@@ -81,7 +92,8 @@ export const lightingPresets = {
     cloudShade: 0xb0a6ac,
   },
   sunset: {
-    position: [38, 6, -70],
+    position: [38, 0.7, -70],
+    onHorizon: true,
     sunlight: 0xffbc82,
     sun: 1.78,
     ambient: 1.55,

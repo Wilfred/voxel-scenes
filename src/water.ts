@@ -33,6 +33,10 @@ export function createWater(skyMap: THREE.CubeTexture, receiveCloudShadows: (mat
     sun: { value: new THREE.Vector3() },
     eye: { value: new THREE.Vector3() },
     ripple: { value: 1 },
+    // A sun on the horizon lays a path of glints across the water toward it.
+    glitter: { value: 0 },
+    // How far the sea reaches before it dissolves into the haze at the skyline.
+    reach: { value: Infinity },
     coastal: { value: false },
     drift: { value: 0 },
     phase: { value: 0 },
@@ -59,6 +63,8 @@ export function createWater(skyMap: THREE.CubeTexture, receiveCloudShadows: (mat
       Object.assign(shader.uniforms, {
         skyMap: { value: skyMap },
         ripple: surface.ripple,
+        glitter: surface.glitter,
+        seaReach: surface.reach,
         glintTint: { value: new THREE.Color(palette.light.sunGlint) },
         seabed: surface.depth,
         depthExtent: surface.depthExtent,
@@ -106,7 +112,7 @@ export function createWater(skyMap: THREE.CubeTexture, receiveCloudShadows: (mat
       uniform sampler2D seabed;
       uniform vec3 glintTint;
       uniform vec3 deepWater, sunlight, viewDirection;
-      uniform float waveDrift, wavePhase, ripple, depthExtent;
+      uniform float waveDrift, wavePhase, ripple, depthExtent, glitter, seaReach;
       float hashWave(vec2 cell) {
         vec3 q = fract(vec3(cell.xyx) * 0.1031);
         q += dot(q, q.yzx + 33.33);
@@ -175,6 +181,29 @@ export function createWater(skyMap: THREE.CubeTexture, receiveCloudShadows: (mat
       if (abs(n.y) < 0.5) fresnel *= 0.35;
       vec3 skyLight = textureCube(skyMap, reflected).rgb;
       float sparkle = pow(max(dot(reflected, sunlight), 0.0), 90.0);
+      // Wave facets that turn a low sun toward the eye form a narrow column
+      // below it. Nearer glints need steeper facets, so the column reaches
+      // further toward the viewer on rougher water and breaks into sparkles.
+      float glints = 0.0;
+      if (glitter > 0.0) {
+        vec2 toSun = normalize(sunlight.xz);
+        float bearing = abs(dot(normalize(reflected.xz), vec2(-toSun.y, toSun.x)));
+        float rise = max(reflected.y - sunlight.y, 0.0);
+        float reach = 0.16 * ripple;
+        float scattered = smoothstep(0.0, 2.0 * reach, rise);
+        // Distant facets smaller than a pixel blend into an even shimmer.
+        vec2 facets = uv * vec2(1.5, 3.0);
+        float resolved = 1.0 - smoothstep(0.4, 1.0, max(fwidth(facets).x, fwidth(facets).y));
+        float threshold = mix(0.35, 0.9, scattered);
+        float lit = mix(1.0 - threshold, step(threshold, hashWave(floor(facets))), resolved);
+        float edge = bearing + 0.012 * resolved * (hashWave(floor(uv * vec2(0.7, 1.4)) + 5.3) - 0.5);
+        // The column fades into the haze just below the sun.
+        float fade = smoothstep(0.0, 0.035, rise);
+        // Water beyond the depth map continues its edge: open sea, or the
+        // plane hidden under the land behind a shore.
+        if (any(greaterThan(abs(p / depthExtent), vec2(0.5)))) fade *= smoothstep(0.05, 0.3, depthFraction);
+        glints = glitter * 1.2 * exp(-pow(edge / 0.018, 2.0)) * exp(-rise / reach) * lit * fade;
+      }
       #ifdef PLANAR_REFLECTION
       if (planarEnabled) {
         vec2 reflectedUv = planarPoint.xy / planarPoint.w + tilt * (0.06 * ripple);
@@ -182,6 +211,7 @@ export function createWater(skyMap: THREE.CubeTexture, receiveCloudShadows: (mat
           vec4 mirror = texture2D(planarMap, reflectedUv);
           skyLight = mirror.rgb + skyLight * (1.0 - mirror.a);
           sparkle *= 1.0 - mirror.a;
+          glints *= 1.0 - mirror.a;
         }
       }
       #endif
@@ -193,6 +223,13 @@ export function createWater(skyMap: THREE.CubeTexture, receiveCloudShadows: (mat
       outgoingLight += skyLight * (0.075 * crest * ripple);
       #include <opaque_fragment>
     `,
+          )
+          .replace(
+            "#include <fog_fragment>",
+            `#include <fog_fragment>
+      // The glints shine through the haze like the sun above them.
+      gl_FragColor.rgb += glintTint * glints * cloudSun / max(gl_FragColor.a, 0.001);
+      gl_FragColor.a *= 1.0 - smoothstep(0.4, 1.0, distance(waterPoint, cameraPosition) / seaReach);`,
           );
     };
     material.customProgramCacheKey = () => (reflector ? "water-planar" : "water-sky");
