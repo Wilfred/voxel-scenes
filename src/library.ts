@@ -3,7 +3,7 @@ import { contactRays } from "./contact-rays";
 import { animals, village } from "./village";
 import { christmasTree, snowman } from "./christmas";
 import { buildOutbuilding, buildingNames } from "./outbuildings";
-import { windmill } from "./windmill";
+import { windmillAtRest } from "./windmill";
 import * as THREE from "three";
 import { buildCottage } from "./cottage";
 import { designNames } from "./designs";
@@ -203,7 +203,7 @@ function library(renderer: THREE.WebGLRenderer) {
       name: buildingNames[kind],
       draw: (box: Box) => buildOutbuilding(box, kind),
     })),
-    { name: "Tower windmill", draw: windmill },
+    { name: "Tower windmill", draw: windmillAtRest },
   ]);
   section("birds", "Water birds", [
     ...(["drake", "hen", "gull", "flying gull"] as const).map((species, i) => ({

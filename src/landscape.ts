@@ -36,6 +36,8 @@ export type Generated = {
   // Further meshes shown with the voxels and disposed with them, such as
   // a seabed or translucent foam.
   extras?: THREE.Mesh[];
+  // Extras that turn slowly about their own z axis, such as windmill sails.
+  turning?: THREE.Object3D[];
   // Water surfaces besides the sea plane: flat levels at a height, and
   // falling sheets with their own heights.
   water?: { geometry: THREE.BufferGeometry; height?: number }[];

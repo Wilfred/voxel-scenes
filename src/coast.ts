@@ -17,7 +17,7 @@ import { terrainTrail } from "./trails";
 import { plantStand, treePlanter } from "./trees";
 import { appleTree, cart, cow, deer, horse, mill, sheep, villageYard } from "./village";
 import { at, voxelBatch } from "./voxels";
-import { windmill } from "./windmill";
+import { windmill, windmillHub, windmillSails } from "./windmill";
 import { riverDepthMap } from "./water";
 
 // A vista centres on the mill and fits the land within this many terrain
@@ -226,9 +226,14 @@ export function buildCoast({ seed, model, density, designs = designsFor(seed) }:
   const windmillFootprint = (x: number, z: number) =>
     !!windmillSite && Math.abs(x - windmillSite.x) <= 1.5 && Math.abs(z - windmillSite.z) <= 1.5;
   const windmillDoor = windmillSite && { x: windmillSite.x, z: windmillSite.z + 2 };
+  let sailMesh: THREE.Mesh | undefined;
   if (windmillSite) {
     const base = footprintRange(elevation, windmillSite.x, windmillSite.z, [-1, 1], [-1, 1])!.high;
     windmill(at(box, windmillSite.x, base, windmillSite.z));
+    const sails = voxelBatch();
+    windmillSails(sails.box);
+    sailMesh = sails.buildMesh();
+    sailMesh.position.set(windmillSite.x, base, windmillSite.z).add(windmillHub);
     settled.push(windmillSite);
   }
 
@@ -532,7 +537,8 @@ export function buildCoast({ seed, model, density, designs = designsFor(seed) }:
     mesh: buildMesh(),
     routes: trail.routes,
     chimneys,
-    extras: [foamMesh(spray)],
+    extras: [foamMesh(spray), ...(sailMesh ? [sailMesh] : [])],
+    turning: sailMesh && [sailMesh],
     // The millpond above the weir, and the face of the weir.
     water: [{ geometry: pond.geometry(), height: head }, { geometry: falling.geometry() }],
     // The mill stands at the heart of the valley, between the hills and

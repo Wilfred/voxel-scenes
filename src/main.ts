@@ -132,8 +132,11 @@ if (!context) {
     const coastal = landscape?.scene.coastal ?? false;
     surface.drift.value = coastal ? elapsed * 0.24 : 0;
     if (smoke.plume.visible) smoke.update(elapsed);
+    const turning = landscape?.generated.turning ?? [];
+    // Windmill sails turn clockwise from the front at four turns a minute.
+    for (const part of turning) part.rotation.z = (-elapsed * 4 * 2 * Math.PI) / 60;
     const cloudsMoved = sky.drift(elapsed);
-    if (cloudsMoved || coastal || smoke.plume.visible || cameraMoved) render();
+    if (cloudsMoved || coastal || smoke.plume.visible || turning.length || cameraMoved) render();
     cameraMoved = false;
     frame = requestAnimationFrame(draw);
   }

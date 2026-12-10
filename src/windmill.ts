@@ -1,29 +1,46 @@
+import * as THREE from "three";
 import { drum, voxelBlocks } from "./building";
 import { palette as p } from "./palette";
-import type { Box } from "./voxels";
+import { voxel } from "./scale";
+import { at, type Box } from "./voxels";
 
-// A whitewashed tower mill about ten metres to the cap, with a timber
-// reefing stage round its middle and four sails at rest in a cross. It faces
-// +z, with the door and the sails on that side.
+// Where the windshaft meets the sails, in front of the hub.
+const hub = 29;
+export const windmillHub = new THREE.Vector3(0, hub * voxel, 6.5 * voxel);
+
+// A whitewashed tower mill fourteen metres to the cap, standing clear of the
+// woods, with a timber reefing stage above the door. It faces +z, with the
+// door and the sails on that side. The sails are drawn apart by
+// windmillSails, so they can turn.
 export function windmill(box: Box) {
   const block = voxelBlocks(box);
-  block(-5, -4, -5, 10, 4, 10, p.ground.stone);
-  drum(block, 0, 7, 4, p.cottage.plaster);
-  drum(block, 7, 6, 3.5, p.cottage.plaster);
-  drum(block, 13, 5, 3, p.cottage.plaster);
+  block(-6, -4, -6, 12, 4, 12, p.ground.stone);
+  drum(block, 0, 10, 5.5, p.cottage.plaster);
+  drum(block, 10, 9, 5, p.cottage.plaster);
+  drum(block, 19, 9, 4.5, p.cottage.plaster);
   // The stage the miller walks round to set the sails.
-  drum(block, 7, 0.5, 5, p.wood, 2);
-  block(-1, 0, 3.5, 2, 4, 0.5, p.wood);
-  block(-1.5, 4, 3.5, 3, 0.5, 0.75, p.ground.stone);
-  block(-0.5, 10, 3, 1, 2, 0.5, p.cottage.glass);
+  drum(block, 10, 0.5, 7.5, p.wood, 2);
+  block(-1, 0, 5, 2, 4, 0.5, p.wood);
+  block(-1.5, 4, 5, 3, 0.5, 0.75, p.ground.stone);
+  block(-0.5, 14, 4.5, 1, 2, 0.5, p.cottage.glass);
+  block(-0.5, 22, 4, 1, 2, 0.5, p.cottage.glass);
   // A boat-shaped cap of tile.
-  block(-3.5, 18, -3, 7, 1, 6, p.cottage.tile);
-  block(-2.5, 19, -3.5, 5, 1, 7, p.cottage.tile);
-  block(-1.5, 20, -3, 3, 1, 6, p.cottage.tile);
-  // The windshaft carries the hub out in front of the cap. Each sail is a
-  // timber stock with a canvas panel on its trailing side, edged in timber.
-  const hub = 19;
-  block(-1, hub - 1, 3, 2, 2, 2, p.wood);
+  block(-4.5, 28, -4, 9, 1, 8, p.cottage.tile);
+  block(-3.5, 29, -4.5, 7, 1, 9, p.cottage.tile);
+  block(-2.5, 30, -4, 5, 1, 8, p.cottage.tile);
+  block(-1.5, 31, -3, 3, 1, 6, p.cottage.tile);
+  // The windshaft carries the hub out in front of the cap.
+  block(-1, hub - 1, 4.5, 2, 2, 2, p.wood);
+}
+
+// Four sails in a cross about the windshaft at the origin, in front of the
+// hub. Each sail is a timber stock with a canvas panel on its trailing side,
+// edged in timber, as the sails turn clockwise seen from the front. They
+// sweep about eighteen metres, clear of the stage.
+export function windmillSails(box: Box) {
+  const block = voxelBlocks(box);
+  const length = 17,
+    width = 4;
   for (const [dx, dy] of [
     [0, 1],
     [1, 0],
@@ -31,13 +48,20 @@ export function windmill(box: Box) {
     [-1, 0],
   ]) {
     const [sx, sy] = [-dy, dx];
-    for (let i = 1; i <= 11; i++) {
+    for (let i = 1; i <= length; i++) {
       const [x, y] = [dx * i, dy * i];
-      block(x - 0.5, hub - 0.5 + y, 5, 1, 1, 0.5, p.wood);
+      block(x - 0.5, y - 0.5, 0, 1, 1, 0.5, p.wood);
       if (i < 3) continue;
-      block(x + sx - 0.5, hub - 0.5 + y + sy, 5, 1, 1, 0.5, p.cloth.canvas);
-      block(x + 2 * sx - 0.5, hub - 0.5 + y + 2 * sy, 5, 1, 1, 0.5, i === 3 || i === 11 ? p.wood : p.cloth.canvas);
-      block(x + 3 * sx - 0.5, hub - 0.5 + y + 3 * sy, 5, 1, 1, 0.5, p.wood);
+      for (let j = 1; j <= width; j++) {
+        const edge = j === width || ((i === 3 || i === length) && j > 1);
+        block(x + j * sx - 0.5, y + j * sy - 0.5, 0, 1, 1, 0.5, edge ? p.wood : p.cloth.canvas);
+      }
     }
   }
+}
+
+// The mill with its sails at rest in a cross.
+export function windmillAtRest(box: Box) {
+  windmill(box);
+  windmillSails(at(box, windmillHub.x, windmillHub.y, windmillHub.z));
 }
