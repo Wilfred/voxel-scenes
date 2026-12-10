@@ -126,3 +126,12 @@ export function voxelBatch() {
   }
   return { box, terrainLayer, buildMesh };
 }
+
+// Build a model as its own mesh about a pivot, so it can turn there.
+export function pivotMesh(draw: (box: Box) => void, pivot: THREE.Vector3): VoxelMesh {
+  const { box, buildMesh } = voxelBatch();
+  draw(box);
+  const mesh = buildMesh();
+  mesh.position.copy(pivot);
+  return mesh;
+}

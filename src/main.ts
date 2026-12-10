@@ -132,8 +132,11 @@ if (!context) {
     const coastal = landscape?.scene.coastal ?? false;
     surface.drift.value = coastal ? elapsed * 0.24 : 0;
     if (smoke.plume.visible) smoke.update(elapsed);
+    const turning = landscape?.generated.turning ?? [];
+    for (const { part, axis, perMinute } of turning)
+      part.quaternion.setFromAxisAngle(axis, (elapsed * perMinute * 2 * Math.PI) / 60);
     const cloudsMoved = sky.drift(elapsed);
-    if (cloudsMoved || coastal || smoke.plume.visible || cameraMoved) render();
+    if (cloudsMoved || coastal || smoke.plume.visible || turning.length || cameraMoved) render();
     cameraMoved = false;
     frame = requestAnimationFrame(draw);
   }

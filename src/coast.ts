@@ -6,7 +6,7 @@ import { designNames, designsFor } from "./designs";
 import { gullsInFlight, waterfowl } from "./waterbirds";
 import { fallFoam, foamMesh, waterSheets } from "./falls";
 import { farmland, type Stock } from "./fences";
-import type { GenerateOptions, Generated } from "./landscape";
+import type { GenerateOptions, Generated, Turning } from "./landscape";
 import { placeOutbuildings } from "./outbuildings";
 import { grassShade, palette } from "./palette";
 import { cellNoise, harbourRandom, seededRandom, wildlifeRandom } from "./random";
@@ -15,9 +15,9 @@ import { boundsAround, cachedLattice, insideBounds, landColumns, nearestCell, te
 import { footbridge, pier } from "./trail-details";
 import { terrainTrail } from "./trails";
 import { plantStand, treePlanter } from "./trees";
-import { appleTree, cart, cow, deer, horse, mill, sheep, villageYard } from "./village";
-import { at, voxelBatch } from "./voxels";
-import { windmill } from "./windmill";
+import { appleTree, cart, cow, deer, horse, mill, millAxle, millWheel, sheep, villageYard } from "./village";
+import { at, pivotMesh, voxelBatch } from "./voxels";
+import { windmill, windmillHub, windmillSails } from "./windmill";
 import { riverDepthMap } from "./water";
 
 // A vista centres on the mill and fits the land within this many terrain
@@ -136,6 +136,14 @@ export function buildCoast({ seed, model, density, designs = designsFor(seed) }:
   const land = landColumns(batch, { model, bounds, seed, dry: (x, z) => dry(x, z) });
   const clear = clearings();
   mill(at(box, millX, head + 0.5, millZ));
+  // The river runs toward +z under the wheel, carrying its paddles downstream.
+  const turning: Turning[] = [
+    {
+      part: pivotMesh(millWheel, new THREE.Vector3(millX, head + 0.5, millZ).add(millAxle)),
+      axis: new THREE.Vector3(-1, 0, 0),
+      perMinute: 5,
+    },
+  ];
   const millDoor = { x: Math.round(millX - 1), z: millZ + 2 };
 
   // Cross the tidal river where it is narrow and both banks are easy to reach.
@@ -229,6 +237,12 @@ export function buildCoast({ seed, model, density, designs = designsFor(seed) }:
   if (windmillSite) {
     const base = footprintRange(elevation, windmillSite.x, windmillSite.z, [-1, 1], [-1, 1])!.high;
     windmill(at(box, windmillSite.x, base, windmillSite.z));
+    // The sails turn clockwise seen from the front.
+    turning.push({
+      part: pivotMesh(windmillSails, new THREE.Vector3(windmillSite.x, base, windmillSite.z).add(windmillHub)),
+      axis: new THREE.Vector3(0, 0, -1),
+      perMinute: 4,
+    });
     settled.push(windmillSite);
   }
 
@@ -532,7 +546,8 @@ export function buildCoast({ seed, model, density, designs = designsFor(seed) }:
     mesh: buildMesh(),
     routes: trail.routes,
     chimneys,
-    extras: [foamMesh(spray)],
+    extras: [foamMesh(spray), ...turning.map(({ part }) => part)],
+    turning,
     // The millpond above the weir, and the face of the weir.
     water: [{ geometry: pond.geometry(), height: head }, { geometry: falling.geometry() }],
     // The mill stands at the heart of the valley, between the hills and

@@ -1,3 +1,4 @@
+import * as THREE from "three";
 import { voxel } from "./scale";
 import { casement, voxelBlocks, pitchedRoof } from "./building";
 import { assetColours as a, palette as p } from "./palette";
@@ -185,14 +186,28 @@ export const mill: Model = box => {
   }
   casement(block, 1, 2, 4, 5, 3, p.cottage.plaster);
   pitchedRoof(block, "gable", 9, 6, 8, 6, p.cottage.plaster);
-  // Two timber rims joined by paddles on the stream side of the mill.
+};
+
+// The axle of the mill's water wheel, on the stream side of the mill. The
+// wheel is drawn apart by millWheel, so it can turn.
+export const millAxle = new THREE.Vector3(8 * voxel, 2.5 * voxel, 0.5 * voxel);
+
+// Two timber rims joined by paddles, about the axle at the origin along x.
+export const millWheel: Model = box => {
+  const block = voxelBlocks(box);
   for (let y = -4; y <= 4; y++)
     for (let z = -4; z <= 4; z++) {
       const r = Math.hypot(y, z);
       if (r > 4.6 || (r < 3.4 && y !== 0 && z !== 0)) continue;
-      for (const x of [8, 11]) block(x, 2 + y, z, 1, 1, 1, p.wood);
-      if (r >= 3.4 && (y + z) % 2 === 0) block(9, 2 + y, z, 2, 1, 1, p.wood);
+      for (const x of [0, 3]) block(x, y - 0.5, z - 0.5, 1, 1, 1, p.wood);
+      if (r >= 3.4 && (y + z) % 2 === 0) block(1, y - 0.5, z - 0.5, 2, 1, 1, p.wood);
     }
+};
+
+// The mill with its wheel at rest.
+export const millAtRest: Model = box => {
+  mill(box);
+  millWheel(at(box, millAxle.x, millAxle.y, millAxle.z));
 };
 
 export const animals = [
@@ -203,7 +218,7 @@ export const animals = [
 ];
 export const village = [
   { name: "Fishing creel", draw: creel },
-  { name: "Orchard mill", draw: mill },
+  { name: "Orchard mill", draw: millAtRest },
   { name: "Apple tree", draw: appleTree },
   { name: "Handcart", draw: cart },
   { name: "Produce stall", draw: stall },

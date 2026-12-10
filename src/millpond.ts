@@ -4,14 +4,14 @@ import { clearings } from "./clearings";
 import { designsFor } from "./designs";
 import { swanPair, waterfowl } from "./waterbirds";
 import { farmland } from "./fences";
-import type { GenerateOptions, Generated } from "./landscape";
+import type { GenerateOptions, Generated, Turning } from "./landscape";
 import { grassShade, palette } from "./palette";
 import { seededRandom, wildlifeRandom } from "./random";
 import { boundsAround, cachedLattice, insideBounds, landColumns, nearestCell, terrainField } from "./terrain";
 import { terrainTrail } from "./trails";
 import { plantStand, treePlanter } from "./trees";
-import { appleTree, cart, cow, horse, mill, sheep, stall, villageYard } from "./village";
-import { at, voxelBatch } from "./voxels";
+import { appleTree, cart, cow, horse, mill, millAxle, millWheel, sheep, stall, villageYard } from "./village";
+import { at, pivotMesh, voxelBatch } from "./voxels";
 import { riverDepthMap } from "./water";
 
 export function buildMillpond({
@@ -55,6 +55,12 @@ export function buildMillpond({
   const clear = clearings();
   const millBox = at(box, millX, 0.5, wheelZ);
   mill(millBox);
+  // The leat runs toward +z under the wheel, carrying its paddles downstream.
+  const wheel: Turning = {
+    part: pivotMesh(millWheel, new THREE.Vector3(millX, 0.5, wheelZ).add(millAxle)),
+    axis: new THREE.Vector3(-1, 0, 0),
+    perMinute: 5,
+  };
   // Trees keep back from the mill and its wheel.
   clear.circle({ x: millX, z: wheelZ }, 5);
   const doorX = Math.round(millX - 1);
@@ -164,6 +170,8 @@ export function buildMillpond({
     }
   return {
     mesh: buildMesh(),
+    extras: [wheel.part],
+    turning: [wheel],
     routes: trail.routes,
     focus: new THREE.Vector3(millX, 1, wheelZ),
     depth: riverDepthMap((x, z) => -elevation(x, z), 2 * Math.max(radiusX, radiusZ) + 1),
