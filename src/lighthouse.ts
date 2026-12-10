@@ -8,7 +8,7 @@ import type { Box } from "./voxels";
 // unlit behind dark glazing bars. The door faces +z.
 export function lighthouse(box: Box, glow: Box) {
   const block = voxelBlocks(box);
-  const { red: band, iron } = p.accent;
+  const { red: band, iron } = assetColours.mark;
   const { lamp } = assetColours.lights;
   block(-5, -4, -5, 10, 4, 10, p.ground.stone);
   drum(block, 0, 6, 4, p.cottage.plaster);

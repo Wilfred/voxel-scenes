@@ -1,5 +1,6 @@
 // Generate each scene across a sweep of seeds and check properties the art
-// direction relies on, including how sparingly scenes use asset colours. Run with `npm run check` (add `--hash` to print a
+// direction relies on, including that blocks take palette colours and how
+// sparingly scenes use asset colours. Run with `npm run check` (add `--hash` to print a
 // fingerprint of every landscape, for confirming a refactor changes nothing).
 import { createHash } from "node:crypto";
 import { differenceCiede2000 } from "culori";
@@ -29,6 +30,8 @@ const failures: string[] = [];
 // Blocks off the quarter-voxel grid, once for each scene, size and colour.
 // Water may depart from the solid grid.
 const offGrid = new Map<string, string>();
+// Blocks in a colour from neither palette, once for each scene and colour.
+const unlisted = new Map<string, string>();
 const water = new Set<number>(Object.values(palette.water));
 
 // Asset colours, other than those naming a main colour, must stand apart
@@ -37,7 +40,7 @@ const water = new Set<number>(Object.values(palette.water));
 // Below a CIEDE2000 difference of about 4.5 they look alike at wallpaper
 // scale. Together they may colour only a small share of a scene's blocks.
 const nearestMain = 4.5;
-const assetShare = 0.03;
+const assetShare = 0.04;
 type Colours = number | readonly Colours[] | { readonly [name: string]: Colours };
 function named(colours: Colours, path: string): [string, number][] {
   if (typeof colours === "number") return [[path, colours]];
@@ -93,6 +96,7 @@ for (const { density, seeds } of sweeps) {
           hash?.update(new Float64Array([...m, color]));
           count++;
           if (assetOnly.has(color)) assetCount++;
+          else if (!mainHexes.has(color)) unlisted.set(`${name}: ${hex(color)}`, label);
           if (!m.every(Number.isFinite)) failures.push(`${label}: instance ${count} has a non-finite transform`);
           // Blocks measure whole quarter-voxels along each axis.
           for (const axis of water.has(color) ? [] : [0, 4, 8]) {
@@ -127,6 +131,7 @@ for (const { density, seeds } of sweeps) {
 }
 await server.close();
 for (const [block, label] of offGrid) failures.push(`${label}: block off the quarter-voxel grid: ${block}`);
+for (const [block, label] of unlisted) failures.push(`${label}: block colour in neither palette: ${block}`);
 if (failures.length) {
   console.error(failures.join("\n"));
   process.exit(1);

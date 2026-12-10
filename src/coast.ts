@@ -120,15 +120,8 @@ export function buildCoast({ seed, model, density, designs = designsFor(seed) }:
   // rectangular model shows the whole landscape.
   const inView = (x: number, z: number, margin: number) =>
     model || Math.hypot(x - millX, z - millZ) <= coastVistaRadius * density - margin;
-  // The sea bed darkens from sand toward silt with depth, in a few steps.
-  const sand = new THREE.Color(palette.ground.sand),
-    silt = new THREE.Color(palette.ground.silt),
-    tint = new THREE.Color();
-  const seabed = (h: number) =>
-    tint
-      .copy(sand)
-      .lerp(silt, Math.round(Math.min(1, -h / 6) * 6) / 6)
-      .getHex();
+  // The sea bed darkens from sand toward silt with depth.
+  const seabed = (h: number) => seabedShade(Math.min(1, -h / 6));
 
   const batch = voxelBatch();
   const { box, buildMesh } = batch;

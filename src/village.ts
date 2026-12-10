@@ -172,7 +172,7 @@ export function appleTree(box: Box, blossom = false) {
     [1, 9.5, 4.5],
     [4.5, 6.5, -2],
   ])
-    box(x * v, y * v, z * v, v, v, v, blossom ? a.harvest.blossom : p.accent.red);
+    box(x * v, y * v, z * v, v, v, v, blossom ? a.harvest.blossom : p.fruit.red);
 }
 export const mill: Model = box => {
   const block = voxelBlocks(box);

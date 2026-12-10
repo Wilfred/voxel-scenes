@@ -2,7 +2,7 @@ import { assetColours, palette } from "./palette";
 import { voxel } from "./scale";
 import { lattice, type Box } from "./voxels";
 
-const { red, gold } = palette.accent;
+const { red, gold } = assetColours.mark;
 const lights = assetColours.lights.string;
 
 // A decorated fir: a narrow cone of tiers, each half a voxel narrower on
@@ -66,7 +66,7 @@ export function christmasTree(box: Box, glow: Box) {
 export function snowman(box: Box) {
   const cell = lattice(box, voxel / 4);
   const { snow } = palette.ground;
-  const { dark: coal, orange: carrot } = palette.accent;
+  const { dark: coal, orange: carrot } = assetColours.mark;
   cell(-4, 0, -4, 4, 6, 4, snow);
   cell(-3, 6, -3, 3, 10, 3, snow);
   cell(-3, 10, -3, 3, 11, 3, red);

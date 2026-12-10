@@ -7,7 +7,7 @@ import { gullsInFlight, waterfowl } from "./waterbirds";
 import { islandShape, type IslandKind } from "./islands";
 import type { GenerateOptions, Generated } from "./landscape";
 import { outbuildingsFor, placeOutbuildings } from "./outbuildings";
-import { grassShade, palette } from "./palette";
+import { grassShade, palette, seabedShade } from "./palette";
 import { penguinColony } from "./penguins";
 import { harbourRandom, seededRandom, wildlifeRandom } from "./random";
 import { findSite, reservoir } from "./sites";
@@ -167,10 +167,9 @@ export function buildIsland(
   const silt = new THREE.Color(palette.ground.silt);
   const bedColor = new THREE.Color();
   const patches = (x: number, z: number) => Math.sin(x * 0.8 + shape.phase) * Math.sin(z * 0.64 + x * 0.24);
-  function bedTint(x: number, z: number, y: number, steps = 0) {
-    const t = THREE.MathUtils.clamp(-y / 7 + patches(x, z) * 0.13, 0, 1);
-    return bedColor.copy(wetSand).lerp(silt, steps ? Math.round(t * steps) / steps : t);
-  }
+  const bedDepth = (x: number, z: number, y: number) => THREE.MathUtils.clamp(-y / 7 + patches(x, z) * 0.13, 0, 1);
+  // The smooth deep floor grades between the shallow and deep colours.
+  const floorTint = (x: number, z: number, y: number) => bedColor.copy(wetSand).lerp(silt, bedDepth(x, z, y));
   const plantTree = treePlanter(box, designs, seed, shape.polar);
 
   // Follow a walkable contour inland from the shore stairs before looking
@@ -232,7 +231,8 @@ export function buildIsland(
       if (h < 0) {
         const inside =
           !model || (Math.abs(x) + unit / 2 <= bounds.width / 2 && Math.abs(z) + unit / 2 <= bounds.depth / 2);
-        if (h >= -shelfDepth && inside) seabed(x, h - 0.75, z, unit, 1.5, unit, bedTint(x, z, h, 10).getHex());
+        if (h >= -shelfDepth && inside)
+          seabed(x, h - 0.75, z, unit, 1.5, unit, seabedShade(bedDepth(x, z, h), shape.polar));
         continue;
       }
       if (Math.abs(x) > landX || Math.abs(z) > landZ) continue;
@@ -323,7 +323,7 @@ export function buildIsland(
       outerX || outerZ ? -oceanDepth : y,
       outerZ ? (Math.sign(z) * seaExtent) / 2 : z,
     );
-    (outerX || outerZ ? silt : bedTint(x, z, Math.min(natural, -0.14))).toArray(colors, i * 3);
+    (outerX || outerZ ? silt : floorTint(x, z, Math.min(natural, -0.14))).toArray(colors, i * 3);
   }
   floorGeometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
   floorGeometry.computeVertexNormals();

@@ -19,21 +19,21 @@ export function addBird(
   }
   if (species === "flying gull") {
     // Long, narrow wings held flat, with dark tips.
-    part(0, 0, 0.75, 0.25, 0.25, palette.accent.white);
-    part(0.3125, 0.125, 0.25, 0.25, 0.25, palette.accent.white);
+    part(0, 0, 0.75, 0.25, 0.25, assetColours.mark.white);
+    part(0.3125, 0.125, 0.25, 0.25, 0.25, assetColours.mark.white);
     part(0.5, 0.125, 0.125, 0.125, 0.125, assetColours.bill);
     for (const side of [-1, 1]) {
       part(0, 0.0625, 0.375, 0.125, 0.5, assetColours.gull.wing, side * 0.375);
       part(-0.0625, 0.0625, 0.25, 0.125, 0.25, assetColours.gull.wing, side * 0.75);
-      part(-0.0625, 0.0625, 0.25, 0.125, 0.125, palette.accent.iron, side * 0.9375);
+      part(-0.0625, 0.0625, 0.25, 0.125, 0.125, assetColours.mark.iron, side * 0.9375);
     }
     return;
   }
   if (species === "gull") {
-    part(0, 0.0625, 0.75, 0.25, 0.375, palette.accent.white);
+    part(0, 0.0625, 0.75, 0.25, 0.375, assetColours.mark.white);
     part(-0.0625, 0.1875, 0.375, 0.125, 0.375, assetColours.gull.wing);
-    part(-0.3125, 0.1875, 0.125, 0.125, 0.25, palette.accent.iron);
-    part(0.25, 0.3125, 0.25, 0.25, 0.25, palette.accent.white);
+    part(-0.3125, 0.1875, 0.125, 0.125, 0.25, assetColours.mark.iron);
+    part(0.25, 0.3125, 0.25, 0.25, 0.25, assetColours.mark.white);
     part(0.4375, 0.3125, 0.125, 0.125, 0.125, assetColours.bill);
     return;
   }
@@ -107,13 +107,13 @@ export function waterfowl(
 // and its wings raised a little over its back.
 export const swan = (box: Box) => {
   const cell = lattice(box, voxel / 4);
-  cell(-6, -1, -3, 4, 3, 3, palette.accent.white);
-  cell(-7, 2, -2, -3, 4, 2, palette.accent.white);
-  cell(-8, 3, -1, -6, 5, 1, palette.accent.white);
-  cell(3, 3, -1, 5, 9, 1, palette.accent.white);
-  cell(4, 9, -1, 7, 11, 1, palette.accent.white);
-  cell(7, 9, -1, 9, 10, 1, palette.accent.orange);
-  cell(7, 10, -1, 8, 11, 1, palette.accent.dark);
+  cell(-6, -1, -3, 4, 3, 3, assetColours.mark.white);
+  cell(-7, 2, -2, -3, 4, 2, assetColours.mark.white);
+  cell(-8, 3, -1, -6, 5, 1, assetColours.mark.white);
+  cell(3, 3, -1, 5, 9, 1, assetColours.mark.white);
+  cell(4, 9, -1, 7, 11, 1, assetColours.mark.white);
+  cell(7, 9, -1, 9, 10, 1, assetColours.mark.orange);
+  cell(7, 10, -1, 8, 11, 1, assetColours.mark.dark);
 };
 
 // A pair of swans on open water within `radius` of a point, side
