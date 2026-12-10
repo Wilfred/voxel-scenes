@@ -33,7 +33,7 @@ export function buildHillside({ seed, model, density, designs = designsFor(seed)
     radiusZ = model ? Math.round(20 * density) : radius;
   const batch = voxelBatch();
   const bounds = boundsAround(radiusX, radiusZ);
-  const land = landColumns(batch, { model, bounds, seed, dry: (x, z) => bankDistance(x, z) >= 0 });
+  const land = landColumns(batch, { model, bounds });
   const { box, buildMesh } = batch;
   const plantTree = treePlanter(box, designs, seed);
   const clear = clearings();

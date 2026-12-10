@@ -8,7 +8,7 @@ import { fallFoam, foamMesh, waterSheets } from "./falls";
 import { farmland, type Stock } from "./fences";
 import type { GenerateOptions, Generated, Turning } from "./landscape";
 import { placeOutbuildings } from "./outbuildings";
-import { grassShade, palette } from "./palette";
+import { grassShade, palette, seabedShade } from "./palette";
 import { cellNoise, harbourRandom, seededRandom, wildlifeRandom } from "./random";
 import { bankApproach, findSite, footprintRange, reservoir, riverBanks, terraceCost, weightedSite } from "./sites";
 import { boundsAround, cachedLattice, insideBounds, landColumns, nearestCell, terrainField } from "./terrain";
@@ -133,7 +133,7 @@ export function buildCoast({ seed, model, density, designs = designsFor(seed) }:
   const batch = voxelBatch();
   const { box, buildMesh } = batch;
   const bounds = boundsAround(radiusX, radiusZ);
-  const land = landColumns(batch, { model, bounds, seed, dry: (x, z) => dry(x, z) });
+  const land = landColumns(batch, { model, bounds });
   const clear = clearings();
   mill(at(box, millX, head + 0.5, millZ));
   // The river runs toward +z under the wheel, carrying its paddles downstream.
@@ -516,17 +516,7 @@ export function buildCoast({ seed, model, density, designs = designsFor(seed) }:
               ? palette.ground.sand
               : grassShade((h - lift(z)) / 14 + 0.25 * relief(x - 29, z + 47));
       const top = isWet ? surface(x, z) : h;
-      // Reeds grow in the fresh shallows beside the bank, clear of the
-      // mill, its weir and the bridge, but not in the sea.
-      land.cell(x, z, h, color, {
-        water: isWet ? top : undefined,
-        reeds:
-          seaward(x, z) > 2 &&
-          !wheelPit(x, z) &&
-          Math.hypot(x - millX, z - millZ) > 5 &&
-          Math.abs(z - weirZ) > 1 &&
-          Math.abs(z - bridgeZ) > 2,
-      });
+      land.cell(x, z, h, color, { water: isWet ? top : undefined });
       if (isWet && top > 0) {
         pond.tile(x, z);
         if (z + 1 === weirZ && wet(x, z + 1)) {

@@ -55,7 +55,7 @@ export function buildMillpond({
   const batch = voxelBatch();
   const { box, buildMesh } = batch;
   const bounds = boundsAround(radiusX, radiusZ);
-  const land = landColumns(batch, { model, bounds, seed, dry: (x, z) => elevation(x, z) > 0 });
+  const land = landColumns(batch, { model, bounds });
   const clear = clearings();
   const millBox = at(box, millX, 0.5, wheelZ);
   mill(millBox);
@@ -164,11 +164,7 @@ export function buildMillpond({
       const path = trail.height(x, z),
         h = path ?? elevation(x, z);
       const bank = h < 0 ? palette.ground.riverbed : grassShade(h / 12 + 0.25 * relief(x - 29, z + 47));
-      // Reeds grow in the shallows beside the bank, clear of the mill and its wheel.
-      land.cell(x, z, h, path === undefined ? bank : palette.ground.path, {
-        water: h < 0 ? 0 : undefined,
-        reeds: Math.hypot(x - millX, z - wheelZ) > 5,
-      });
+      land.cell(x, z, h, path === undefined ? bank : palette.ground.path, { water: h < 0 ? 0 : undefined });
       if (h <= 0 || !insideBounds(bounds, x, z, 1.5) || clear.covers(x, z)) continue;
       plantStand(plant, x, h, z, relief(x + 41, z - 67), random(), 0.4, () => random() < 0.23);
     }

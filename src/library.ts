@@ -15,7 +15,7 @@ import { lightScene } from "./lighting";
 import { palette } from "./palette";
 import { firewood, footbridge, pier, shoreStairs, waypost } from "./trail-details";
 import { lighthouse } from "./lighthouse";
-import { reedbed, treeStudy, type Species } from "./trees";
+import { treeStudy, type Species } from "./trees";
 import { voxelBatch, type Box } from "./voxels";
 
 const defaultYaw = 0.5,
@@ -199,7 +199,6 @@ function library(renderer: THREE.WebGLRenderer) {
   section("palms", "Palms", trees("palm"));
   section("tropical", "Tropical trees", trees("tropical"));
   section("shrubs", "Shrubs", trees("shrub"));
-  section("water-plants", "Water plants", [{ name: "Reed clump", draw: box => reedbed(box, 0, 0, -0.5, 0, 0, 1) }]);
   section(
     "cottages",
     "Cottages",

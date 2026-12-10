@@ -1,9 +1,7 @@
 import { SimplexNoise } from "three/addons/math/SimplexNoise.js";
 import { palette } from "./palette";
 import { seededRandom } from "./random";
-import { besideAny } from "./cells";
 import type { Field } from "./sites";
-import { reedbed } from "./trees";
 import type { voxelBatch } from "./voxels";
 
 // Sample in world coordinates so revealing more terrain also reveals new hills.
@@ -93,17 +91,11 @@ export function groundColumns({ box, terrainLayer }: ReturnType<typeof voxelBatc
   };
 }
 
-// Draw land one cell at a time: its ground column, the water a rectangular
-// model's edge cuts through, and reeds in the fresh shallows beside dry
-// ground where the scene allows them. `dry` tells whether a cell is dry land.
+// Draw land one cell at a time: its ground column and the water a
+// rectangular model's edge cuts through.
 export function landColumns(
   batch: ReturnType<typeof voxelBatch>,
-  {
-    model,
-    bounds,
-    seed,
-    dry,
-  }: { model: boolean; bounds: Bounds; seed: number; dry: (x: number, z: number) => boolean },
+  { model, bounds }: { model: boolean; bounds: Bounds },
 ) {
   const columns = groundColumns(batch);
   return {
@@ -115,19 +107,13 @@ export function landColumns(
       z: number,
       h: number,
       color: number,
-      {
-        water,
-        bedrock,
-        solid = false,
-        reeds = false,
-      }: { water?: number; bedrock?: number; solid?: boolean; reeds?: boolean } = {},
+      { water, bedrock, solid = false }: { water?: number; bedrock?: number; solid?: boolean } = {},
     ) {
       const rim = model && onBoundsRim(bounds, x, z);
       if (solid && !rim) columns.solid(x, z, h, color);
       else columns.layered(x, z, h, color, bedrock);
       if (water === undefined) return;
       if (rim && water > h) columns.cutWater(x, z, h, water);
-      if (reeds && water - h <= 1 && besideAny(x, z, dry)) reedbed(batch.box, x, z, h, water, seed);
     },
   };
 }
