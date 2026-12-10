@@ -87,15 +87,48 @@ export function swellMap({ texture, extent: depthExtent }: DepthMap, direction: 
     ray[k] = entering(k) || !(total > 0) ? side(k) : (x.weight * ray[x.from] + y.weight * ray[y.from]) / total;
   }
 
+  // Rays from either side of the land meet in its lee along a ragged seam.
+  // Smooth the offsets over the water so the seam becomes a narrow band of
+  // converging fronts.
+  const delay = Float32Array.from(arrival, (t, k) => THREE.MathUtils.clamp(t - along(k), -500, 500));
+  const shift = Float32Array.from(ray, (r, k) => THREE.MathUtils.clamp(r - side(k), -500, 500));
+  const wet = Float32Array.from(dry, d => 1 - d);
+  blur(size, delay, 3, wet);
+  blur(size, shift, 3, wet);
+
   const samples = new Uint16Array(count * 2);
   for (let k = 0; k < count; k++) {
-    samples[k * 2] = THREE.DataUtils.toHalfFloat(THREE.MathUtils.clamp(arrival[k] - along(k), -500, 500));
-    samples[k * 2 + 1] = THREE.DataUtils.toHalfFloat(THREE.MathUtils.clamp(ray[k] - side(k), -500, 500));
+    samples[k * 2] = THREE.DataUtils.toHalfFloat(delay[k]);
+    samples[k * 2 + 1] = THREE.DataUtils.toHalfFloat(shift[k]);
   }
   const swell = new THREE.DataTexture(samples, size, size, THREE.RGFormat, THREE.HalfFloatType);
   swell.magFilter = swell.minFilter = THREE.LinearFilter;
   swell.needsUpdate = true;
   return { texture: swell, direction, extent };
+}
+
+// Average over a square of cells, counting only those with weight.
+function blur(size: number, values: Float32Array, radius: number, weight: Float32Array) {
+  const sums = Float32Array.from(values, (v, k) => v * weight[k]);
+  const weights = Float32Array.from(weight);
+  const line = new Float32Array(size);
+  for (const field of [sums, weights]) {
+    for (const [step, stride] of [
+      [1, size],
+      [size, 1],
+    ]) {
+      for (let row = 0; row < size; row++) {
+        for (let n = 0; n < size; n++) {
+          let sum = 0;
+          for (let d = Math.max(0, n - radius); d <= Math.min(size - 1, n + radius); d++)
+            sum += field[row * stride + d * step];
+          line[n] = sum;
+        }
+        for (let n = 0; n < size; n++) field[row * stride + n * step] = line[n];
+      }
+    }
+  }
+  for (let k = 0; k < values.length; k++) if (weight[k] > 0) values[k] = sums[k] / weights[k];
 }
 
 function upwind(arrival: Float64Array, k: number, a: number, b: number) {
@@ -217,7 +250,6 @@ export function createWater(skyMap: THREE.CubeTexture, receiveCloudShadows: (mat
         skyMap: { value: skyMap },
         ripple: surface.ripple,
         glintTint: { value: new THREE.Color(palette.light.sunGlint) },
-        swellCrest: { value: new THREE.Color(palette.water.swellCrest) },
         seabed: surface.depth,
         depthExtent: surface.depthExtent,
         deepWater: surface.deep,
@@ -268,7 +300,7 @@ export function createWater(skyMap: THREE.CubeTexture, receiveCloudShadows: (mat
       uniform sampler2D seabed, swell;
       uniform vec2 swellDirection;
       uniform float swellSize, swellExtent;
-      uniform vec3 glintTint, swellCrest;
+      uniform vec3 glintTint;
       uniform vec3 deepWater, sunlight, viewDirection;
       uniform float waveDrift, wavePhase, ripple, depthExtent;
       float hashWave(vec2 cell) {
@@ -316,8 +348,8 @@ export function createWater(skyMap: THREE.CubeTexture, receiveCloudShadows: (mat
       vec2 wind = coastal ? swellDirection : vec2(0.92, 0.392);
       vec2 across = vec2(-wind.y, wind.x);
       vec2 uv = vec2(dot(p, wind), dot(p, across));
-      // Coastal waves follow fronts bent by the shore, with long crests that
-      // gather where they converge and fade where they spread.
+      // Coastal waves follow fronts bent by the shore, gathering where they
+      // converge and calming where they spread.
       float spreading = 1.0;
       if (coastal) {
         vec2 q = p / swellExtent + 0.5;
@@ -335,29 +367,33 @@ export function createWater(skyMap: THREE.CubeTexture, receiveCloudShadows: (mat
       uv += wavePhase - vec2(waveDrift, 0.0);
       // Fade each octave before its wavelength approaches two pixels.
       vec2 footprint = fwidth(uv);
-      vec2 slope = (coastal ? 0.12 : 0.16) * waveOctave(uv, coastal ? vec2(0.5, 0.45) : vec2(0.35, 0.6), footprint)
-                 + 0.049 * waveOctave(uv + 12.1, vec2(1.1, 2.0), footprint)
-                 + 0.014 * waveOctave(uv - 7.2, vec2(3.7, 8.8), footprint);
-      vec2 tilt = (slope.x * wind + slope.y * across) * mix(0.10, 0.30, depthFraction);
-      // Swell from the open sea: long, gently curving crests several voxels
-      // apart, each a narrow ridge between broad troughs, running in long
-      // segments that taper at their ends.
-      float crest = 0.0;
+      vec2 slope = 0.014 * waveOctave(uv - 7.2, vec2(3.7, 8.8), footprint);
       if (coastal) {
-        float bend = 0.9 * sin(uv.y * 0.11 + 1.7) + 0.5 * sin(uv.y * 0.047 - uv.x * 0.05);
-        float phase = 6.2832 * uv.x / 5.5 + bend;
-        float wave = 0.5 + 0.5 * cos(phase);
-        float resolved = 1.0 - smoothstep(0.6, 2.4, fwidth(phase));
-        float segments = smoothstep(0.3, 0.7, valueNoise(vec2(uv.y / 14.0, uv.x / 9.0) + wavePhase));
-        // Swell arrives in sets of larger waves.
-        float sets = 0.75 + 0.25 * sin(6.2832 * uv.x / 38.0 + 0.6 * bend);
-        float open = smoothstep(0.05, 0.4, depthFraction);
-        float strength = open * spreading * mix(0.2, 1.0, segments) * sets * resolved;
-        crest = strength * pow(wave, 6.0);
-        // The ridge's front face is steeper than its back.
-        float face = -sin(phase) * pow(wave, 3.0) * (sin(phase) > 0.0 ? 0.7 : 1.3);
-        tilt += 0.09 * strength * face * wind;
+        // Short-crested chop, as wind waves interfere: wavelets from a spread
+        // of directions around the local direction of travel, each with a
+        // sharp crest and a broad trough. Calmer slicks drift across it.
+        float slick = mix(0.45, 1.0, smoothstep(0.25, 0.75, valueNoise(p / 23.0 + wavePhase)));
+        float open = mix(0.4, 1.0, smoothstep(0.05, 0.4, depthFraction));
+        // Wander the wavelets so their crests stay short.
+        vec2 wander = uv + 3.0 * vec2(valueNoise(uv / 7.0), valueNoise(uv / 7.0 + 9.1));
+        vec2 chop = vec2(0.0);
+        float total = 0.0;
+        for (int i = 0; i < 9; i++) {
+          float n = float(i);
+          float angle = 1.1 * (fract(n * 0.618 + 0.31) - 0.5) * 2.0;
+          float wavelength = 1.3 + 3.2 * fract(n * 0.382 + 0.17);
+          vec2 heading = vec2(cos(angle), sin(angle)) * (6.2832 / wavelength);
+          float phase = dot(wander, heading) + 6.2832 * hashWave(vec2(n, 3.7));
+          float weight = wavelength * (1.0 - smoothstep(0.15, 0.4, length(footprint) / wavelength));
+          chop += weight * 2.5 * cos(phase) * exp(2.5 * (sin(phase) - 1.0)) * heading;
+          total += wavelength;
+        }
+        slope += chop * (0.8 * slick * open * spreading / total);
+      } else {
+        slope += 0.16 * waveOctave(uv, vec2(0.35, 0.6), footprint)
+               + 0.049 * waveOctave(uv + 12.1, vec2(1.1, 2.0), footprint);
       }
+      vec2 tilt = (slope.x * wind + slope.y * across) * mix(0.10, 0.30, depthFraction);
       // Perspective views see the surface along a different ray at every point.
       vec3 eye = isOrthographic ? viewDirection : normalize(cameraPosition - waterPoint);
       vec3 n = faceforward(normalize(waterNormal), -eye, normalize(waterNormal));
@@ -390,8 +426,6 @@ export function createWater(skyMap: THREE.CubeTexture, receiveCloudShadows: (mat
       diffuseColor.a = fresnel + (1.0 - fresnel) * body;
       outgoingLight = (outgoingLight * body * (1.0 - fresnel) + skyLight * fresnel + glintTint * sparkle * cloudSun)
                     / max(diffuseColor.a, 0.001);
-      // Light through the thin top of each crest tints it toward turquoise.
-      outgoingLight = mix(outgoingLight, swellCrest * (0.55 + 0.45 * skyLight), 0.25 * crest * ripple);
       #include <opaque_fragment>
     `,
           );
