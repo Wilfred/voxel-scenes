@@ -1,3 +1,5 @@
+// The main colours. Models draw from these first, so every scene shares one
+// look; the asset library shows them as swatches.
 export const palette = {
   wood: 0x766048,
   // The pale cut face of sawn and split timber.
@@ -66,19 +68,18 @@ export const palette = {
     skyLight: 0xfff7e9,
     groundLight: 0xadb9bb,
   },
-  harvest: { apple: 0xac5142, blossom: 0xe8cec1, coconut: 0xb7843f, banana: 0xb7a24e },
-  // Coats and feathers of farm and woodland animals.
-  animal: {
-    fleece: 0xe4ddd0,
-    fur: 0x886f58,
-    dark: 0x766048,
-    hide: 0x3b3833,
-    bay: 0x83573b,
-    muzzle: 0x8d7f74,
+  // Small marks shared across assets: paintwork, ironwork, plumage, bills
+  // and decorations.
+  accent: {
+    white: 0xf1efe3,
+    dark: 0x2c2f31,
+    iron: 0x4d5657,
+    red: 0xa8423a,
+    orange: 0xd9864a,
+    gold: 0xe2b24a,
+    // Gorse flowers and ripe bananas.
+    yellow: 0xb7a24e,
   },
-  // A pale hull and a tan sail, light enough to read against the sea.
-  boat: { hull: 0xe3dccb, sail: 0xd9b48a },
-  cloth: { canvas: 0xb9ab92, dyed: 0x5a7f4e },
   // Sun-baked sandstone in bands, from pale crust to deep red, with the
   // green of an oasis and the plaster of adobe walls.
   desert: {
@@ -89,32 +90,44 @@ export const palette = {
     oasis: 0x6c8a4c,
     adobe: 0xc9a07a,
   },
-  gull: { white: 0xf1efe3, wing: 0xabb6b8, tip: 0x4d5657 },
-  // Christmas decorations: red and gold, and warm lights that shine unlit.
-  christmas: {
-    red: 0xa8423a,
-    gold: 0xe2b24a,
-    lights: [0xffd27a, 0xff7a5c, 0xfff1c9, 0xffb347],
-    coal: 0x2c2f31,
-    carrot: 0xd9864a,
-  },
-  penguin: { back: 0x2c2f31, front: 0xf1efe3, bib: 0xf1dfa6, ear: 0xe2a338, bill: 0xd9864a },
-  swan: { white: 0xf1efe3, bill: 0xd9864a, knob: 0x2c2f31 },
-  // A lighthouse's painted band, the dark ironwork of its lantern and
-  // gallery, and the lamp, which shines unlit.
-  lighthouse: { band: 0xa8423a, iron: 0x4d5657, lamp: 0xfff1c9 },
   // Sea cliffs show their rock in bands, with a pale wave-cut shelf at
   // their foot.
   cliff: { strata: [0x8f8a7f, 0x7d796f, 0x9c9584, 0x86827a], shelf: 0xa29d90 },
-  duck: {
-    breast: 0xb6ac90,
-    hen: 0x957452,
-    wing: 0x786956,
-    henWing: 0x775a43,
-    head: 0x355b4c,
-    henHead: 0x886646,
-    bill: 0xb89052,
+} as const;
+
+// Colours for a single asset where no main colour fits, such as a duck's
+// plumage or a string of lights. Keep them few and small: `npm run check`
+// rejects one that is hard to tell from a main colour, and a scene where
+// they cover more than a sliver of the voxels. An entry may name a main
+// colour where the asset's own name reads better.
+export const assetColours = {
+  harvest: { blossom: 0xe8cec1, coconut: 0xb7843f },
+  // Coats of farm animals.
+  animal: {
+    fleece: palette.cottage.smoke,
+    fur: palette.ground.soil,
+    dark: palette.wood,
+    hide: 0x3b3833,
+    bay: 0x83573b,
+    muzzle: 0x8d7f74,
   },
+  // A pale hull and a tan sail, light enough to read against the sea.
+  boat: { hull: palette.cottage.smoke, sail: palette.desert.crust },
+  cloth: { canvas: palette.cottage.plaster, dyed: palette.green.leaf },
+  // Gulls and ducks share a bill colour.
+  bill: 0xb89052,
+  gull: { wing: 0xabb6b8 },
+  penguin: { bib: 0xf1dfa6, ear: 0xe2a338 },
+  duck: {
+    breast: palette.cottage.plaster,
+    wing: palette.wood,
+    head: palette.green.pine,
+    hen: 0x957452,
+    henWing: palette.wood,
+    henHead: 0x886646,
+  },
+  // Christmas lights and the lighthouse lamp, which shine unlit.
+  lights: { lamp: 0xfff1c9, string: [0xffd27a, 0xff7a5c, 0xfff1c9, 0xffb347] },
 } as const;
 
 // Pick a grass shade from 0 (low, sheltered) to 1 (high, exposed).
