@@ -332,7 +332,7 @@ if (!context) {
       return mesh;
     });
     scene.add(generated.mesh, ...(generated.extras ?? []), ...water);
-    // Open sea on every side sends its swell in toward the opening view.
+    // Waves roll in from behind the opening view.
     const view = openingOffset(generated, 0);
     const swell = entry.coastal ? swellMap(generated.depth, new THREE.Vector2(-view.x, -view.z)) : emptySwell();
     return { scene: entry, generated, framing: entry.framing(generated, model), water, swell };
