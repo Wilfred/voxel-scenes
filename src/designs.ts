@@ -2,7 +2,7 @@ import { seededRandom } from "./random";
 
 // Each design keeps its number in the asset library and in generated scenes.
 export const designNames = {
-  pine: ["Scots pine", "Black spruce", "Highland fir", "Cedar"],
+  pine: ["Scots pine", "Norway spruce", "Highland fir", "Cedar"],
   broadleaf: ["Woodland oak", "Birch", "Hornbeam", "Alder"],
   cottage: ["Stone bothy", "Orchard house", "Net mender’s house", "Crofter’s cottage", "Farmhouse"],
   palm: ["Coconut palm", "Royal palm", "Fan palm"],

@@ -143,16 +143,16 @@ familiar chimney smoke.
 Give woodland trees a trunk one voxel across, with one to one and a half
 metres of it visible below simple, full crowns, except where a long bare trunk
 identifies the tree, as in a Scots pine. Centre every tier on the
-trunk with an odd width, so the crown is symmetric, and round the corners of
-wide tiers in whole voxels. Most adult crowns are three to four and a half
+trunk with an odd width, so the crown is symmetric. Facet woodland crowns:
+keep their tiers square and step them in a voxel each side above and below
+the widest, so each reads as a cut gem. Most adult crowns are three to four and a half
 metres across and six to seven metres tall. Taper conifers to a single-voxel
 leader so they read apart from broadleaves in silhouette. Model saplings and
 adults separately, at about half the adult height. Grow trees in stands with
 irregular gaps and room for their crowns, separated by open meadows. Let
 shrubs fill the ground the trees leave, by role: hazel in the woods, bramble
 along their edges and the odd gorse bush out on open ground, sparse enough
-that the meadows stay quiet. Reeds grow in dense beds along stretches of shallow
-fresh water, with open banks between them.
+that the meadows stay quiet.
 
 Give larger landscapes a few working buildings on gentle ground beside a route
 that explains their presence.

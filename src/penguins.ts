@@ -26,7 +26,7 @@ export function addPenguin(box: Box, x: number, y: number, z: number, heading = 
       heading,
     );
   };
-  const { dark: back, white: front, orange: bill } = palette.accent;
+  const { dark: back, white: front, orange: bill } = assetColours.mark;
   const { bib, ear } = assetColours.penguin;
   for (const side of [-1, 1]) cell(0, 0, side < 0 ? -2 : 1, 2, 1, side < 0 ? -1 : 2, back);
   // A pear-shaped body, broad at the base and narrowing to the shoulders.

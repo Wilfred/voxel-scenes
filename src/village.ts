@@ -172,7 +172,7 @@ export function appleTree(box: Box, blossom = false) {
     [1, 9.5, 4.5],
     [4.5, 6.5, -2],
   ])
-    box(x * v, y * v, z * v, v, v, v, blossom ? a.harvest.blossom : p.accent.red);
+    box(x * v, y * v, z * v, v, v, v, blossom ? a.harvest.blossom : p.fruit.red);
 }
 export const mill: Model = box => {
   const block = voxelBlocks(box);
@@ -188,9 +188,11 @@ export const mill: Model = box => {
   pitchedRoof(block, "gable", 9, 6, 8, 6, p.cottage.plaster);
 };
 
-// The axle of the mill's water wheel, on the stream side of the mill. The
-// wheel is drawn apart by millWheel, so it can turn.
-export const millAxle = new THREE.Vector3(8 * voxel, 2.5 * voxel, 0.5 * voxel);
+// The axle of the mill's water wheel, on the stream side of the mill, low
+// enough that the lowest paddles dip two voxels into a race whose surface
+// lies half a unit below the mill floor. The wheel is drawn apart by
+// millWheel, so it can turn.
+export const millAxle = new THREE.Vector3(8 * voxel, 0.5 * voxel, 0.5 * voxel);
 
 // Two timber rims joined by paddles, about the axle at the origin along x.
 export const millWheel: Model = box => {

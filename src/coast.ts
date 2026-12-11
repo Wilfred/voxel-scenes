@@ -8,7 +8,7 @@ import { fallFoam, foamMesh, waterSheets } from "./falls";
 import { farmland, type Stock } from "./fences";
 import type { GenerateOptions, Generated, Turning } from "./landscape";
 import { placeOutbuildings } from "./outbuildings";
-import { grassShade, palette } from "./palette";
+import { grassShade, palette, seabedShade } from "./palette";
 import { cellNoise, harbourRandom, seededRandom, wildlifeRandom } from "./random";
 import { bankApproach, findSite, footprintRange, reservoir, riverBanks, terraceCost, weightedSite } from "./sites";
 import { boundsAround, cachedLattice, insideBounds, landColumns, nearestCell, terrainField } from "./terrain";
@@ -120,20 +120,13 @@ export function buildCoast({ seed, model, density, designs = designsFor(seed) }:
   // rectangular model shows the whole landscape.
   const inView = (x: number, z: number, margin: number) =>
     model || Math.hypot(x - millX, z - millZ) <= coastVistaRadius * density - margin;
-  // The sea bed darkens from sand toward silt with depth, in a few steps.
-  const sand = new THREE.Color(palette.ground.sand),
-    silt = new THREE.Color(palette.ground.silt),
-    tint = new THREE.Color();
-  const seabed = (h: number) =>
-    tint
-      .copy(sand)
-      .lerp(silt, Math.round(Math.min(1, -h / 6) * 6) / 6)
-      .getHex();
+  // The sea bed darkens from sand toward silt with depth.
+  const seabed = (h: number) => seabedShade(Math.min(1, -h / 6));
 
   const batch = voxelBatch();
   const { box, buildMesh } = batch;
   const bounds = boundsAround(radiusX, radiusZ);
-  const land = landColumns(batch, { model, bounds, seed, dry: (x, z) => dry(x, z) });
+  const land = landColumns(batch, { model, bounds });
   const clear = clearings();
   mill(at(box, millX, head + 0.5, millZ));
   // The river runs toward +z under the wheel, carrying its paddles downstream.
@@ -141,7 +134,7 @@ export function buildCoast({ seed, model, density, designs = designsFor(seed) }:
     {
       part: pivotMesh(millWheel, new THREE.Vector3(millX, head + 0.5, millZ).add(millAxle)),
       axis: new THREE.Vector3(-1, 0, 0),
-      perMinute: 5,
+      perMinute: 1.5,
     },
   ];
   const millDoor = { x: Math.round(millX - 1), z: millZ + 2 };
@@ -241,7 +234,7 @@ export function buildCoast({ seed, model, density, designs = designsFor(seed) }:
     turning.push({
       part: pivotMesh(windmillSails, new THREE.Vector3(windmillSite.x, base, windmillSite.z).add(windmillHub)),
       axis: new THREE.Vector3(0, 0, -1),
-      perMinute: 4,
+      perMinute: 1,
     });
     settled.push(windmillSite);
   }
@@ -516,17 +509,7 @@ export function buildCoast({ seed, model, density, designs = designsFor(seed) }:
               ? palette.ground.sand
               : grassShade((h - lift(z)) / 14 + 0.25 * relief(x - 29, z + 47));
       const top = isWet ? surface(x, z) : h;
-      // Reeds grow in the fresh shallows beside the bank, clear of the
-      // mill, its weir and the bridge, but not in the sea.
-      land.cell(x, z, h, color, {
-        water: isWet ? top : undefined,
-        reeds:
-          seaward(x, z) > 2 &&
-          !wheelPit(x, z) &&
-          Math.hypot(x - millX, z - millZ) > 5 &&
-          Math.abs(z - weirZ) > 1 &&
-          Math.abs(z - bridgeZ) > 2,
-      });
+      land.cell(x, z, h, color, { water: isWet ? top : undefined });
       if (isWet && top > 0) {
         pond.tile(x, z);
         if (z + 1 === weirZ && wet(x, z + 1)) {

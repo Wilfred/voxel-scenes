@@ -2,7 +2,6 @@ import { voxel } from "./scale";
 import { designsFor, type Designs } from "./designs";
 import { assetColours, palette } from "./palette";
 import { cardinal, cellKey, diagonal } from "./cells";
-import { cellNoise } from "./random";
 import type { Box } from "./voxels";
 
 export type Species = "pine" | "broadleaf" | "palm" | "tropical" | "shrub";
@@ -15,63 +14,32 @@ type Tier = [number, number, number];
 type Profile = Tier[];
 type Builder = (sapling: boolean) => Part[];
 
-// Sprays of a cedar, in voxels: the centre's offset from the trunk, the
-// height of their underside, and their width and depth.
+// Woodland trees are faceted: square tiers step in, a voxel each side,
+// above and below the widest, so every crown reads as a cut gem.
 // prettier-ignore
-const sprays: [number, number, number, number, number][] = [
-  [0, 1, 4, 11, 9],
-  [1, -1, 6, 9, 9],
-  [-1, 0, 8, 9, 9],
-  [0, 0, 10, 7, 9],
-];
-function cedar(sapling: boolean): Part[] {
-  // A young cedar is a narrow cone; it spreads with age.
-  if (sapling)
-    return stack(
-      [
-        [1, 1, 1],
-        [5, 2, 5],
-        [3, 2, 3],
-        [1, 1, 1],
-      ],
-      false,
-    );
-  const parts: Part[] = [{ x: 0, y: 2, z: 0, width: 1, height: 4, depth: 1, part: "trunk" }];
-  // The shaded core fills the space between the sprays, so they read as
-  // layers of one crown rather than plates on a pole.
-  parts.push({ x: 0, y: 7, z: 0, width: 5, height: 6, depth: 5, part: "leaf", round: true });
-  sprays.forEach(([x, z, y, width, depth], i) => {
-    const top = i === sprays.length - 1;
-    parts.push({ x, y: y + 0.5, z, width, height: 1, depth, part: top ? "tip" : "leaf", round: true });
-  });
-  return parts;
-}
-
-// prettier-ignore
-const profiles: Record<"pine" | "broadleaf", ([Profile, Profile] | Builder)[]> = {
+const profiles: Record<"pine" | "broadleaf", [Profile, Profile][]> = {
   pine: [
     // Scots pine: a long bare trunk under a high, flat-topped crown.
-    [[[1,8,1],[7,1,5],[9,2,9],[7,1,7],[3,1,3]], [[1,4,1],[5,2,5],[3,1,3]]],
-    // Black spruce: a narrow spire, barely tapering, over a skirt of
-    // longer low branches.
-    [[[1,2,1],[5,3,5],[3,7,3],[1,3,1]], [[1,1,1],[3,2,3],[3,2,3],[1,2,1]]],
-    // Highland fir: a tall, even cone in many short steps from low branches
-    // to a pointed leader.
-    [[[1,2,1],[7,2,7],[7,1,5],[5,2,5],[5,1,3],[3,2,3],[3,1,1],[1,2,1]], [[1,1,1],[5,2,5],[3,2,3],[1,1,1]]],
-    // Cedar: broad, flat sprays of foliage, widest at the foot of the crown
-    // and each pushed off to a different side on its own limb, around a
-    // dense, shaded core, under a flat top.
-    cedar,
+    [[[1,7,1],[5,1,5],[7,1,7],[9,1,9],[7,1,7],[3,1,3]], [[1,3,1],[5,1,5],[3,1,3]]],
+    // Norway spruce: a narrow spire, widest a third of the way up, tapering
+    // to a leader.
+    [[[1,2,1],[3,1,3],[5,1,5],[7,2,7],[5,2,5],[3,3,3],[1,2,1]], [[1,1,1],[3,1,3],[5,1,5],[3,2,3],[1,1,1]]],
+    // Highland fir: a broad cone, widest near the ground, in even steps to
+    // a pointed leader.
+    [[[1,2,1],[5,1,5],[9,1,9],[7,2,7],[5,2,5],[3,2,3],[1,2,1]], [[1,1,1],[5,1,5],[3,2,3],[1,2,1]]],
+    // Cedar: two flat layers of foliage on one limb, the lower one wider,
+    // under a flat top.
+    [[[1,3,1],[5,1,5],[9,1,9],[7,1,7],[1,2,1],[7,1,7],[5,1,5],[3,1,3]], [[1,2,1],[5,1,5],[1,1,1],[5,1,5],[3,1,3]]],
   ],
   broadleaf: [
     // Woodland oak: a broad, spreading crown on a short, stout trunk.
-    [[[1,4,1],[9,1,9],[11,4,11],[9,2,9],[5,1,5]], [[1,2,1],[5,2,5],[3,1,3]]],
-    // Birch: a tall, pale trunk under a narrow oval crown.
-    [[[1,7,1],[3,2,3],[5,5,5],[3,2,3],[1,1,1]], [[1,3,1],[3,3,3],[1,1,1]]],
-    // Hornbeam: a dense, upright egg on a short trunk.
-    [[[1,3,1],[7,2,7],[9,5,9],[7,2,7],[3,1,3]], [[1,1,1],[3,2,3],[5,2,5],[3,1,3]]],
-    // Alder: a narrow, conical crown on a straight trunk.
-    [[[1,4,1],[5,2,5],[7,3,7],[5,3,5],[3,2,3],[1,1,1]], [[1,2,1],[3,2,3],[3,1,3],[1,1,1]]],
+    [[[1,4,1],[5,1,5],[9,1,9],[11,3,11],[9,1,9],[5,1,5]], [[1,2,1],[3,1,3],[7,2,7],[3,1,3]]],
+    // Birch: a slender diamond on a longer trunk.
+    [[[1,4,1],[3,1,3],[5,2,5],[7,2,7],[5,2,5],[3,1,3]], [[1,2,1],[3,1,3],[5,2,5],[3,1,3]]],
+    // Hornbeam: a dense crown, widest below its middle.
+    [[[1,3,1],[3,1,3],[5,1,5],[7,1,7],[9,3,9],[7,1,7],[5,1,5],[3,1,3]], [[1,1,1],[3,1,3],[5,1,5],[7,1,7],[5,1,5],[3,1,3]]],
+    // Alder: an upright block with bevelled ends on a straight trunk.
+    [[[1,3,1],[5,1,5],[7,5,7],[5,1,5],[3,1,3]], [[1,2,1],[3,1,3],[5,2,5],[3,1,3]]],
   ],
 };
 
@@ -284,9 +252,8 @@ const freeForms: Record<"palm" | "tropical" | "shrub", (Builder | [Profile, Prof
   ],
 };
 
-// The designs with pale bark, in designNames order.
-const birch = 1,
-  royalPalm = 1;
+// The palm with pale bark, in designNames order.
+const royalPalm = 1;
 
 // Shrub designs, in designNames order.
 const [hazel, gorse, bramble] = [0, 1, 2];
@@ -385,11 +352,11 @@ export function treePlanter(box: Box, designs: Designs, seed = 0, snow = false) 
     }
     const index = design ?? (species === "tropical" || species === "shrub" ? 0 : designs[species]);
     // Gorse takes the darker pine greens, flecked with the banana's yellow.
-    // Birch and royal palm have pale bark.
+    // The royal palm has pale bark.
     const foliage =
       species === "shrub" && index === gorse
-        ? { ...colours.pine, fruit: palette.accent.yellow }
-        : (species === "broadleaf" && index === birch) || (species === "palm" && index === royalPalm)
+        ? { ...colours.pine, fruit: palette.fruit.yellow }
+        : species === "palm" && index === royalPalm
           ? { ...colours[species], trunk: palette.paleBark }
           : colours[species];
     const twist = Math.imul(gx ^ seed, 73856093) ^ Math.imul(gz, 19349663);
@@ -465,16 +432,16 @@ const colours: Record<Species, Record<Part["part"], number>> = {
   },
   palm: {
     trunk: palette.wood,
-    leaf: palette.green.palm,
-    tip: palette.green.palmTip,
+    leaf: palette.green.leafTip,
+    tip: palette.green.palm,
     fruit: assetColours.harvest.coconut,
     dead: palette.sawnWood,
   },
   tropical: {
     trunk: palette.wood,
-    leaf: palette.green.tropical,
-    tip: palette.green.tropicalTip,
-    fruit: palette.accent.yellow,
+    leaf: palette.green.leaf,
+    tip: palette.green.leafTip,
+    fruit: palette.fruit.yellow,
     dead: palette.sawnWood,
   },
   // Shrubs share the broadleaves' greens; gorse is darker, below.
@@ -482,7 +449,7 @@ const colours: Record<Species, Record<Part["part"], number>> = {
     trunk: palette.wood,
     leaf: palette.green.leaf,
     tip: palette.green.leafTip,
-    fruit: palette.accent.yellow,
+    fruit: palette.fruit.yellow,
     dead: palette.sawnWood,
   },
 };
@@ -491,10 +458,11 @@ const colours: Record<Species, Record<Part["part"], number>> = {
 function treeParts(species: Species, index: number, sapling: boolean, crowded: boolean): Part[] {
   const design = species === "pine" || species === "broadleaf" ? profiles[species][index] : freeForms[species][index];
   if (typeof design === "function") return design(sapling);
-  return stack(design[sapling ? 1 : 0], crowded);
+  return stack(design[sapling ? 1 : 0], crowded, !(species === "pine" || species === "broadleaf"));
 }
 
-function stack(model: Profile, crowded: boolean): Part[] {
+// With `round`, wide tiers have their corners rounded.
+function stack(model: Profile, crowded: boolean, round = true): Part[] {
   let base = 0;
   return model.map(([width, layers, depth], i) => {
     const top = i === model.length - 1;
@@ -502,7 +470,7 @@ function stack(model: Profile, crowded: boolean): Part[] {
     const height = layers + (i === 0 && crowded ? 2 : 0);
     const bottom = base;
     base += height;
-    return { x: 0, y: bottom + height / 2, z: 0, width, height, depth, part, round: true };
+    return { x: 0, y: bottom + height / 2, z: 0, width, height, depth, part, round };
   });
 }
 
@@ -531,27 +499,4 @@ export function treeStudy(box: Box, species: Species, index: number) {
   const plant = treePlanter(box, designsFor(0));
   plant(-0.75, 0, 0, species, false, index);
   plant(species === "palm" ? 2.75 : 1.5, 0, 0, species, true, index);
-}
-
-// A reedbed standing in shallow water beside a bank: a dense clump of
-// stalks rising from the bed to clear the surface in half-voxel steps, with
-// the dark heads of bulrushes on a few. They take the broadleaves' light
-// green and the shared timber brown, so the palette gains no colours. Reeds grow along stretches of shore,
-// chosen by smooth positional noise that leaves the seeded sequence alone,
-// with open banks between them; `share` widens or narrows the stretches.
-// Cells are a whole unit across.
-export function reedbed(box: Box, x: number, z: number, bed: number, surface: number, seed = 0, share = 0.45) {
-  const noise = (k: number) => cellNoise(x, z, k, seed * 0.0001);
-  const stretch = Math.sin(x * 0.41 + (seed % 97)) * Math.sin(z * 0.37 - (seed % 89));
-  if (stretch < 0.5 - 1.1 * share || noise(0) > 0.85) return;
-  const stalk = voxel / 2;
-  for (const ox of [-0.25, 0, 0.25])
-    for (const oz of [-0.25, 0, 0.25]) {
-      const k = ox * 7 + oz * 13;
-      const top = surface + 0.25 + Math.round(noise(k + 1) * 4) * stalk;
-      const head = noise(k + 2) < 0.25;
-      const stem = head ? top - 2 * stalk : top;
-      box(x + ox, (bed + stem) / 2, z + oz, stalk, stem - bed, stalk, palette.green.leafTip);
-      if (head) box(x + ox, stem + stalk, z + oz, stalk, 2 * stalk, stalk, palette.wood);
-    }
 }

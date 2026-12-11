@@ -4,21 +4,20 @@ export const palette = {
   wood: 0x766048,
   // The pale cut face of sawn and split timber.
   sawnWood: 0xa3845f,
-  // The pale bark of birch and royal palm.
+  // The pale bark of the royal palm.
   paleBark: 0xd8d4c8,
   green: {
     pine: 0x3b6454,
     pineTip: 0x4c7762,
+    // Broadleaves, and the glossy tropical trees, which sit between the
+    // palms and the pines.
     leaf: 0x5a7f4e,
     leafTip: 0x6f9157,
-    // Palm fronds are lighter and yellower than temperate leaves.
-    palm: 0x648f45,
-    palmTip: 0x7ea354,
-    // Glossy tropical broadleaves, between the palms and the pines.
-    tropical: 0x46784a,
-    tropicalTip: 0x5a8c52,
+    // The tips of palm fronds, which start from the light leaf green, so
+    // palms read lighter and yellower than temperate leaves.
+    palm: 0x7ea354,
     // One grass hue, cooler and darker in hollows and warmer on crests.
-    grassShades: [0x6c7f56, 0x76875a, 0x7e8c5d, 0x89935f, 0x959b63],
+    grassShades: [0x6c7f56, 0x7e8c5d, 0x959b63],
   },
   ground: {
     sand: 0xd9bc8b,
@@ -68,26 +67,16 @@ export const palette = {
     skyLight: 0xfff7e9,
     groundLight: 0xadb9bb,
   },
-  // Small marks shared across assets: paintwork, ironwork, plumage, bills
-  // and decorations.
-  accent: {
-    white: 0xf1efe3,
-    dark: 0x2c2f31,
-    iron: 0x4d5657,
-    red: 0xa8423a,
-    orange: 0xd9864a,
-    gold: 0xe2b24a,
-    // Gorse flowers and ripe bananas.
-    yellow: 0xb7a24e,
-  },
-  // Sun-baked sandstone in bands, from pale crust to deep red, with the
-  // green of an oasis and the plaster of adobe walls.
+  // Apples and the flowers of gorse, and the ripe bananas and breadfruit
+  // of tropical gardens.
+  fruit: { red: 0xa8423a, yellow: 0xb7a24e },
+  // Sun-baked sandstone in bands, from pale crust to deep red, and the
+  // plaster of adobe walls.
   desert: {
     crust: 0xd8b48a,
     sandstone: 0xc58a5c,
     red: 0xa8603f,
     deep: 0x8c4d36,
-    oasis: 0x6c8a4c,
     adobe: 0xc9a07a,
   },
   // Sea cliffs show their rock in bands, with a pale wave-cut shelf at
@@ -101,6 +90,17 @@ export const palette = {
 // they cover more than a sliver of the voxels. An entry may name a main
 // colour where the asset's own name reads better.
 export const assetColours = {
+  // Small marks shared by a few assets: plumage, bills, ironwork, paint
+  // and decorations. White plumage is the brightest snow, and red paint
+  // matches the apples.
+  mark: {
+    white: palette.ground.snowShades[3],
+    dark: 0x2c2f31,
+    iron: 0x4d5657,
+    red: palette.fruit.red,
+    orange: 0xd9864a,
+    gold: 0xe2b24a,
+  },
   harvest: { blossom: 0xe8cec1, coconut: 0xb7843f },
   // Coats of farm animals.
   animal: {
@@ -133,6 +133,14 @@ export const assetColours = {
 // Pick a grass shade from 0 (low, sheltered) to 1 (high, exposed).
 export function grassShade(t: number) {
   const shades = palette.green.grassShades;
+  return shades[Math.max(0, Math.min(shades.length - 1, Math.round(t * (shades.length - 1))))];
+}
+
+// Pick a sea bed shade from 0 (shallow) to 1 (deep). A sandy bed shelves
+// through the riverbed's mud to silt, and a rocky one from stone to silt.
+export function seabedShade(t: number, rocky = false) {
+  const { sand, riverbed, silt, stone } = palette.ground;
+  const shades = rocky ? [stone, silt] : [sand, riverbed, silt];
   return shades[Math.max(0, Math.min(shades.length - 1, Math.round(t * (shades.length - 1))))];
 }
 

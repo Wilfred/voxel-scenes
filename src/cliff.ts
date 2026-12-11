@@ -87,7 +87,7 @@ export function buildCliff({ seed, model, density, designs = designsFor(seed) }:
   const batch = voxelBatch();
   const { box } = batch;
   const glow = voxelBatch();
-  const land = landColumns(batch, { model, bounds, seed, dry });
+  const land = landColumns(batch, { model, bounds });
   const bands = palette.cliff.strata.map(() => batch.terrainLayer());
   const soil = batch.terrainLayer(),
     turf = batch.terrainLayer();

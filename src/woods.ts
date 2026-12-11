@@ -61,7 +61,7 @@ export function buildWoods({ seed, model, density, designs = designsFor(seed) }:
   const back = centreZ - depth / 2;
   const bounds = { x: left + width / 2, z: back + depth / 2, width, depth };
   const inside = (x: number, z: number) => insideBounds(bounds, x, z);
-  const land = landColumns(batch, { model, bounds, seed, dry: (x, z) => elevation(x, z) > 0 });
+  const land = landColumns(batch, { model, bounds });
   const plantTree = treePlanter(box, designs, seed);
   const clear = clearings();
   // Start on each bridge landing. Stay on the bank until the route has
@@ -181,8 +181,7 @@ export function buildWoods({ seed, model, density, designs = designsFor(seed) }:
               ? palette.ground.sand
               : grassShade(h / 24 + 0.25 * relief(x - 29, z + 47));
         const tint = yards.onPath(x, z) || pathHeight !== undefined ? palette.ground.path : groundColor;
-        // Reeds grow in the shallows beside the bank, clear of the bridge.
-        land.cell(x, z, h, tint, { water: h < 0 ? 0 : undefined, solid: true, reeds: Math.abs(z - bridgeZ) > 2 });
+        land.cell(x, z, h, tint, { water: h < 0 ? 0 : undefined, solid: true });
       }
       if (h < 0.5 || clear.covers(x, z)) continue;
 

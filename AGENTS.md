@@ -73,8 +73,9 @@ like places in the same game.
   which the asset library shows. Add a colour to `assetColours` only when no
   main colour fits a detail of one asset, such as a duck's plumage, and keep
   it small. `npm run check` rejects an asset colour that is hard to tell
-  from a main colour and a scene where asset colours cover more than a few
-  percent of the blocks. Name new main families for what they colour.
+  from a main colour, a block in a colour from neither palette, and a scene
+  where asset colours cover more than a few percent of the blocks. Name new
+  main families for what they colour.
 - Draw per-cell variation that should not disturb the rest of a landscape,
   such as foam, from a positional hash rather than the seeded sequence.
 
