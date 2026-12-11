@@ -24,6 +24,192 @@ export function riverDepthMap(depthAt: (x: number, z: number) => number, extent:
   return { texture: depthTexture(samples, size), extent };
 }
 
+// Coastal waves as coordinates along and across their travel. Water slowing
+// toward each shore bends the fronts to meet it and wraps them around islands
+// and headlands. Each channel holds the offset from a straight front.
+export type Swell = { texture: THREE.DataTexture; direction: THREE.Vector2; extent: number };
+
+export function emptySwell(): Swell {
+  const texture = new THREE.DataTexture(new Uint16Array(2), 1, 1, THREE.RGFormat, THREE.HalfFloatType);
+  texture.needsUpdate = true;
+  return { texture, direction: new THREE.Vector2(1, 0), extent: 1 };
+}
+
+export function swellMap({ texture, extent: depthExtent }: DepthMap, direction: THREE.Vector2): Swell {
+  const { data: depths, width: depthSize } = texture.image as { data: Uint8Array; width: number };
+  // Reach well beyond the depth map, where the fronts behind the land have
+  // nearly straightened again.
+  const extent = 2 * depthExtent;
+  const size = THREE.MathUtils.clamp(Math.ceil(extent / 2), 96, 320);
+  const count = size * size;
+  const cell = extent / size;
+  const position = (i: number) => ((i + 0.5) / size - 0.5) * extent;
+  const dry = new Uint8Array(count);
+  for (let j = 0; j < size; j++) {
+    const v = Math.floor(THREE.MathUtils.clamp(position(j) / depthExtent + 0.5, 0, 0.999) * depthSize);
+    for (let i = 0; i < size; i++) {
+      const u = Math.floor(THREE.MathUtils.clamp(position(i) / depthExtent + 0.5, 0, 0.999) * depthSize);
+      dry[j * size + i] = depths[v * depthSize + u] < 9 ? 1 : 0;
+    }
+  }
+  // Voxel shores drop steeply, so let waves slow across a band of water
+  // along each shore as they would over a gently shelving beach.
+  const shore = chamferDistance(size, dry);
+  const slowness = new Float32Array(count);
+  for (let k = 0; k < count; k++) slowness[k] = dry[k] ? 20 : 1 / THREE.MathUtils.clamp((shore[k] * cell) / 40, 0.1, 1);
+
+  direction = direction.clone().normalize();
+  const across = new THREE.Vector2(-direction.y, direction.x);
+  const along = (k: number) => position(k % size) * direction.x + position(Math.floor(k / size)) * direction.y;
+  const side = (k: number) => position(k % size) * across.x + position(Math.floor(k / size)) * across.y;
+  // A straight front enters across the upwind edges.
+  const entering = (k: number) => {
+    const i = k % size;
+    const j = Math.floor(k / size);
+    const inward =
+      (i === 0 ? direction.x : 0) -
+      (i === size - 1 ? direction.x : 0) +
+      (j === 0 ? direction.y : 0) -
+      (j === size - 1 ? direction.y : 0);
+    return inward > 0.01;
+  };
+  const arrival = travelTimes(size, cell, slowness, k => (entering(k) ? along(k) : undefined));
+
+  // Carry each ray's place across the front downstream in order of arrival.
+  const ray = new Float64Array(count);
+  const order = Uint32Array.from({ length: count }, (_, k) => k).sort((a, b) => arrival[a] - arrival[b]);
+  for (const k of order) {
+    const i = k % size;
+    const j = Math.floor(k / size);
+    const x = upwind(arrival, k, i > 0 ? k - 1 : k, i < size - 1 ? k + 1 : k);
+    const y = upwind(arrival, k, j > 0 ? k - size : k, j < size - 1 ? k + size : k);
+    const total = x.weight + y.weight;
+    ray[k] = entering(k) || !(total > 0) ? side(k) : (x.weight * ray[x.from] + y.weight * ray[y.from]) / total;
+  }
+
+  // Rays from either side of the land meet in its lee along a ragged seam.
+  // Smooth the offsets over the water so the seam becomes a narrow band of
+  // converging fronts.
+  const delay = Float32Array.from(arrival, (t, k) => THREE.MathUtils.clamp(t - along(k), -500, 500));
+  const shift = Float32Array.from(ray, (r, k) => THREE.MathUtils.clamp(r - side(k), -500, 500));
+  const wet = Float32Array.from(dry, d => 1 - d);
+  blur(size, delay, 3, wet);
+  blur(size, shift, 3, wet);
+
+  const samples = new Uint16Array(count * 2);
+  for (let k = 0; k < count; k++) {
+    samples[k * 2] = THREE.DataUtils.toHalfFloat(delay[k]);
+    samples[k * 2 + 1] = THREE.DataUtils.toHalfFloat(shift[k]);
+  }
+  const swell = new THREE.DataTexture(samples, size, size, THREE.RGFormat, THREE.HalfFloatType);
+  swell.magFilter = swell.minFilter = THREE.LinearFilter;
+  swell.needsUpdate = true;
+  return { texture: swell, direction, extent };
+}
+
+// Average over a square of cells, counting only those with weight.
+function blur(size: number, values: Float32Array, radius: number, weight: Float32Array) {
+  const sums = Float32Array.from(values, (v, k) => v * weight[k]);
+  const weights = Float32Array.from(weight);
+  const line = new Float32Array(size);
+  for (const field of [sums, weights]) {
+    for (const [step, stride] of [
+      [1, size],
+      [size, 1],
+    ]) {
+      for (let row = 0; row < size; row++) {
+        for (let n = 0; n < size; n++) {
+          let sum = 0;
+          for (let d = Math.max(0, n - radius); d <= Math.min(size - 1, n + radius); d++)
+            sum += field[row * stride + d * step];
+          line[n] = sum;
+        }
+        for (let n = 0; n < size; n++) field[row * stride + n * step] = line[n];
+      }
+    }
+  }
+  for (let k = 0; k < values.length; k++) if (weight[k] > 0) values[k] = sums[k] / weights[k];
+}
+
+function upwind(arrival: Float64Array, k: number, a: number, b: number) {
+  const from = arrival[a] < arrival[b] ? a : b;
+  return { from, weight: Math.max(arrival[k] - arrival[from], 0) };
+}
+
+// Approximate distances in cells from the nearest marked cell, in two passes.
+function chamferDistance(size: number, marked: Uint8Array) {
+  const distance = Float32Array.from(marked, m => (m ? 0 : Infinity));
+  const reach = (k: number, n: number, step: number) => {
+    if (distance[n] + step < distance[k]) distance[k] = distance[n] + step;
+  };
+  for (let j = 0; j < size; j++) {
+    for (let i = 0; i < size; i++) {
+      const k = j * size + i;
+      if (i > 0) reach(k, k - 1, 1);
+      if (j > 0) {
+        reach(k, k - size, 1);
+        if (i > 0) reach(k, k - size - 1, Math.SQRT2);
+        if (i < size - 1) reach(k, k - size + 1, Math.SQRT2);
+      }
+    }
+  }
+  for (let j = size - 1; j >= 0; j--) {
+    for (let i = size - 1; i >= 0; i--) {
+      const k = j * size + i;
+      if (i < size - 1) reach(k, k + 1, 1);
+      if (j < size - 1) {
+        reach(k, k + size, 1);
+        if (i < size - 1) reach(k, k + size + 1, Math.SQRT2);
+        if (i > 0) reach(k, k + size - 1, Math.SQRT2);
+      }
+    }
+  }
+  return distance;
+}
+
+// First arrival times of a front from its sources, solving the eikonal
+// equation by fast sweeping.
+function travelTimes(size: number, cell: number, slowness: Float32Array, source: (k: number) => number | undefined) {
+  const times = new Float64Array(size * size).fill(Infinity);
+  const fixed = new Uint8Array(size * size);
+  for (let k = 0; k < size * size; k++) {
+    const time = source(k);
+    if (time === undefined) continue;
+    times[k] = time;
+    fixed[k] = 1;
+  }
+  for (let pass = 0; pass < 8; pass++) {
+    let changed = false;
+    for (const [di, dj] of [
+      [1, 1],
+      [-1, 1],
+      [-1, -1],
+      [1, -1],
+    ]) {
+      for (let jj = 0; jj < size; jj++) {
+        const j = dj > 0 ? jj : size - 1 - jj;
+        for (let ii = 0; ii < size; ii++) {
+          const i = di > 0 ? ii : size - 1 - ii;
+          const k = j * size + i;
+          if (fixed[k]) continue;
+          const a = Math.min(i > 0 ? times[k - 1] : Infinity, i < size - 1 ? times[k + 1] : Infinity);
+          const b = Math.min(j > 0 ? times[k - size] : Infinity, j < size - 1 ? times[k + size] : Infinity);
+          if (a === Infinity && b === Infinity) continue;
+          const step = slowness[k] * cell;
+          const time =
+            Math.abs(a - b) >= step ? Math.min(a, b) + step : (a + b + Math.sqrt(2 * step * step - (a - b) ** 2)) / 2;
+          if (time < times[k] - 1e-6) {
+            times[k] = time;
+            changed = true;
+          }
+        }
+      }
+    }
+    if (!changed) break;
+  }
+  return times;
+}
+
 // Retain Three's lighting and island shadows underneath the reflected sky.
 export function createWater(skyMap: THREE.CubeTexture, receiveCloudShadows: (material: THREE.Material) => void) {
   const surface = {
@@ -40,6 +226,10 @@ export function createWater(skyMap: THREE.CubeTexture, receiveCloudShadows: (mat
     coastal: { value: false },
     drift: { value: 0 },
     phase: { value: 0 },
+    swell: { value: null as THREE.Texture | null },
+    swellSize: { value: 1 },
+    swellExtent: { value: 1 },
+    swellDirection: { value: new THREE.Vector2(1, 0) },
   };
   const reflectionPlane = new THREE.PlaneGeometry();
   const frustum = new THREE.Frustum();
@@ -74,6 +264,10 @@ export function createWater(skyMap: THREE.CubeTexture, receiveCloudShadows: (mat
         coastal: surface.coastal,
         waveDrift: surface.drift,
         wavePhase: surface.phase,
+        swell: surface.swell,
+        swellSize: surface.swellSize,
+        swellExtent: surface.swellExtent,
+        swellDirection: surface.swellDirection,
       });
       if (reflectorMaterial) {
         shader.uniforms.planarEnabled = enabled;
@@ -109,7 +303,9 @@ export function createWater(skyMap: THREE.CubeTexture, receiveCloudShadows: (mat
         varying vec4 planarPoint;
       #endif
       varying vec3 waterPoint, waterNormal;
-      uniform sampler2D seabed;
+      uniform sampler2D seabed, swell;
+      uniform vec2 swellDirection;
+      uniform float swellSize, swellExtent;
       uniform vec3 glintTint;
       uniform vec3 deepWater, sunlight, viewDirection;
       uniform float waveDrift, wavePhase, ripple, depthExtent, glitter, seaReach;
@@ -131,6 +327,18 @@ export function createWater(skyMap: THREE.CubeTexture, receiveCloudShadows: (mat
         return frequency * 6.0 * f * (1.0 - f) *
           vec2(mix(b - a, d - c, u.y), mix(c - a, d - b, u.x));
       }
+      // The bent fronts straighten beyond the edges of the map.
+      vec2 swellOffset(vec2 q) {
+        vec2 edge = min(q, 1.0 - q);
+        return texture2D(swell, q).rg * smoothstep(0.0, 0.08, min(edge.x, edge.y));
+      }
+      float valueNoise(vec2 q) {
+        vec2 cell = floor(q);
+        vec2 f = fract(q);
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hashWave(cell), hashWave(cell + vec2(1, 0)), u.x),
+                   mix(hashWave(cell + vec2(0, 1)), hashWave(cell + 1.0), u.x), u.y);
+      }
       vec2 waveOctave(vec2 pos, vec2 frequency, vec2 footprint) {
         vec2 cycles = footprint * frequency;
         return waveSlope(pos, frequency) * (1.0 - smoothstep(0.15, 0.4, max(cycles.x, cycles.y)));
@@ -143,27 +351,55 @@ export function createWater(skyMap: THREE.CubeTexture, receiveCloudShadows: (mat
       #include <color_fragment>
       vec2 p = waterPoint.xz;
       float depthFraction = texture2D(seabed, p / depthExtent + 0.5).r;
-      vec2 wind = vec2(0.92, 0.392);
+      vec2 wind = coastal ? swellDirection : vec2(0.92, 0.392);
       vec2 across = vec2(-wind.y, wind.x);
-      vec2 uv = vec2(dot(p, wind), dot(p, across)) + wavePhase - vec2(waveDrift, 0.0);
+      vec2 uv = vec2(dot(p, wind), dot(p, across));
+      // Coastal waves follow fronts bent by the shore, gathering where they
+      // converge and calming where they spread.
+      float spreading = 1.0;
+      if (coastal) {
+        vec2 q = p / swellExtent + 0.5;
+        vec2 texel = vec2(1.0 / swellSize, 0.0);
+        float span = 2.0 * texel.x * swellExtent;
+        vec2 changeX = (swellOffset(q + texel.xy) - swellOffset(q - texel.xy)) / span;
+        vec2 changeZ = (swellOffset(q + texel.yx) - swellOffset(q - texel.yx)) / span;
+        uv += swellOffset(q);
+        across += vec2(changeX.y, changeZ.y);
+        wind += vec2(changeX.x, changeZ.x);
+        spreading = clamp(sqrt(length(across)), 0.15, 1.3);
+        wind *= min(1.0, 6.0 / length(wind));
+        across *= min(1.0, 6.0 / length(across));
+      }
+      uv += wavePhase - vec2(waveDrift, 0.0);
       // Fade each octave before its wavelength approaches two pixels.
       vec2 footprint = fwidth(uv);
-      vec2 slope = 0.16 * waveOctave(uv, vec2(0.35, 0.6), footprint)
-                 + 0.049 * waveOctave(uv + 12.1, vec2(1.1, 2.0), footprint)
-                 + 0.014 * waveOctave(uv - 7.2, vec2(3.7, 8.8), footprint);
-      vec2 tilt = (slope.x * wind + slope.y * across) * mix(0.10, 0.30, depthFraction);
-      // Short, broken crests catch light even where the sky reflection is uniform.
-      float crest = 0.0;
+      vec2 slope = 0.014 * waveOctave(uv - 7.2, vec2(3.7, 8.8), footprint);
       if (coastal) {
-        // A second, oblique swell travels more slowly through the wind ripples.
-        float swell = dot(uv, vec2(1.35, -0.58)) + 0.4 * waveDrift;
-        float phase = 2.6 * uv.x + 1.3 * sin(swell * 0.46) + 1.2 * sin(uv.y * 0.68);
-        float resolved = 1.0 - smoothstep(0.5, 2.4, fwidth(phase));
-        float strength = mix(0.35, 1.0, depthFraction);
-        float overlap = 0.65 * cos(phase) + 0.35 * cos(swell);
-        crest = strength * resolved * smoothstep(0.48, 0.97, overlap);
-        tilt += strength * resolved * (0.026 * wind * sin(phase) + 0.017 * (wind - 0.43 * across) * sin(swell));
+        // Short-crested chop, as wind waves interfere: wavelets from a spread
+        // of directions around the local direction of travel, each with a
+        // sharp crest and a broad trough. Calmer slicks drift across it.
+        float slick = mix(0.45, 1.0, smoothstep(0.25, 0.75, valueNoise(p / 23.0 + wavePhase)));
+        float open = mix(0.4, 1.0, smoothstep(0.05, 0.4, depthFraction));
+        // Wander the wavelets so their crests stay short.
+        vec2 wander = uv + 3.0 * vec2(valueNoise(uv / 7.0), valueNoise(uv / 7.0 + 9.1));
+        vec2 chop = vec2(0.0);
+        float total = 0.0;
+        for (int i = 0; i < 9; i++) {
+          float n = float(i);
+          float angle = 1.1 * (fract(n * 0.618 + 0.31) - 0.5) * 2.0;
+          float wavelength = 1.3 + 3.2 * fract(n * 0.382 + 0.17);
+          vec2 heading = vec2(cos(angle), sin(angle)) * (6.2832 / wavelength);
+          float phase = dot(wander, heading) + 6.2832 * hashWave(vec2(n, 3.7));
+          float weight = wavelength * (1.0 - smoothstep(0.15, 0.4, length(footprint) / wavelength));
+          chop += weight * 2.5 * cos(phase) * exp(2.5 * (sin(phase) - 1.0)) * heading;
+          total += wavelength;
+        }
+        slope += chop * (0.8 * slick * open * spreading / total);
+      } else {
+        slope += 0.16 * waveOctave(uv, vec2(0.35, 0.6), footprint)
+               + 0.049 * waveOctave(uv + 12.1, vec2(1.1, 2.0), footprint);
       }
+      vec2 tilt = (slope.x * wind + slope.y * across) * mix(0.10, 0.30, depthFraction);
       // Perspective views see the surface along a different ray at every point.
       vec3 eye = isOrthographic ? viewDirection : normalize(cameraPosition - waterPoint);
       vec3 n = faceforward(normalize(waterNormal), -eye, normalize(waterNormal));
@@ -220,7 +456,6 @@ export function createWater(skyMap: THREE.CubeTexture, receiveCloudShadows: (mat
       diffuseColor.a = fresnel + (1.0 - fresnel) * body;
       outgoingLight = (outgoingLight * body * (1.0 - fresnel) + skyLight * fresnel + glintTint * sparkle * cloudSun)
                     / max(diffuseColor.a, 0.001);
-      outgoingLight += skyLight * (0.075 * crest * ripple);
       #include <opaque_fragment>
     `,
           )
@@ -282,5 +517,11 @@ export function createWater(skyMap: THREE.CubeTexture, receiveCloudShadows: (mat
       scene.background = background;
     }
   }
-  return { sea, surface, createSurface, renderReflections };
+  function showSwell({ texture, direction, extent }: Swell) {
+    surface.swell.value = texture;
+    surface.swellSize.value = texture.image.width;
+    surface.swellExtent.value = extent;
+    surface.swellDirection.value = direction;
+  }
+  return { sea, surface, createSurface, renderReflections, showSwell };
 }

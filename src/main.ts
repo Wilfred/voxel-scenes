@@ -5,7 +5,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { lightScene, lightingPresets, sunToward, type LightingPreset } from "./lighting";
 import { palette } from "./palette";
 import * as THREE from "three";
-import { createWater } from "./water";
+import { createWater, emptySwell, swellMap, type Swell } from "./water";
 import { createSmoke } from "./smoke";
 import { createSky } from "./sky";
 import { framingPoints, zoomToFit } from "./framing";
@@ -27,10 +27,16 @@ const vistaFov = 36;
 // reaches a little below it, leaving the sky about a fifth of the frame.
 const vistaHorizon = 0.65;
 
-// A generated landscape as the page shows it.
-type Landscape = { scene: Scene; generated: Generated; framing: Framing; water: THREE.Mesh[] };
+// The opening camera stands off the focus to the front and side of the
+// facade.
+function openingOffset(generated: Generated, rise: number) {
+  return new THREE.Vector3(32, rise, 80).applyAxisAngle(new THREE.Vector3(0, 1, 0), generated.facade ?? 0);
+}
 
-function disposeLandscape({ generated, water }: Landscape) {
+// A generated landscape as the page shows it.
+type Landscape = { scene: Scene; generated: Generated; framing: Framing; water: THREE.Mesh[]; swell: Swell };
+
+function disposeLandscape({ generated, water, swell }: Landscape) {
   for (const part of [generated.mesh, ...(generated.extras ?? []), ...water]) {
     part.removeFromParent();
     if (part instanceof THREE.InstancedMesh) part.dispose();
@@ -38,6 +44,7 @@ function disposeLandscape({ generated, water }: Landscape) {
     for (const material of [part.material].flat()) material.dispose();
   }
   generated.depth.texture.dispose();
+  swell.texture.dispose();
 }
 
 if (!context) {
@@ -97,7 +104,10 @@ if (!context) {
   }
   let camera: THREE.OrthographicCamera | THREE.PerspectiveCamera = vistaCamera;
   const sky = createSky(renderer);
-  const { sea, surface, createSurface, renderReflections } = createWater(sky.texture, sky.receiveCloudShadows);
+  const { sea, surface, createSurface, renderReflections, showSwell } = createWater(
+    sky.texture,
+    sky.receiveCloudShadows,
+  );
   const smoke = createSmoke();
   scene.add(sea, smoke.plume);
 
@@ -349,7 +359,10 @@ if (!context) {
       return mesh;
     });
     scene.add(generated.mesh, ...(generated.extras ?? []), ...water);
-    return { scene: entry, generated, framing: entry.framing(generated, model), water };
+    // Waves roll in from behind the opening view.
+    const view = openingOffset(generated, 0);
+    const swell = entry.coastal ? swellMap(generated.depth, new THREE.Vector2(-view.x, -view.z)) : emptySwell();
+    return { scene: entry, generated, framing: entry.framing(generated, model), water, swell };
   }
   // The sea plane fills a rectangular model's bounds, or reaches toward the
   // horizon in a vista.
@@ -375,10 +388,7 @@ if (!context) {
     orbit.object = camera;
 
     const facade = generated.facade ?? 0;
-    const offset = new THREE.Vector3(32, framing.modelRise ?? 60, 80).applyAxisAngle(
-      new THREE.Vector3(0, 1, 0),
-      facade,
-    );
+    const offset = openingOffset(generated, framing.modelRise ?? 60);
     orbit.minPolarAngle = 0.3;
     if (model) {
       target.copy(framing.modelTarget);
@@ -470,6 +480,7 @@ if (!context) {
 
     surface.depth.value = generated.depth.texture;
     surface.depthExtent.value = generated.depth.extent;
+    showSwell(landscape.swell);
     surface.deep.value.setHex(entry.deepWater);
     applyLighting();
     clearRays = contactRays(generated.mesh, density, volumeLimit);
