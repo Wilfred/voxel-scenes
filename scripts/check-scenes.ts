@@ -36,7 +36,7 @@ const water = new Set<number>(Object.values(palette.water));
 
 // Asset colours, other than those naming a main colour, must stand apart
 // from every main material colour; a closer one should use the main colour
-// instead. The light family colours the sky and sunlight, not models.
+// instead.
 // Below a CIEDE2000 difference of about 4.5 they look alike at wallpaper
 // scale. Together they may colour only a small share of a scene's blocks.
 const nearestMain = 4.5;
@@ -55,7 +55,6 @@ for (const [name, colour] of named(assetColours, "assetColours")) {
   if (mainHexes.has(colour)) continue;
   assetOnly.add(colour);
   for (const [mainName, mainColour] of main) {
-    if (mainName.startsWith("palette.light.")) continue;
     const delta = difference(hex(colour), hex(mainColour));
     if (delta < nearestMain)
       failures.push(`${name} ${hex(colour)} is within ${delta.toFixed(1)} of ${mainName}; use the main colour`);

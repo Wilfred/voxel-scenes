@@ -2,23 +2,23 @@ import { drum, voxelBlocks } from "./building";
 import { assetColours, palette as p } from "./palette";
 import type { Box } from "./voxels";
 
-// A small cliff-top lighthouse about ten metres tall: an eight-metre tower
-// tapering from four metres across to three, with a red band, a railed
-// gallery, and a lantern whose lamp is drawn to `glow` so that it shines
-// unlit behind dark glazing bars. The door faces +z.
+// A small whitewashed cliff-top lighthouse about ten metres tall: an
+// eight-metre tower tapering from four metres across to three, with a red
+// band, a railed gallery, and a lantern whose lamp is drawn to `glow` so
+// that it shines unlit behind dark glazing bars. The recessed door and the
+// windows above it face +z.
 export function lighthouse(box: Box, glow: Box) {
   const block = voxelBlocks(box);
   const { red: band, iron } = assetColours.mark;
   const { lamp } = assetColours.lights;
+  const wall = p.cottage.limewash;
   block(-5, -4, -5, 10, 4, 10, p.ground.stone);
-  drum(block, 0, 6, 4, p.cottage.plaster);
-  drum(block, 6, 4, 3.5, p.cottage.plaster);
+  drum(block, 0, 6, 4, wall, 1, [{ pattern: "..DD..", y: 0 }]);
+  drum(block, 6, 4, 3.5, wall, 1, [{ pattern: "..W..", y: 1 }]);
   drum(block, 10, 2, 3.5, band);
-  drum(block, 12, 4, 3, p.cottage.plaster);
-  block(-1, 0, 3.5, 2, 4, 0.5, p.wood);
-  block(-1.5, 4, 3.5, 3, 0.5, 0.75, p.ground.stone);
-  block(-0.5, 7, 3, 1, 2, 0.5, p.cottage.glass);
-  block(-0.5, 13, 2.5, 1, 2, 0.5, p.cottage.glass);
+  drum(block, 12, 4, 3, wall, 1, [{ pattern: ".WW.", y: 0.5 }]);
+  // A stone hood over the door.
+  block(-1.5, 4, 4, 3, 0.5, 0.5, p.ground.stone);
   // The gallery, with a slim rail on posts round its edge.
   drum(block, 16, 0.5, 4, iron);
   for (const [x, z] of [

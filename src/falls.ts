@@ -61,7 +61,7 @@ export function fallFoam(
     spray.box(x + side, top - run / 2, faceZ + 0.125, width, run, 0.25, palette.water.foam);
   }
   const pad = 0.75 + 0.5 * Math.round(noise(3));
-  spray.box(x, foot + 0.125, faceZ + pad / 2, 1, 0.25, pad, palette.water.froth);
+  spray.box(x, foot + 0.125, faceZ + pad / 2, 1, 0.25, pad, palette.water.foam);
   if (!trail) return;
   for (let i = 0; i < 2; i++) {
     if (noise(4 + i) < 0.4) continue;
@@ -72,7 +72,7 @@ export function fallFoam(
       0.25,
       0.25,
       0.25,
-      palette.water.froth,
+      palette.water.foam,
     );
   }
 }

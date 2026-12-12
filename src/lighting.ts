@@ -1,6 +1,6 @@
 import type { daylight } from "./day";
 import * as THREE from "three";
-import { palette } from "./palette";
+import { skyColours } from "./palette";
 
 // Turn a preset's sun to an azimuth, measured like a camera's from +z, keeping its height.
 export function sunToward(preset: LightingPreset, azimuth: number): LightingPreset {
@@ -13,7 +13,7 @@ export function sunToward(preset: LightingPreset, azimuth: number): LightingPres
 export function lightScene(scene: THREE.Scene, preset: LightingPreset = lightingPresets.midday) {
   const sun = new THREE.DirectionalLight(preset.sunlight, preset.sun);
   sun.position.set(...preset.position);
-  const sky = new THREE.HemisphereLight(palette.light.skyLight, palette.light.groundLight, preset.ambient);
+  const sky = new THREE.HemisphereLight(skyColours.skyLight, skyColours.groundLight, preset.ambient);
   scene.add(sun, sun.target, sky);
   return { sun, sky };
 }
@@ -42,12 +42,12 @@ export const lightingPresets = {
     cloudCover: 0.48,
     cloudShade: 0xb9c9ce,
     position: [-52, 42, 36],
-    sunlight: palette.light.sun,
+    sunlight: skyColours.sun,
     sun: 2.4,
     ambient: 1.2,
-    sky: palette.light.clearSky,
-    horizon: palette.light.horizon,
-    zenith: palette.light.zenith,
+    sky: skyColours.clearSky,
+    horizon: skyColours.horizon,
+    zenith: skyColours.zenith,
     ripple: 1,
     haze: 0.0025,
   },

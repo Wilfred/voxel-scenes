@@ -357,7 +357,7 @@ export function treePlanter(box: Box, designs: Designs, seed = 0, snow = false) 
       species === "shrub" && index === gorse
         ? { ...colours.pine, fruit: palette.fruit.yellow }
         : species === "palm" && index === royalPalm
-          ? { ...colours[species], trunk: palette.paleBark }
+          ? { ...colours[species], trunk: palette.cottage.limewash }
           : colours[species];
     const twist = Math.imul(gx ^ seed, 73856093) ^ Math.imul(gz, 19349663);
     const turn = (twist ^ (twist >>> 16)) & 3;
@@ -419,20 +419,20 @@ const colours: Record<Species, Record<Part["part"], number>> = {
   pine: {
     trunk: palette.wood,
     leaf: palette.green.pine,
-    tip: palette.green.pineTip,
+    tip: palette.green.pine,
     fruit: palette.wood,
     dead: palette.sawnWood,
   },
   broadleaf: {
     trunk: palette.wood,
     leaf: palette.green.leaf,
-    tip: palette.green.leafTip,
+    tip: palette.green.leaf,
     fruit: palette.wood,
     dead: palette.sawnWood,
   },
   palm: {
     trunk: palette.wood,
-    leaf: palette.green.leafTip,
+    leaf: palette.green.palm,
     tip: palette.green.palm,
     fruit: assetColours.harvest.coconut,
     dead: palette.sawnWood,
@@ -440,7 +440,7 @@ const colours: Record<Species, Record<Part["part"], number>> = {
   tropical: {
     trunk: palette.wood,
     leaf: palette.green.leaf,
-    tip: palette.green.leafTip,
+    tip: palette.green.leaf,
     fruit: palette.fruit.yellow,
     dead: palette.sawnWood,
   },
@@ -448,7 +448,7 @@ const colours: Record<Species, Record<Part["part"], number>> = {
   shrub: {
     trunk: palette.wood,
     leaf: palette.green.leaf,
-    tip: palette.green.leafTip,
+    tip: palette.green.leaf,
     fruit: palette.fruit.yellow,
     dead: palette.sawnWood,
   },

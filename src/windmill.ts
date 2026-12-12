@@ -15,15 +15,14 @@ export const windmillHub = new THREE.Vector3(0, hub * voxel, 6.5 * voxel);
 export function windmill(box: Box) {
   const block = voxelBlocks(box);
   block(-6, -4, -6, 12, 4, 12, p.ground.stone);
-  drum(block, 0, 10, 5.5, p.cottage.plaster);
-  drum(block, 10, 9, 5, p.cottage.plaster);
-  drum(block, 19, 9, 4.5, p.cottage.plaster);
+  const wall = p.cottage.limewash;
+  drum(block, 0, 10, 5.5, wall, 1, [{ pattern: "...DDD...", y: 0 }]);
+  drum(block, 10, 9, 5, wall, 1, [{ pattern: "...WW...", y: 3.5 }]);
+  drum(block, 19, 9, 4.5, wall, 1, [{ pattern: "...W...", y: 2.5 }]);
   // The stage the miller walks round to set the sails.
   drum(block, 10, 0.5, 7.5, p.wood, 2);
-  block(-1, 0, 5, 2, 4, 0.5, p.wood);
-  block(-1.5, 4, 5, 3, 0.5, 0.75, p.ground.stone);
-  block(-0.5, 14, 4.5, 1, 2, 0.5, p.cottage.glass);
-  block(-0.5, 22, 4, 1, 2, 0.5, p.cottage.glass);
+  // A stone hood over the door.
+  block(-2, 4, 5.5, 4, 0.5, 0.5, p.ground.stone);
   // A boat-shaped cap of tile.
   block(-4.5, 28, -4, 9, 1, 8, p.cottage.tile);
   block(-3.5, 29, -4.5, 7, 1, 9, p.cottage.tile);

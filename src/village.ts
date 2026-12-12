@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { voxel } from "./scale";
-import { casement, voxelBlocks, pitchedRoof } from "./building";
+import { elevation, voxelBlocks, pitchedRoof } from "./building";
 import { assetColours as a, palette as p } from "./palette";
 import { weightedSite, findSite, type Field } from "./sites";
 import { at, lattice, type Box } from "./voxels";
@@ -102,29 +102,29 @@ export const creel: Model = box => {
   cell(-1, 3, -2, 1, 4, 2, a.cloth.canvas);
 };
 
-// A two-metre handcart on quarter-voxel cells, its bed 75 centimetres
-// wide, on wheels 75 centimetres across set out on stub axles. It stands
-// tipped forward with its handles on the ground. The tipped bed is drawn as
-// the cells whose centres fall inside it.
+// A three-metre handcart on quarter-voxel cells, its bed a metre and a
+// quarter wide, on wheels as tall as its bed is wide, set out on stub axles.
+// It stands tipped forward with its handles on the ground. The tipped bed is
+// drawn as the cells whose centres fall inside it.
 export const cart: Model = box => {
   const cell = lattice(box, voxel / 4);
   // The bed, its sides and front board, and the handles, in cells, level
   // with the axle at the origin and the handles toward +z.
   const parts: [number, number, number, number, number, number, number?][] = [
-    [-3, 0, -5, 3, 1, 5, p.sawnWood],
-    [-3, 1, -5, -2, 2, 5],
-    [2, 1, -5, 3, 2, 5],
-    [-2, 1, -5, 2, 2, -4],
-    [-3, 0, 5, -2, 1, 12],
-    [2, 0, 5, 3, 1, 12],
+    [-5, 0, -8, 5, 1, 8, p.sawnWood],
+    [-5, 1, -8, -4, 3, 8],
+    [4, 1, -8, 5, 3, 8],
+    [-4, 1, -8, 4, 3, -7],
+    [-5, 0, 8, -4, 1, 18],
+    [4, 0, 8, 5, 1, 18],
   ];
-  const axle = 3;
+  const axle = 5;
   // Tip forward until the handle ends rest on the ground.
-  const tilt = Math.asin(axle / 12);
+  const tilt = Math.asin(axle / 18);
   const cos = Math.cos(tilt),
     sin = Math.sin(tilt);
-  for (let y = 0; y < 10; y++)
-    for (let z = -8; z < 14; z++) {
+  for (let y = 0; y < 14; y++)
+    for (let z = -12; z < 20; z++) {
       // Turn each cell centre back into the level cart.
       const cy = y + 0.5 - axle,
         cz = z + 0.5;
@@ -135,15 +135,15 @@ export const cart: Model = box => {
     }
   // Spoked wheels outside the bed, turning on the axle.
   for (const [inner, outer] of [
-    [-5, -4],
-    [4, 5],
+    [-7, -6],
+    [6, 7],
   ]) {
     cell(inner < 0 ? outer : inner - 1, axle - 1, -1, inner < 0 ? outer + 1 : inner, axle + 1, 1, p.wood);
     for (let y = 0; y < 2 * axle; y++)
       for (let z = -axle; z < axle; z++) {
         const r = Math.hypot(y + 0.5 - axle, z + 0.5);
         const spoke = y === axle - 1 || y === axle || z === -1 || z === 0;
-        if (r < axle && (r > axle - 0.75 || spoke)) cell(inner, y, z, outer, y + 1, z + 1, p.wood);
+        if (r < axle && (r > axle - 1 || spoke)) cell(inner, y, z, outer, y + 1, z + 1, p.wood);
       }
   }
 };
@@ -165,7 +165,7 @@ export function appleTree(box: Box, blossom = false) {
   box(0, 2.5 * v, 0, v, 5 * v, v, p.wood);
   box(0, 7 * v, 0, 9 * v, 4 * v, 7 * v, p.green.leaf);
   box(0, 8 * v, 0, 7 * v, 6 * v, 9 * v, p.green.leaf);
-  box(0, 11.5 * v, 0, 5 * v, v, 5 * v, p.green.leafTip);
+  box(0, 11.5 * v, 0, 5 * v, v, 5 * v, p.green.leaf);
   for (const [x, y, z] of [
     [4, 6.5, 3.5],
     [-3, 5.5, 4.5],
@@ -178,13 +178,12 @@ export const mill: Model = box => {
   const block = voxelBlocks(box);
   block(-8, -4, -5, 16, 4, 10, p.ground.stone);
   block(-8, 0, -5, 16, 8, 9, p.cottage.plaster);
-  for (let x = -8; x < 8; x++) {
-    const door = x >= -5 && x <= -3;
-    block(x, 0, 4, 1, 2, 1, door ? p.wood : p.ground.stone);
-    if (x < 1 || x > 5) block(x, 2, 4, 1, 3, 1, door ? p.wood : p.cottage.plaster);
-    block(x, 5, 4, 1, 3, 1, p.cottage.plaster);
-  }
-  casement(block, 1, 2, 4, 5, 3, p.cottage.plaster);
+  // A wide door for sacks and a window, over a stone footing.
+  elevation(block, -8, 5, 8, [{ pattern: "...DDD...WWWWW..", y: 2 }], {
+    wall: p.cottage.plaster,
+    base: { height: 2, color: p.ground.stone },
+    door: { height: 5, color: p.wood },
+  });
   pitchedRoof(block, "gable", 9, 6, 8, 6, p.cottage.plaster);
 };
 
@@ -217,13 +216,6 @@ export const animals = [
   { name: "Grazing sheep", draw: sheep },
   { name: "Belted cow", draw: cow },
   { name: "Bay horse", draw: horse },
-];
-export const village = [
-  { name: "Fishing creel", draw: creel },
-  { name: "Orchard mill", draw: millAtRest },
-  { name: "Apple tree", draw: appleTree },
-  { name: "Handcart", draw: cart },
-  { name: "Produce stall", draw: stall },
 ];
 
 // Reserve a dry, level footprint near the activity the prop belongs to.
