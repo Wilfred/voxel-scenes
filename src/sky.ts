@@ -5,7 +5,7 @@ import type { LightingPreset } from "./lighting";
 
 const skyShader = `
   uniform vec3 horizon, zenith, glow, sun, haze;
-  uniform float lowSun;
+  uniform float lowSun, horizonStyle;
   vec3 skyColor(vec3 d) {
     vec3 color=mix(horizon,zenith,smoothstep(0.0,0.5,d.y));
     float facing=max(dot(d,sun),0.0);
@@ -19,7 +19,24 @@ const skyShader = `
     // Hazy land and sea run on past the landscape, matching the fog on its
     // far edge, and the haze thins upward into the sky without a hard
     // skyline. A low sun sinks into it.
-    color=mix(haze,color,smoothstep(-0.002,0.03,d.y));
+    float above=smoothstep(-0.0004,0.0004,d.y);
+    if (horizonStyle < 0.5) {
+      color=mix(haze,color,smoothstep(-0.002,0.03,d.y));
+    } else if (horizonStyle < 1.5 || horizonStyle > 2.5 && horizonStyle < 3.5) {
+      color=mix(haze,color,above);
+    } else if (horizonStyle < 2.5) {
+      // A bright band of sky rests on the line.
+      vec3 band=min(mix(horizon,glow,0.6)*1.12,vec3(1.0));
+      color=mix(color,band,0.9*exp(-max(d.y,0.0)*35.0));
+      color=mix(haze,color,above);
+    } else {
+      // A low, stepped far shore sits on the line.
+      float az=floor(atan(d.z,d.x)/0.006)*0.006;
+      float h=0.006+0.022*(0.5+0.5*sin(az*5.0+1.3))*(0.55+0.45*sin(az*17.0+0.4));
+      h=floor(h/0.003)*0.003;
+      color=mix(color,haze*0.8,step(d.y,h));
+      color=mix(haze,color,above);
+    }
     return color;
   }
 `;
@@ -35,6 +52,7 @@ export function createSky(renderer: THREE.WebGLRenderer) {
     sun: { value: new THREE.Vector3() },
     glow: { value: new THREE.Color() },
     lowSun: { value: 0 },
+    horizonStyle: { value: Number(new URLSearchParams(location.search).get("horizon") ?? 0) },
   };
   const dome = new THREE.Mesh(
     new THREE.SphereGeometry(190, 32, 16),

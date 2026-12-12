@@ -304,7 +304,11 @@ if (!context) {
     const horizon = landscape?.scene.coastal && midday ? skyColours.coastalSky : preset.sky;
     const model = camera === modelCamera;
     // A haze a little darker than the sky above it draws the skyline.
-    const haze = new THREE.Color(horizon).lerp(new THREE.Color(preset.cloudShade), 0.4).getHex();
+    const style = Number(params.get("horizon") ?? 0);
+    const haze =
+      style === 3
+        ? new THREE.Color(horizon).lerp(new THREE.Color(preset.cloudShade), 0.8).multiplyScalar(0.82).getHex()
+        : new THREE.Color(horizon).lerp(new THREE.Color(preset.cloudShade), style === 2 ? 0.5 : 0.4).getHex();
     sky.update(seed, preset, horizon, haze, density);
     scene.background = model ? new THREE.Color(skyColours.backdrop) : null;
     // Keep the focus crisp and let the haze close in on the far terrain.
