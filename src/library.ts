@@ -12,7 +12,7 @@ import { addPenguin } from "./penguins";
 import { boats } from "./boats";
 import { adobe } from "./desert";
 import { lightScene } from "./lighting";
-import { palette } from "./palette";
+import { skyColours, palette } from "./palette";
 import { firewood, footbridge, pier, shoreStairs, waypost } from "./trail-details";
 import { lighthouse } from "./lighthouse";
 import { treeStudy, type Species } from "./trees";
@@ -57,7 +57,7 @@ function groundGrid(bounds: THREE.Box3, reach: number) {
 function library(renderer: THREE.WebGLRenderer) {
   const collection = document.querySelector<HTMLElement>("#collection")!;
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(palette.light.forestSky);
+  scene.background = new THREE.Color(skyColours.forestSky);
   lightScene(scene);
   const camera = new THREE.OrthographicCamera();
   const draws = new Map<Element, () => void>();

@@ -3,7 +3,7 @@ import { contactRays } from "./contact-rays";
 import { terrainDensity } from "./density";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { lightScene, lightingPresets, sunToward, type LightingPreset } from "./lighting";
-import { palette } from "./palette";
+import { skyColours } from "./palette";
 import * as THREE from "three";
 import { createWater, emptySwell, swellMap, type Swell } from "./water";
 import { createSmoke } from "./smoke";
@@ -301,12 +301,12 @@ if (!context) {
     const stop: LightingPreset = lightingPresets[key];
     const preset = stop.onHorizon ? sunToward(stop, sunAzimuth) : stop;
     const midday = key === "midday";
-    const horizon = landscape?.scene.coastal && midday ? palette.light.coastalSky : preset.sky;
+    const horizon = landscape?.scene.coastal && midday ? skyColours.coastalSky : preset.sky;
     const model = camera === modelCamera;
     // A haze a little darker than the sky above it draws the skyline.
     const haze = new THREE.Color(horizon).lerp(new THREE.Color(preset.cloudShade), 0.4).getHex();
     sky.update(seed, preset, horizon, haze, density);
-    scene.background = model ? new THREE.Color(palette.light.backdrop) : null;
+    scene.background = model ? new THREE.Color(skyColours.backdrop) : null;
     // Keep the focus crisp and let the haze close in on the far terrain.
     const reach = distance();
     scene.fog = model
@@ -315,7 +315,7 @@ if (!context) {
     sun.color.setHex(preset.sunlight);
     sun.intensity = preset.sun;
     skyLight.intensity = preset.ambient;
-    skyLight.color.setHex(midday ? palette.light.skyLight : preset.horizon);
+    skyLight.color.setHex(midday ? skyColours.skyLight : preset.horizon);
     const light = new THREE.Vector3(...preset.position);
     sun.position.copy(light).multiplyScalar(density).add(target);
     sun.target.position.copy(target);

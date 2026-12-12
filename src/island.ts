@@ -539,8 +539,8 @@ export function buildIsland(
     const { width, depth } = bounds;
     box(0, -7.5, 0, width, 1, depth, palette.ground.soil);
     for (const side of [-1, 1]) {
-      box(side * (width / 2 - 0.01), -3.5, 0, 0.02, 7, depth, palette.water.cutFace);
-      box(0, -3.5, side * (depth / 2 - 0.01), width, 7, 0.02, palette.water.cutFace);
+      box(side * (width / 2 - 0.01), -3.5, 0, 0.02, 7, depth, palette.water.river);
+      box(0, -3.5, side * (depth / 2 - 0.01), width, 7, 0.02, palette.water.river);
     }
   }
   const mesh = buildMesh();

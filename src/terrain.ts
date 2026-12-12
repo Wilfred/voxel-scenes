@@ -86,7 +86,7 @@ export function groundColumns({ box, terrainLayer }: ReturnType<typeof voxelBatc
     },
     // The water over a cell's bed, where a model's edge cuts through it.
     cutWater(x: number, z: number, bed: number, level: number) {
-      box(x, (bed + level) / 2, z, size, level - bed, size, palette.water.cutFace);
+      box(x, (bed + level) / 2, z, size, level - bed, size, palette.water.river);
     },
   };
 }

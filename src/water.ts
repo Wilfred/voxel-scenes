@@ -1,4 +1,4 @@
-import { palette } from "./palette";
+import { skyColours } from "./palette";
 import * as THREE from "three";
 import { Reflector } from "three/addons/objects/Reflector.js";
 
@@ -255,7 +255,7 @@ export function createWater(skyMap: THREE.CubeTexture, receiveCloudShadows: (mat
         ripple: surface.ripple,
         glitter: surface.glitter,
         seaReach: surface.reach,
-        glintTint: { value: new THREE.Color(palette.light.sunGlint) },
+        glintTint: { value: new THREE.Color(skyColours.sunGlint) },
         seabed: surface.depth,
         depthExtent: surface.depthExtent,
         deepWater: surface.deep,

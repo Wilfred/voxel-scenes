@@ -13,8 +13,9 @@ import { at, voxelBatch, type Box } from "./voxels";
 import { riverDepthMap } from "./water";
 
 const smooth = THREE.MathUtils.smoothstep;
-const { crust, sandstone, red, deep } = palette.desert;
-const oasis = palette.green.leafTip;
+const { sandstone, red, deep } = palette.desert;
+const crust = palette.ground.sand;
+const oasis = palette.green.palm;
 // Rock strata repeat up the cliffs in bands a terrain unit and a half deep.
 const strata = [sandstone, red, crust, deep, red];
 const stratum = 1.5;

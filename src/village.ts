@@ -165,7 +165,7 @@ export function appleTree(box: Box, blossom = false) {
   box(0, 2.5 * v, 0, v, 5 * v, v, p.wood);
   box(0, 7 * v, 0, 9 * v, 4 * v, 7 * v, p.green.leaf);
   box(0, 8 * v, 0, 7 * v, 6 * v, 9 * v, p.green.leaf);
-  box(0, 11.5 * v, 0, 5 * v, v, 5 * v, p.green.leafTip);
+  box(0, 11.5 * v, 0, 5 * v, v, 5 * v, p.green.leaf);
   for (const [x, y, z] of [
     [4, 6.5, 3.5],
     [-3, 5.5, 4.5],

@@ -88,7 +88,8 @@ export function buildCliff({ seed, model, density, designs = designsFor(seed) }:
   const { box } = batch;
   const glow = voxelBatch();
   const land = landColumns(batch, { model, bounds });
-  const bands = palette.cliff.strata.map(() => batch.terrainLayer());
+  const strata = [palette.ground.stone, palette.cliff.dark, palette.cliff.pale];
+  const bands = strata.map(() => batch.terrainLayer());
   const soil = batch.terrainLayer(),
     turf = batch.terrainLayer();
   const clear = clearings();
@@ -184,11 +185,11 @@ export function buildCliff({ seed, model, density, designs = designsFor(seed) }:
       for (let y = floor; y < rockTop;) {
         const i = Math.floor((y - floor) / stratum);
         const top = Math.min(rockTop, floor + (i + 1) * stratum);
-        bands[i % bands.length](x, (y + top) / 2, z, 1, top - y, 1, palette.cliff.strata[i % bands.length]);
+        bands[i % bands.length](x, (y + top) / 2, z, 1, top - y, 1, strata[i % bands.length]);
         y = top;
       }
       if (h <= 1) {
-        turf(x, h - 0.25, z, 1, 0.5, 1, h === 0.5 ? palette.cliff.shelf : palette.ground.stone);
+        turf(x, h - 0.25, z, 1, 0.5, 1, h === 0.5 ? palette.cliff.pale : palette.ground.stone);
         continue;
       }
       soil(x, h - 0.75, z, 1, 0.5, 1, palette.ground.soil);
