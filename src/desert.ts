@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { casement, voxelBlocks } from "./building";
+import { raised, range, voxelBlocks } from "./building";
 import { clearings } from "./clearings";
 import { designNames, designsFor } from "./designs";
 import type { GenerateOptions, Generated } from "./landscape";
@@ -22,55 +22,35 @@ const stratum = 1.5;
 const fanPalm = designNames.palm.indexOf("Fan palm");
 
 // A flat-roofed adobe house of two storeys stepped back, with projecting
-// roof beams, parapets, a ladder to the roof and a shaded ramada beside the
-// door. The door and windows are recessed by half a voxel.
+// roof beams, parapets, a ladder to the roof and a shaded ramada beside it.
+// Its front keeps a two-voxel rhythm: the upper window stands over the
+// door, and a beam stands over each opening and pier.
 export function adobe(box: Box) {
   const block = voxelBlocks(box);
-  const wall = palette.desert.adobe;
-  // The east face, read from front to back, with its outer layer at x 3.
-  const east: typeof block = (u, y, v, w, h, d, tint) => block(v, y, -u - w, d, h, w, tint);
-  block(-7, -3, -5, 14, 3, 10, palette.desert.sandstone);
-  block(-6, 0, -4, 9, 6, 7, wall);
-  // The front wall, with the door and a window.
-  block(-6, 0, 3, 3, 6, 1, wall);
-  block(-3, 0, 3, 2, 4, 0.5, palette.wood);
-  block(-3, 4, 3, 2, 2, 1, wall);
-  block(-1, 0, 3, 1, 6, 1, wall);
-  block(0, 0, 3, 3, 1, 1, wall);
-  casement(block, 0, 1, 3, 3, 3, wall);
-  block(0, 4, 3, 3, 2, 1, wall);
-  block(3, 0, 3, 1, 6, 1, wall);
-  // The east wall, with a window under the upper storey.
-  east(-3, 0, 3, 3, 6, 1, wall);
-  east(0, 0, 3, 3, 1, 1, wall);
-  casement(east, 0, 1, 3, 3, 3, wall);
-  east(0, 4, 3, 3, 2, 1, wall);
-  east(3, 0, 3, 1, 6, 1, wall);
+  const { adobe: wall, sandstone } = palette.desert;
+  const { wood, sawnWood } = palette;
+  const walling = { wall, door: { height: 4, color: wood } };
+  block(-7, -3, -5, 14, 3, 10, sandstone);
+  range(block, [-6, 4], [-4, 4], 6, [{ pattern: "..DD..WW..", y: 1 }], [{ pattern: "...WW..", y: 1 }], walling);
   block(-6, 6, -4, 10, 0.5, 8, wall);
   // A parapet round the lower roof.
-  for (const [x, z, w, d] of [
-    [-6, 3.5, 10, 0.5],
-    [3.5, -4, 0.5, 8],
-  ])
-    block(x, 6.5, z, w, 1, d, wall);
+  block(-6, 6.5, 3.5, 10, 1, 0.5, wall);
+  block(3.5, 6.5, -4, 0.5, 1, 7.5, wall);
   // The upper storey stands back over the rear rooms.
-  block(-6, 6, -4, 6, 5, 3, wall);
-  block(-6, 6, -1, 2, 5, 1, wall);
-  block(-4, 6, -1, 3, 1, 1, wall);
-  casement(block, -4, 7, -1, 3, 3, wall);
-  block(-4, 10, -1, 3, 1, 1, wall);
-  block(-1, 6, -1, 1, 5, 1, wall);
-  block(-6, 11, -4, 6, 0.5, 4, wall);
-  // Beams project from the head of each storey's front wall.
-  for (let x = -5; x <= 3; x += 2) block(x, 5, 4, 0.5, 0.5, 1, palette.wood);
-  for (let x = -5; x <= -1; x += 2) block(x, 10, 0, 0.5, 0.5, 1, palette.wood);
-  block(-3.5, 4, 4, 3, 0.5, 0.5, palette.wood);
+  const upper = raised(block, 6);
+  range(upper, [-6, 0], [-4, 0], 5, [{ pattern: "..WW..", y: 1 }], [{ pattern: "WW.", y: 1 }], walling);
+  upper(-6, 5, -4, 6, 0.5, 4, wall);
+  // Beams project from the head of each storey's front wall, and a lintel
+  // shades the door.
+  for (let x = -5.5; x < 4; x += 2) block(x, 5, 4, 1, 0.5, 1, wood);
+  for (let x = -5.5; x < 0; x += 2) upper(x, 4, 0, 1, 0.5, 1, wood);
+  block(-4.5, 4, 4, 3, 0.5, 0.5, wood);
   // A ladder against the east wall up to the lower roof.
-  for (const z of [0.5, 3]) block(4, 0, z, 0.5, 9, 0.5, palette.wood);
-  for (let y = 1; y < 9; y += 2) block(4, y, 0.5, 0.5, 0.5, 3, palette.wood);
-  // The ramada: four posts carrying a roof of poles, beside the door.
-  for (const x of [4.5, 8.5]) for (const z of [0.5, 4.5]) block(x, 0, z, 0.5, 5.5, 0.5, palette.wood);
-  for (let z = 0.5; z <= 5; z += 1) block(4.5, 5.5, z, 5, 0.5, 0.5, palette.sawnWood);
+  for (const z of [1, 3]) block(4, 0, z, 0.5, 9, 0.5, wood);
+  for (let y = 1; y < 9; y += 2) block(4, y, 1.5, 0.5, 0.5, 1.5, wood);
+  // The ramada: four posts carrying a roof of poles.
+  for (const x of [4.5, 8.5]) for (const z of [0.5, 4.5]) block(x, 0, z, 0.5, 5.5, 0.5, wood);
+  for (let z = 0.5; z <= 5; z += 1) block(4.5, 5.5, z, 5, 0.5, 0.5, sawnWood);
 }
 
 // Banded mesas and buttes stand behind a spring-fed oasis on a floor of low

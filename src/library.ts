@@ -1,6 +1,6 @@
 import { fenceBuilder } from "./fences";
 import { contactRays } from "./contact-rays";
-import { animals, village } from "./village";
+import { animals, appleTree, cart, creel, millAtRest, stall } from "./village";
 import { christmasTree, snowman } from "./christmas";
 import { buildOutbuilding, buildingNames } from "./outbuildings";
 import { windmillAtRest } from "./windmill";
@@ -194,41 +194,45 @@ function library(renderer: THREE.WebGLRenderer) {
     }
   }
 
-  section("pines", "Pines", trees("pine"));
-  section("broadleaf", "Broadleaf trees", trees("broadleaf"));
-  section("palms", "Palms", trees("palm"));
-  section("tropical", "Tropical trees", trees("tropical"));
-  section("shrubs", "Shrubs", trees("shrub"));
-  section(
-    "cottages",
-    "Cottages",
-    designNames.cottage.map((name, i) => ({ name, draw: box => buildCottage(box, i) })),
-  );
-  section("outbuildings", "Working buildings", [
+  section("woodland", "Woodland trees and shrubs", [
+    ...trees("pine"),
+    ...trees("broadleaf"),
+    ...trees("shrub"),
+    { name: "Apple tree", draw: appleTree },
+  ]);
+  section("tropical", "Tropical trees", [...trees("palm"), ...trees("tropical")]);
+  section("houses", "Houses", [
+    ...designNames.cottage.map((name, i) => ({ name, draw: (box: Box) => buildCottage(box, i) })),
+    { name: "Adobe house", draw: adobe },
+  ]);
+  section("working", "Working buildings and landmarks", [
     ...(Object.keys(buildingNames) as (keyof typeof buildingNames)[]).map(kind => ({
       name: buildingNames[kind],
       draw: (box: Box) => buildOutbuilding(box, kind),
     })),
+    { name: "Orchard mill", draw: millAtRest },
     { name: "Tower windmill", draw: windmillAtRest },
+    { name: "Lighthouse", draw: (box: Box) => lighthouse(box, box) },
   ]);
-  section("birds", "Water birds", [
+  section("animals", "Animals", [
+    ...animals,
     ...(["drake", "hen", "gull", "flying gull"] as const).map((species, i) => ({
       name: ["Mallard drake", "Mallard hen", "Seagull", "Gull in flight"][i],
       draw: (box: Box) => addBird(box, 0, 0, 0, species),
     })),
-    { name: "Emperor penguin", draw: box => addPenguin(box, 0, 0, 0) },
+    { name: "Emperor penguin", draw: (box: Box) => addPenguin(box, 0, 0, 0) },
     { name: "Mute swan", draw: swan },
   ]);
-  section("animals", "Land animals", animals);
-  section("boats", "Boats", boats);
-  section("village", "Village and orchard", village);
-  section("coast", "Coast", [{ name: "Lighthouse", draw: box => lighthouse(box, box) }]);
-  section("desert", "Desert", [{ name: "Adobe house", draw: adobe }]);
-  section("christmas", "Christmas", [
-    { name: "Christmas tree", draw: box => christmasTree(box, box) },
+  section("props", "Boats and props", [
+    ...boats,
+    { name: "Handcart", draw: cart },
+    { name: "Produce stall", draw: stall },
+    { name: "Fishing creel", draw: creel },
+    { name: "Stacked firewood", draw: (box: Box) => firewood(box, 0, 0, 0) },
+    { name: "Christmas tree", draw: (box: Box) => christmasTree(box, box) },
     { name: "Snowman", draw: snowman },
   ]);
-  section("structures", "Structures and props", [
+  section("structures", "Paths and crossings", [
     {
       name: "Pasture fence and gate",
       draw: box => {
@@ -251,7 +255,6 @@ function library(renderer: THREE.WebGLRenderer) {
         ),
     },
     { name: "Waypost", draw: box => waypost(box, 0, 0, 0) },
-    { name: "Stacked firewood", draw: box => firewood(box, 0, 0, 0) },
   ]);
 }
 

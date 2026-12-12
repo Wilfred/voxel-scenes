@@ -56,13 +56,31 @@ export function footbridge(box: Box, west: number, east: number, bridgeZ: number
 
 type Cell = { x: number; z: number };
 
+// Stairs from a cottage's foundation down `route` to the shore, which fall
+// `risers` terrain layers of half a unit. A cell that drops a layer takes it
+// in two steps, each a voxel high and a voxel deep, so the flight keeps the
+// shared voxel. Timber treads rest on stone.
 export function shoreStairs(box: Box, route: Cell[], foundationTop: number, risers: number) {
   const unit = 0.5;
+  const tops = route.map((_, i) => foundationTop - unit * Math.floor((i * risers) / (route.length - 1)));
   route.forEach((p, i) => {
-    const top = foundationTop - unit * Math.floor((i * risers) / (route.length - 1));
-    const stoneTop = top - unit;
-    box(p.x, (stoneTop - unit) / 2, p.z, unit, stoneTop + unit, unit, palette.ground.stone);
-    box(p.x, top - unit / 2, p.z, unit, unit, unit, palette.wood);
+    const previous = route[i - 1] ?? p;
+    const dx = Math.sign(p.x - previous.x),
+      dz = Math.sign(p.z - previous.z);
+    const drop = i ? tops[i - 1] - tops[i] : 0;
+    const steps = drop ? 2 : 1;
+    const run = unit / steps;
+    for (let s = 0; s < steps; s++) {
+      // Steps run from the side nearer the previous cell.
+      const offset = (s + 0.5) * run - unit / 2;
+      const top = tops[i] + drop * (1 - (s + 1) / steps);
+      const x = p.x + dx * offset,
+        z = p.z + dz * offset;
+      const w = dx ? run : unit,
+        d = dz ? run : unit;
+      box(x, (top - voxel - unit) / 2, z, w, top - voxel + unit, d, palette.ground.stone);
+      box(x, top - voxel / 2, z, w, voxel, d, palette.wood);
+    }
   });
 }
 

@@ -22,8 +22,11 @@ export function buildOutbuilding(box: Box, kind: Kind) {
     // with a loading door high in the front to hang nets from.
     block(-4, -4, -3, 8, 4, 6, ground.stone);
     const walling = { wall: wood, base: { height: 1, color: ground.stone }, door: { height: 4, color: sawnWood } };
-    range(block, [-4, 4], [-3, 3], 9, [{ pattern: ".DD..WW.", y: 1 }], [{ pattern: "..WW.", y: 5 }], walling);
-    block(-3, 5, 3, 2, 3, 0.5, sawnWood);
+    const front = [
+      { pattern: ".DD..WW.", y: 1 },
+      { pattern: ".LL.....", y: 5 },
+    ];
+    range(block, [-4, 4], [-3, 3], 9, front, [{ pattern: "..WW.", y: 5 }], walling);
     block(-2.5, 8, 3, 1, 0.5, 2, wood);
     pitchedRoof(block, "gable", 5, 4, 9, 4, wood, cottage.slate);
   } else if (kind === "store") {

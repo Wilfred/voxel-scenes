@@ -27,15 +27,27 @@ export function eastward(block: Blocks): Blocks {
   return (u, y, v, w, h, d, c) => block(v, y, -u - w, d, h, w, c);
 }
 
+// Raise a model's blocks by whole voxels.
+export function raised(block: Blocks, dy: number): Blocks {
+  return (x, y, z, w, h, d, c) => block(x, y + dy, z, w, h, d, c);
+}
+
 // An octagonal drum `half` voxels from its centre to each face, its
-// corners cut back by `cut` voxels.
-export function drum(block: Blocks, y: number, h: number, half: number, color: number, cut = 1) {
+// corners cut back by at least one voxel by `cut`. Openings in `front`
+// cut its +z face, read across that face from the left.
+export function drum(block: Blocks, y: number, h: number, half: number, color: number, cut = 1, front?: Row[]) {
   block(-half, y, -half + cut, 2 * half, h, 2 * half - 2 * cut, color);
-  block(-half + cut, y, -half, 2 * half - 2 * cut, h, 2 * half, color);
+  if (!front) {
+    block(-half + cut, y, -half, 2 * half - 2 * cut, h, 2 * half, color);
+    return;
+  }
+  block(-half + cut, y, -half, 2 * half - 2 * cut, h, 2 * half - 1, color);
+  elevation(raised(block, y), -half + cut, half, h, front, { wall: color });
 }
 
 // The opening replaces the outer wall voxel. A half-voxel reveal catches
-// light under the head and along the jambs, even in a small facade.
+// light under the head and along the jambs, even in a small facade. A
+// window one voxel wide is all pane between the wall either side.
 export function casement(
   block: Blocks,
   x: number,
@@ -50,15 +62,20 @@ export function casement(
   block(x, y + height - trim, z, width, trim, 1, surround);
   const bottom = y + trim,
     clear = height - 2 * trim;
-  block(x, bottom, z, trim, clear, 1, surround);
-  block(x + width - trim, bottom, z, trim, clear, 1, surround);
-  block(x + trim, bottom, z, width - 2 * trim, clear, trim, palette.cottage.glass);
+  const jamb = width > 1 ? trim : 0;
+  if (jamb) {
+    block(x, bottom, z, trim, clear, 1, surround);
+    block(x + width - trim, bottom, z, trim, clear, 1, surround);
+  }
+  block(x + jamb, bottom, z, width - 2 * jamb, clear, trim, palette.cottage.glass);
   if (width >= 4) block(x + Math.floor(width - trim) / 2, bottom, z + trim, trim, clear, trim, surround);
 }
 
 // A row of openings across a wall, read from left to right as seen from
-// outside: W is a pane, | a mullion between panes, D a door and . plain wall.
-// `y` and `height` place the row's windows. Doors stand on the floor.
+// outside: W is a pane, | a mullion between panes, D a door, L a loading
+// door and . plain wall. `y` and `height` place the row's windows and
+// loading doors. Doors stand on the floor. Every door is recessed half a
+// voxel into the wall.
 export type Row = { pattern: string; y: number; height?: number };
 
 export type Walling = {
@@ -87,18 +104,19 @@ export function elevation(block: Blocks, x0: number, front: number, wallHeight: 
     for (let i = 0; i < pattern.length; i++) {
       const c = pattern[i];
       if (c === "D") gaps[i].push([0, doorHeight]);
-      else if (c === "W" || c === "|") gaps[i].push([y, y + height]);
+      else if ("W|L".includes(c)) gaps[i].push([y, y + height]);
     }
     for (let i = 0; i < pattern.length; i++) {
       const c = pattern[i];
       if (c === ".") continue;
       let w = 1;
-      const run = c === "D" ? "D" : "W|";
+      const run = c === "D" || c === "L" ? c : "W|";
       while (i + w < pattern.length && run.includes(pattern[i + w])) w++;
       if (c === "D") {
         block(x0 + i, 0, z, w, 0.5, 1, palette.ground.stone);
         block(x0 + i, 0.5, z, w, doorHeight - 0.5, 0.5, doorColor);
-      } else casement(block, x0 + i, y, z, w, height, base && y < base.height ? base.color : wall);
+      } else if (c === "L") block(x0 + i, y, z, w, height, 0.5, doorColor);
+      else casement(block, x0 + i, y, z, w, height, base && y < base.height ? base.color : wall);
       i += w - 1;
     }
   }
