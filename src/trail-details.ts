@@ -59,14 +59,29 @@ type Cell = { x: number; z: number };
 // Stairs from a cottage's foundation down `route` to the shore, which fall
 // `risers` terrain layers of half a unit. A cell that drops a layer takes it
 // in two steps, each a voxel high and a voxel deep, so the flight keeps the
-// shared voxel. Timber treads rest on stone.
-export function shoreStairs(box: Box, route: Cell[], foundationTop: number, risers: number) {
+// shared voxel. Timber treads rest on stone. Where the ground beside a
+// flight lies two terrain layers or more below its treads, a short
+// guardrail on posts marks the drop.
+export function shoreStairs(box: Box, route: Cell[], foundationTop: number, risers: number, ground: Field) {
   const unit = 0.5;
   const tops = route.map((_, i) => foundationTop - unit * Math.floor((i * risers) / (route.length - 1)));
+  const onRoute = (x: number, z: number) => route.some(p => p.x === x && p.z === z);
+  // The first cell runs the way the flight sets out.
+  const heading = (i: number) => [
+    Math.sign((i ? route[i] : route[1]).x - (route[i - 1] ?? route[0]).x),
+    Math.sign((i ? route[i] : route[1]).z - (route[i - 1] ?? route[0]).z),
+  ];
+  // Whether a stair below the landing drops two layers or more to the
+  // ground on that side.
+  const railed = (i: number, side: number) => {
+    if (!i) return false;
+    const [dx, dz] = heading(i);
+    const x = route[i].x + side * dz * unit,
+      z = route[i].z - side * dx * unit;
+    return !onRoute(x, z) && ground(x, z) <= tops[i] - 2 * unit;
+  };
   route.forEach((p, i) => {
-    const previous = route[i - 1] ?? p;
-    const dx = Math.sign(p.x - previous.x),
-      dz = Math.sign(p.z - previous.z);
+    const [dx, dz] = heading(i);
     const drop = i ? tops[i - 1] - tops[i] : 0;
     const steps = drop ? 2 : 1;
     const run = unit / steps;
@@ -80,6 +95,35 @@ export function shoreStairs(box: Box, route: Cell[], foundationTop: number, rise
         d = dz ? run : unit;
       box(x, (top - voxel - unit) / 2, z, w, top - voxel + unit, d, palette.ground.stone);
       box(x, top - voxel / 2, z, w, voxel, d, palette.wood);
+    }
+    for (const side of [-1, 1]) {
+      const sx = side * dz,
+        sz = -side * dx;
+      if (!railed(i, side)) continue;
+      const beside = ground(p.x + sx * unit, p.z + sz * unit);
+      // Posts and rail stand just outside the treads, a post at the start
+      // of the rail and in every other cell.
+      const post = i % 2 === 0 || i === route.length - 1 || !railed(i - 1, side);
+      const out = unit / 2 + voxel / 2;
+      const postX = p.x + sx * out - dx * (unit / 2 - voxel / 2),
+        postZ = p.z + sz * out - dz * (unit / 2 - voxel / 2);
+      // The rail steps down a voxel with each tread, so its lengths meet
+      // at their corners in one sloping line.
+      for (let s = 0; s < steps; s++) {
+        const offset = (s + 0.5) * run - unit / 2;
+        const top = tops[i] + drop * (1 - (s + 1) / steps);
+        if (!s && post)
+          box(postX, (beside + top + 2 * voxel) / 2, postZ, voxel, top + 2 * voxel - beside, voxel, palette.wood);
+        box(
+          p.x + sx * out + dx * offset,
+          top + 2.5 * voxel,
+          p.z + sz * out + dz * offset,
+          dx ? run : voxel,
+          voxel,
+          dz ? run : voxel,
+          palette.wood,
+        );
+      }
     }
   });
 }
