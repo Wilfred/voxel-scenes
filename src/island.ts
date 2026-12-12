@@ -274,7 +274,7 @@ export function buildIsland(
     foundationTop + outlet.y,
     centreZ + outlet.x * sideZ + outlet.z * forwardZ,
   );
-  shoreStairs(box, route, foundationTop, risers);
+  shoreStairs(box, route, foundationTop, risers, (x, z) => height(x, z) + unit);
   const end = route[route.length - 1];
   // Prefer a straight pier, provided its entire deck is over open water.
   const previous = route[route.length - 2];

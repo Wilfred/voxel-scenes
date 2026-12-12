@@ -104,6 +104,7 @@ export const creel: Model = box => {
 
 // A three-metre handcart on quarter-voxel cells, its bed a metre and a
 // quarter wide, on wheels as tall as its bed is wide, set out on stub axles.
+// It carries three sacks of grain.
 // It stands tipped forward with its handles on the ground. The tipped bed is
 // drawn as the cells whose centres fall inside it.
 export const cart: Model = box => {
@@ -117,6 +118,9 @@ export const cart: Model = box => {
     [-4, 1, -8, 4, 3, -7],
     [-5, 0, 8, -4, 1, 18],
     [4, 0, 8, 5, 1, 18],
+    [-4, 1, -7, 0, 5, -2, a.cloth.canvas],
+    [0, 1, -7, 4, 4, -3, a.cloth.canvas],
+    [-3, 1, -1, 1, 4, 4, a.cloth.canvas],
   ];
   const axle = 5;
   // Tip forward until the handle ends rest on the ground.
@@ -178,12 +182,18 @@ export const mill: Model = box => {
   const block = voxelBlocks(box);
   block(-8, -4, -5, 16, 4, 10, p.ground.stone);
   block(-8, 0, -5, 16, 8, 9, p.cottage.plaster);
-  // A wide door for sacks and a window, over a stone footing.
-  elevation(block, -8, 5, 8, [{ pattern: "...DDD...WWWWW..", y: 2 }], {
+  // A wide door and a window over a stone footing, and a sack door under
+  // the eaves above the door, with the hoist beam that lifts sacks to it.
+  const front = [
+    { pattern: "...DDD...WWWWW..", y: 2 },
+    { pattern: "...LLL..........", y: 6, height: 2 },
+  ];
+  elevation(block, -8, 5, 8, front, {
     wall: p.cottage.plaster,
     base: { height: 2, color: p.ground.stone },
     door: { height: 5, color: p.wood },
   });
+  block(-4, 7.5, 5, 1, 0.5, 1, p.wood);
   pitchedRoof(block, "gable", 9, 6, 8, 6, p.cottage.plaster);
 };
 

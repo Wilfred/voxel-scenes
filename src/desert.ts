@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { raised, range, voxelBlocks } from "./building";
+import { raised, range, shifted, voxelBlocks } from "./building";
 import { clearings } from "./clearings";
 import { designNames, designsFor } from "./designs";
 import type { GenerateOptions, Generated } from "./landscape";
@@ -9,7 +9,8 @@ import { findSite, footprintRange } from "./sites";
 import { boundsAround, cachedLattice, groundColumns, nearestCell, onBoundsRim, terrainField } from "./terrain";
 import { terrainTrail } from "./trails";
 import { treePlanter } from "./trees";
-import { at, voxelBatch, type Box } from "./voxels";
+import { at, lattice, voxelBatch, type Box } from "./voxels";
+import { voxel } from "./scale";
 import { riverDepthMap } from "./water";
 
 const smooth = THREE.MathUtils.smoothstep;
@@ -22,7 +23,8 @@ const stratum = 1.5;
 const fanPalm = designNames.palm.indexOf("Fan palm");
 
 // A flat-roofed adobe house of two storeys stepped back, with projecting
-// roof beams, parapets, a ladder to the roof and a shaded ramada beside it.
+// roof beams, parapets, a ladder to the roof and a shaded ramada beside it,
+// a beehive oven in the yard and water jars by the walls.
 // Its front keeps a two-voxel rhythm: the upper window stands over the
 // door, and a beam stands over each opening and pier.
 export function adobe(box: Box) {
@@ -51,6 +53,38 @@ export function adobe(box: Box) {
   // The ramada: four posts carrying a roof of poles.
   for (const x of [4.5, 8.5]) for (const z of [0.5, 4.5]) block(x, 0, z, 0.5, 5.5, 0.5, wood);
   for (let z = 0.5; z <= 5; z += 1) block(4.5, 5.5, z, 5, 0.5, 0.5, sawnWood);
+  // The oven: a domed hearth on a low base, its mouth closed by a recessed
+  // timber door.
+  const oven = shifted(block, -10, 0);
+  oven(0, 0, 0, 3, 1, 3, wall);
+  oven(0, 1, 0.5, 3, 1.5, 1.5, wall);
+  oven(0.5, 1, 0, 2, 1.5, 0.5, wall);
+  // The front, cut by the mouth.
+  for (const [x, w, z] of [
+    [0, 3, 2],
+    [0.5, 2, 2.5],
+  ]) {
+    oven(x, 1, z, 1 - x, 1.5, 0.5, wall);
+    oven(2, 1, z, x + w - 2, 1.5, 0.5, wall);
+    oven(1, 2, z, 1, 0.5, 0.5, wall);
+  }
+  oven(1, 1, 2, 1, 1, 0.5, wood);
+  oven(0.5, 2.5, 0.5, 2, 0.5, 2, wall);
+  oven(1, 3, 1, 1, 0.5, 1, wall);
+  for (const [x, z] of [
+    [-5, 4.5],
+    [6.5, 2],
+  ])
+    olla(at(box, x * voxel, 0, z * voxel));
+}
+
+// A clay water jar on quarter-voxel cells, three quarters of a metre tall.
+function olla(box: Box) {
+  const cell = lattice(box, voxel / 4);
+  const clay = palette.desert.red;
+  cell(-1, 0, -1, 1, 1, 1, clay);
+  cell(-2, 1, -2, 2, 4, 2, clay);
+  cell(-1, 4, -1, 1, 6, 1, clay);
 }
 
 // Banded mesas and buttes stand behind a spring-fed oasis on a floor of low
