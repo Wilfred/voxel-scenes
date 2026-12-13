@@ -10,6 +10,7 @@ import { createSmoke } from "./smoke";
 import { createSky } from "./sky";
 import { framingPoints, zoomToFit } from "./framing";
 import type { Generated } from "./landscape";
+import type { VoxelMesh } from "./voxels";
 import { scenes, type Framing, type Scene } from "./scenes";
 
 const canvas = document.querySelector("canvas")!;
@@ -24,8 +25,48 @@ const params = new URLSearchParams(location.search);
 const vistaDistance = 3.1;
 const vistaFov = 36;
 // The highest the horizon may sit in a vista, in clip space. Distant land
-// reaches a little below it, leaving the sky about a fifth of the frame.
-const vistaHorizon = 0.65;
+// reaches a little below it, leaving the sky about a quarter of the frame.
+const vistaHorizon = 0.5;
+
+// The usual colour and height of the ground at the edge of a landscape,
+// for the land beyond it. Only the top of each column counts, and on a
+// coast only what stands above the sea.
+function landscapeEdge(mesh: VoxelMesh, aboveSea: boolean) {
+  const matrix = new THREE.Matrix4(),
+    position = new THREE.Vector3(),
+    scale = new THREE.Vector3(),
+    rotation = new THREE.Quaternion(),
+    tint = new THREE.Color();
+  const blocks: { x: number; z: number; top: number; area: number; colour: THREE.Color }[] = [];
+  let extent = 0;
+  for (const batch of [mesh, ...mesh.children] as VoxelMesh[]) {
+    for (let i = 0; i < batch.count; i++) {
+      batch.getMatrixAt(i, matrix);
+      matrix.decompose(position, rotation, scale);
+      batch.getColorAt(i, tint);
+      const top = position.y + scale.y / 2;
+      if (aboveSea && top <= 0) continue;
+      extent = Math.max(extent, Math.abs(position.x), Math.abs(position.z));
+      blocks.push({ x: position.x, z: position.z, top, area: scale.x * scale.z, colour: tint.clone() });
+    }
+  }
+  const columns = new Map<string, (typeof blocks)[number]>();
+  for (const block of blocks) {
+    if (Math.max(Math.abs(block.x), Math.abs(block.z)) < 0.85 * extent) continue;
+    const key = Math.floor(block.x / 2) + "," + Math.floor(block.z / 2);
+    const highest = columns.get(key);
+    if (!highest || block.top > highest.top) columns.set(key, block);
+  }
+  const tops = [...columns.values()];
+  const colour = new THREE.Color(0, 0, 0);
+  let area = 0;
+  for (const top of tops) {
+    colour.add(top.colour.clone().multiplyScalar(top.area));
+    area += top.area;
+  }
+  const heights = tops.map(top => top.top).sort((a, b) => a - b);
+  return { colour: area ? colour.multiplyScalar(1 / area) : colour, height: heights[heights.length >> 1] ?? 0 };
+}
 
 // The opening camera stands off the focus to the front and side of the
 // facade.
@@ -136,6 +177,7 @@ if (!context) {
   // Where a sun on the horizon sits, as an azimuth like the camera's, beside
   // the focus in the opening view.
   let sunAzimuth = 0;
+  let edge: ReturnType<typeof landscapeEdge> | undefined;
   function draw(now: number) {
     frame = 0;
     const elapsed = Math.max(0, now - started) / 1000;
@@ -304,18 +346,14 @@ if (!context) {
     const horizon = landscape?.scene.coastal && midday ? skyColours.coastalSky : preset.sky;
     const model = camera === modelCamera;
     // A haze a little darker than the sky above it draws the skyline.
-    const style = Number(params.get("horizon") ?? 0);
-    const haze =
-      style === 3
-        ? new THREE.Color(horizon).lerp(new THREE.Color(preset.cloudShade), 0.8).multiplyScalar(0.82).getHex()
-        : new THREE.Color(horizon).lerp(new THREE.Color(preset.cloudShade), style === 2 ? 0.5 : 0.4).getHex();
+    const haze = new THREE.Color(horizon).lerp(new THREE.Color(preset.cloudShade), 0.4).getHex();
     sky.update(seed, preset, horizon, haze, density);
     scene.background = model ? new THREE.Color(skyColours.backdrop) : null;
     // Keep the focus crisp and let the haze close in on the far terrain.
     const reach = distance();
     scene.fog = model
       ? new THREE.FogExp2(horizon, preset.haze / density)
-      : new THREE.Fog(haze, reach * 0.9, reach * (1 + 0.003 / preset.haze));
+      : new THREE.Fog(haze, reach * 0.9, (reach * 0.0045) / preset.haze);
     sun.color.setHex(preset.sunlight);
     sun.intensity = preset.sun;
     skyLight.intensity = preset.ambient;
@@ -327,6 +365,33 @@ if (!context) {
     surface.sun.value.copy(light).normalize();
     surface.ripple.value = preset.ripple;
     surface.glitter.value = preset.onHorizon ? 1 : 0;
+    if (landscape && edge && !model) {
+      // Light the far ground as flat terrain, and the far sea as a mirror
+      // of the sky at its skyline.
+      const sunDirection = new THREE.Vector3(...preset.position).normalize();
+      const irradiance = new THREE.Color(preset.sunlight)
+        .multiplyScalar(preset.sun * Math.max(sunDirection.y, 0))
+        .add(skyLight.color.clone().multiplyScalar(preset.ambient));
+      const land = edge.colour
+        .clone()
+        .multiply(irradiance)
+        .multiplyScalar(1 / Math.PI);
+      const sea = landscape.scene.waterPlane
+        ? new THREE.Color(horizon).lerp(new THREE.Color(landscape.scene.deepWater), 0.2)
+        : undefined;
+      sky.ground(
+        {
+          land,
+          sea,
+          ripple: preset.ripple,
+          height: edge.height,
+          fogNear: reach * 0.9,
+          fogScale: (reach * 0.0045) / preset.haze,
+        },
+        landscape.generated.depth.texture,
+        landscape.generated.depth.extent,
+      );
+    }
     fitShadow(light.length() * density);
     renderer.shadowMap.needsUpdate = true;
   }
@@ -380,7 +445,8 @@ if (!context) {
       sea.position.set(bounds.x, 0.002, bounds.z);
       sea.scale.set(bounds.width / width, bounds.depth / height, 1);
     } else if (generated.seaExtent) {
-      sea.scale.set(generated.seaExtent / width, generated.seaExtent / height, 1);
+      // Reach past the seabed, so the sea dissolves into the sky beyond it.
+      sea.scale.set((1.4 * generated.seaExtent) / width, (1.4 * generated.seaExtent) / height, 1);
     }
   }
   // Set the opening view, then keep any orbit the viewer made relative to
@@ -428,7 +494,7 @@ if (!context) {
       vistaCamera.far = reach * 30;
       // Dissolve the sea before the far plane or its own edge cuts it off.
       const seaEdge = (sea.scale.x * sea.geometry.parameters.width) / 2;
-      surface.reach.value = Math.min(vistaCamera.far * 0.95, seaEdge);
+      surface.reach.value = Math.min(vistaCamera.far * 0.95, seaEdge - offset.length() - target.length());
     }
     home.setFromVector3(offset);
     orbit.target.copy(target);
@@ -472,6 +538,7 @@ if (!context) {
     densityValue.value = densityInput.value + "×";
     const model = framing.value === "model";
     landscape = generateLandscape(model);
+    edge = model ? undefined : landscapeEdge(landscape.generated.mesh, landscape.scene.waterPlane);
     const { scene: entry, generated } = landscape;
     started = performance.now();
     surface.coastal.value = entry.coastal;

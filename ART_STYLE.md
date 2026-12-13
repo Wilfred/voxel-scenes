@@ -65,8 +65,11 @@ the sky distinct values so their broad shapes read clearly across the wallpaper.
   transparency, and calm water reflects the nearby banks. Keep ripples broad
   and calm at wallpaper scale.
 - At sunrise and sunset, set the sun on the vista's skyline beside the focus,
-  with a glitter path below it on open water. Light the land from where it
-  sits.
+  with a glitter path below it on open water, not a mirrored disc. Light the
+  land from where it sits.
+- Leave about a quarter of a vista for sky above a crisp skyline. Land and
+  sea run on past the landscape to that skyline, thickening into haze with
+  distance, so the land never ends at a band of flat colour.
 - Keep silhouettes clear from sunrise to sunset.
 
 ## Signs of life

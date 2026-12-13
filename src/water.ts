@@ -416,7 +416,8 @@ export function createWater(skyMap: THREE.CubeTexture, receiveCloudShadows: (mat
       // Turbulent falling water scatters the sky reflection.
       if (abs(n.y) < 0.5) fresnel *= 0.35;
       vec3 skyLight = textureCube(skyMap, reflected).rgb;
-      float sparkle = pow(max(dot(reflected, sunlight), 0.0), 90.0);
+      // A sun on the skyline leaves no round reflection, only its column.
+      float sparkle = pow(max(dot(reflected, sunlight), 0.0), 90.0) * smoothstep(0.03, 0.12, sunlight.y);
       // Wave facets that turn a low sun toward the eye form a narrow column
       // below it. Nearer glints need steeper facets, so the column reaches
       // further toward the viewer on rougher water and breaks into sparkles.
@@ -437,8 +438,9 @@ export function createWater(skyMap: THREE.CubeTexture, receiveCloudShadows: (mat
         float fade = smoothstep(0.0, 0.035, rise);
         // Water beyond the depth map continues its edge: open sea, or the
         // plane hidden under the land behind a shore.
-        if (any(greaterThan(abs(p / depthExtent), vec2(0.5)))) fade *= smoothstep(0.05, 0.3, depthFraction);
-        glints = glitter * 1.2 * exp(-pow(edge / 0.018, 2.0)) * exp(-rise / reach) * lit * fade;
+        if (any(greaterThan(abs(p / depthExtent), vec2(0.5))))
+          fade *= smoothstep(0.05, 0.3, texture2D(seabed, clamp(p / depthExtent, -0.47, 0.47) + 0.5).r);
+        glints = glitter * 1.2 * exp(-pow(edge / 0.018, 2.0)) * exp(-rise / reach) * lit * fade * mix(0.5, 1.0, resolved);
       }
       #ifdef PLANAR_REFLECTION
       if (planarEnabled) {
@@ -464,7 +466,10 @@ export function createWater(skyMap: THREE.CubeTexture, receiveCloudShadows: (mat
             `#include <fog_fragment>
       // The glints shine through the haze like the sun above them.
       gl_FragColor.rgb += glintTint * glints * cloudSun / max(gl_FragColor.a, 0.001);
-      gl_FragColor.a *= 1.0 - smoothstep(0.4, 1.0, distance(waterPoint, cameraPosition) / seaReach);`,
+      gl_FragColor.a *= 1.0 - smoothstep(0.75, 1.0, distance(waterPoint, cameraPosition) / seaReach);
+      // Beyond a shore at the edge of the map, the land runs on instead.
+      if (any(greaterThan(abs(p / depthExtent), vec2(0.5))))
+        gl_FragColor.a *= smoothstep(0.02, 0.08, texture2D(seabed, clamp(p / depthExtent, -0.47, 0.47) + 0.5).r);`,
           );
     };
     material.customProgramCacheKey = () => (reflector ? "water-planar" : "water-sky");

@@ -3,9 +3,18 @@ import * as THREE from "three";
 import { seededRandom } from "./random";
 import type { LightingPreset } from "./lighting";
 
+// The vista fog thickens with depth beyond its near distance and never
+// quite hides the land, so the far ground keeps a trace of its colour up
+// to the skyline.
+const fogCap = 0.8;
+THREE.ShaderChunk.fog_fragment = THREE.ShaderChunk.fog_fragment.replace(
+  "float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );",
+  `float fogFactor = ${fogCap} * ( 1.0 - exp( - max( vFogDepth - fogNear, 0.0 ) / fogFar ) );`,
+);
+
 const skyShader = `
   uniform vec3 horizon, zenith, glow, sun, haze;
-  uniform float lowSun, horizonStyle;
+  uniform float lowSun, discShown;
   vec3 skyColor(vec3 d) {
     vec3 color=mix(horizon,zenith,smoothstep(0.0,0.5,d.y));
     float facing=max(dot(d,sun),0.0);
@@ -15,28 +24,9 @@ const skyShader = `
     color=mix(color,glow,lowSun*0.55*pow(facing,40.0)*smoothstep(-0.03,0.02,d.y));
     color=mix(color,glow,lowSun*0.3*exp(-abs(d.y)*30.0)*pow(facing,2.0));
     vec3 disc=mix(glow,vec3(1.0,0.96,0.84),0.6*lowSun);
-    color=mix(color,disc,0.92*smoothstep(0.99980-lowSun*0.0001,0.99995-lowSun*0.00012,facing));
-    // Hazy land and sea run on past the landscape, matching the fog on its
-    // far edge, and the haze thins upward into the sky without a hard
-    // skyline. A low sun sinks into it.
-    float above=smoothstep(-0.0004,0.0004,d.y);
-    if (horizonStyle < 0.5) {
-      color=mix(haze,color,smoothstep(-0.002,0.03,d.y));
-    } else if (horizonStyle < 1.5 || horizonStyle > 2.5 && horizonStyle < 3.5) {
-      color=mix(haze,color,above);
-    } else if (horizonStyle < 2.5) {
-      // A bright band of sky rests on the line.
-      vec3 band=min(mix(horizon,glow,0.6)*1.12,vec3(1.0));
-      color=mix(color,band,0.9*exp(-max(d.y,0.0)*35.0));
-      color=mix(haze,color,above);
-    } else {
-      // A low, stepped far shore sits on the line.
-      float az=floor(atan(d.z,d.x)/0.006)*0.006;
-      float h=0.006+0.022*(0.5+0.5*sin(az*5.0+1.3))*(0.55+0.45*sin(az*17.0+0.4));
-      h=floor(h/0.003)*0.003;
-      color=mix(color,haze*0.8,step(d.y,h));
-      color=mix(haze,color,above);
-    }
+    color=mix(color,disc,discShown*0.92*smoothstep(0.99980-lowSun*0.0001,0.99995-lowSun*0.00012,facing));
+    // Below the skyline, reflections and clouds see the haze.
+    color=mix(haze,color,smoothstep(-0.002,0.002,d.y));
     return color;
   }
 `;
@@ -52,12 +42,26 @@ export function createSky(renderer: THREE.WebGLRenderer) {
     sun: { value: new THREE.Vector3() },
     glow: { value: new THREE.Color() },
     lowSun: { value: 0 },
-    horizonStyle: { value: Number(new URLSearchParams(location.search).get("horizon") ?? 0) },
+    discShown: { value: 1 },
+  };
+  const groundUniforms = {
+    land: { value: new THREE.Color() },
+    sea: { value: new THREE.Color() },
+    eye: { value: new THREE.Vector3() },
+    forward: { value: new THREE.Vector3() },
+    vista: { value: 0 },
+    openSea: { value: 0 },
+    ripple: { value: 1 },
+    groundHeight: { value: 0 },
+    fogNear: { value: 0 },
+    fogScale: { value: 1 },
+    depthExtent: { value: 64 },
+    seabed: { value: null as THREE.Texture | null },
   };
   const dome = new THREE.Mesh(
     new THREE.SphereGeometry(190, 32, 16),
     new THREE.ShaderMaterial({
-      uniforms,
+      uniforms: { ...uniforms, ...groundUniforms },
       side: THREE.BackSide,
       depthWrite: false,
       vertexShader: `varying vec3 direction;
@@ -65,9 +69,51 @@ export function createSky(renderer: THREE.WebGLRenderer) {
       fragmentShader:
         skyShader +
         `
+      uniform vec3 land, sea, eye, forward;
+      uniform float vista, openSea, ripple, groundHeight, fogNear, fogScale, depthExtent;
+      uniform sampler2D seabed;
       varying vec3 direction;
+      // A vista's ground runs on past the landscape to the skyline, as land
+      // or open sea like the edge of the landscape it continues, under the
+      // same fog as the terrain.
+      float hash(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}
+      float noise(vec2 q){
+        vec2 cell=floor(q),f=fract(q),u=f*f*(3.0-2.0*f);
+        return mix(mix(hash(cell),hash(cell+vec2(1,0)),u.x),mix(hash(cell+vec2(0,1)),hash(cell+1.0),u.x),u.y);
+      }
+      vec3 distantGround(vec3 d){
+        float t=(eye.y-groundHeight)/max(-d.y,1e-5);
+        vec2 p=eye.xz+t*d.xz;
+        // Open sea continues a wide stretch of water just inside the map's
+        // edge, not a stream leaving it or the rim of the map.
+        vec2 q=clamp(p/depthExtent,-0.36,0.36)+0.5;
+        float depth=0.0;
+        for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++)depth+=texture2D(seabed,q+0.05*vec2(i,j)).r;
+        float open=openSea*smoothstep(0.05,0.3,depth/25.0);
+        // Woods and fields shrink toward the skyline.
+        vec2 site=p/(groundHeight+fogScale*0.08);
+        float cover=smoothstep(0.35,0.75,noise(site)*0.7+noise(site*3.1)*0.3);
+        vec3 fields=land*mix(1.08,0.62,cover);
+        float fog=${fogCap}*(1.0-exp(-max(t*dot(d,forward)-fogNear,0.0)/fogScale));
+        vec3 color=mix(mix(fields,sea,open),haze,fog);
+        // The glitter below a low sun runs on to the skyline.
+        vec2 toSun=normalize(sun.xz);
+        float bearing=abs(dot(normalize(d.xz),vec2(-toSun.y,toSun.x)));
+        // As on the sea plane, it shortens on calmer water, here as an even
+        // shimmer of facets too small to see.
+        float rise=max(-d.y-sun.y,0.0);
+        float threshold=mix(0.35,0.9,smoothstep(0.0,0.32*ripple,rise));
+        float glints=0.6*(1.0-threshold)*exp(-pow(bearing/0.018,2.0))*exp(-rise/(0.16*ripple));
+        return color+glow*lowSun*open*glints*step(0.0,dot(d.xz,toSun));
+      }
       void main(){
-        gl_FragColor=vec4(skyColor(normalize(direction)),1.0);
+        vec3 d=normalize(direction);
+        vec3 color=skyColor(d);
+        if(vista>0.5){
+          float edge=fwidth(d.y);
+          color=mix(distantGround(d),color,smoothstep(-edge,edge,d.y));
+        }
+        gl_FragColor=vec4(color,1.0);
         #include <colorspace_fragment>
       }`,
     }),
@@ -114,7 +160,10 @@ export function createSky(renderer: THREE.WebGLRenderer) {
     if (frame === lastCloudFrame) return false;
     lastCloudFrame = frame;
     clouds.rotation.y = frame * 0.00009;
+    // Water breaks the reflection of a low sun into glints of its own.
+    uniforms.discShown.value = uniforms.lowSun.value ? 0 : 1;
     camera.update(renderer, scene);
+    uniforms.discShown.value = 1;
     shadows.update(uniforms.sun.value, shadowDensity);
     return true;
   }
@@ -171,7 +220,30 @@ export function createSky(renderer: THREE.WebGLRenderer) {
     skyCamera.zoom = view.zoom;
     skyCamera.view = view.view;
     skyCamera.updateProjectionMatrix();
+    groundUniforms.eye.value.copy(view.position);
+    view.getWorldDirection(groundUniforms.forward.value);
+    groundUniforms.vista.value = 1;
     renderer.render(scene, skyCamera);
+    groundUniforms.vista.value = 0;
   }
-  return { texture: target.texture, update, drift, renderVista, receiveCloudShadows: shadows.receive };
+  type Ground = {
+    land: THREE.Color;
+    sea?: THREE.Color;
+    ripple: number;
+    height: number;
+    fogNear: number;
+    fogScale: number;
+  };
+  function ground({ land, sea, ripple, height, fogNear, fogScale }: Ground, depth: THREE.Texture, depthExtent: number) {
+    groundUniforms.openSea.value = sea ? 1 : 0;
+    groundUniforms.ripple.value = ripple;
+    groundUniforms.land.value.copy(land);
+    if (sea) groundUniforms.sea.value.copy(sea);
+    groundUniforms.groundHeight.value = height;
+    groundUniforms.fogNear.value = fogNear;
+    groundUniforms.fogScale.value = fogScale;
+    groundUniforms.seabed.value = depth;
+    groundUniforms.depthExtent.value = depthExtent;
+  }
+  return { texture: target.texture, update, drift, renderVista, ground, receiveCloudShadows: shadows.receive };
 }
