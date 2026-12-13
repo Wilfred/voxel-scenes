@@ -52,6 +52,9 @@ export function createSky(renderer: THREE.WebGLRenderer) {
     vista: { value: 0 },
     openSea: { value: 0 },
     ripple: { value: 1 },
+    relief: { value: 0 },
+    extent: { value: 100 },
+    cell: { value: 1 },
     groundHeight: { value: 0 },
     fogNear: { value: 0 },
     fogScale: { value: 1 },
@@ -70,7 +73,7 @@ export function createSky(renderer: THREE.WebGLRenderer) {
         skyShader +
         `
       uniform vec3 land, sea, eye, forward;
-      uniform float vista, openSea, ripple, groundHeight, fogNear, fogScale, depthExtent;
+      uniform float vista, openSea, ripple, relief, extent, cell, groundHeight, fogNear, fogScale, depthExtent;
       uniform sampler2D seabed;
       varying vec3 direction;
       // A vista's ground runs on past the landscape to the skyline, as land
@@ -81,37 +84,71 @@ export function createSky(renderer: THREE.WebGLRenderer) {
         vec2 cell=floor(q),f=fract(q),u=f*f*(3.0-2.0*f);
         return mix(mix(hash(cell),hash(cell+vec2(1,0)),u.x),mix(hash(cell+vec2(0,1)),hash(cell+1.0),u.x),u.y);
       }
-      vec3 distantGround(vec3 d){
-        float t=(eye.y-groundHeight)/max(-d.y,1e-5);
-        vec2 p=eye.xz+t*d.xz;
-        // Open sea continues a wide stretch of water just inside the map's
-        // edge, not a stream leaving it or the rim of the map.
+      float fogAt(float t,vec3 d){
+        return ${fogCap}*(1.0-exp(-max(t*dot(d,forward)-fogNear,0.0)/fogScale));
+      }
+      // Open sea continues a wide stretch of water just inside the map's
+      // edge, not a stream leaving it or the rim of the map.
+      float openAt(vec2 p){
         vec2 q=clamp(p/depthExtent,-0.36,0.36)+0.5;
         float depth=0.0;
         for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++)depth+=texture2D(seabed,q+0.05*vec2(i,j)).r;
-        float open=openSea*smoothstep(0.05,0.3,depth/25.0);
-        // Woods and fields shrink toward the skyline.
+        return openSea*smoothstep(0.05,0.3,depth/25.0);
+      }
+      // Woods and fields shrink toward the skyline.
+      vec3 fieldsAt(vec2 p){
         vec2 site=p/(groundHeight+fogScale*0.08);
         float cover=smoothstep(0.35,0.75,noise(site)*0.7+noise(site*3.1)*0.3);
-        vec3 fields=land*mix(1.08,0.62,cover);
-        float fog=${fogCap}*(1.0-exp(-max(t*dot(d,forward)-fogNear,0.0)/fogScale));
-        vec3 color=mix(mix(fields,sea,open),haze,fog);
-        // The glitter below a low sun runs on to the skyline.
+        return land*mix(1.08,0.62,cover);
+      }
+      // Rings of voxel hills around the landscape, each further ring higher
+      // and hazier, stepped in whole terrain cells.
+      float ridgeHeight(vec2 p,float ring){
+        float along=floor(atan(p.y,p.x)*length(p)/cell)*cell;
+        float scale=40.0+20.0*ring;
+        float rise=noise(vec2(along/scale,ring*7.3))*0.65+noise(vec2(along/(scale*0.3),ring*3.1+5.0))*0.35;
+        float amplitude=max(relief,4.0*cell)*(0.7+0.5*ring);
+        return groundHeight+floor(amplitude*smoothstep(0.25,0.85,rise)/cell)*cell;
+      }
+      vec3 distantGround(vec3 d){
+        vec2 across=normalize(d.xz);
+        float b=dot(eye.xz,across);
+        float c0=dot(eye.xz,eye.xz);
+        for(int i=0;i<4;i++){
+          float ring=float(i);
+          float radius=extent*(1.25+0.6*ring*ring+0.4*ring);
+          float t=-b+sqrt(max(b*b-c0+radius*radius,0.0));
+          vec2 p=eye.xz+t*across;
+          float top=ridgeHeight(p,ring);
+          float rise=eye.y+t*d.y/length(d.xz);
+          if(rise<top&&openAt(p)<0.5){
+            float shade=mix(0.85,1.0,smoothstep(top-3.0*cell,top,rise));
+            return mix(fieldsAt(p)*shade,haze,fogAt(t/length(d.xz),d));
+          }
+        }
+        if(d.y>=0.0) return vec3(-1.0);
+        float t=(eye.y-groundHeight)/max(-d.y,1e-5);
+        vec2 p=eye.xz+t*d.xz;
+        float open=openAt(p);
+        vec3 color=mix(mix(fieldsAt(p),sea,open),haze,fogAt(t,d));
+        // The glitter below a low sun runs on to the skyline. As on the sea
+        // plane, it shortens on calmer water, here as an even shimmer of
+        // facets too small to see.
         vec2 toSun=normalize(sun.xz);
         float bearing=abs(dot(normalize(d.xz),vec2(-toSun.y,toSun.x)));
-        // As on the sea plane, it shortens on calmer water, here as an even
-        // shimmer of facets too small to see.
-        float rise=max(-d.y-sun.y,0.0);
-        float threshold=mix(0.35,0.9,smoothstep(0.0,0.32*ripple,rise));
-        float glints=0.6*(1.0-threshold)*exp(-pow(bearing/0.018,2.0))*exp(-rise/(0.16*ripple));
+        float glintRise=max(-d.y-sun.y,0.0);
+        float threshold=mix(0.35,0.9,smoothstep(0.0,0.32*ripple,glintRise));
+        float glints=0.6*(1.0-threshold)*exp(-pow(bearing/0.018,2.0))*exp(-glintRise/(0.16*ripple));
         return color+glow*lowSun*open*glints*step(0.0,dot(d.xz,toSun));
       }
       void main(){
         vec3 d=normalize(direction);
         vec3 color=skyColor(d);
         if(vista>0.5){
+          vec3 ground=distantGround(d);
+          // Soften the sea's skyline by a pixel; ridges above it stand sharp.
           float edge=fwidth(d.y);
-          color=mix(distantGround(d),color,smoothstep(-edge,edge,d.y));
+          if(ground.r>=0.0) color=d.y<0.0?mix(ground,color,smoothstep(-edge,edge,d.y)):ground;
         }
         gl_FragColor=vec4(color,1.0);
         #include <colorspace_fragment>
@@ -231,12 +268,22 @@ export function createSky(renderer: THREE.WebGLRenderer) {
     sea?: THREE.Color;
     ripple: number;
     height: number;
+    relief: number;
+    extent: number;
+    cell: number;
     fogNear: number;
     fogScale: number;
   };
-  function ground({ land, sea, ripple, height, fogNear, fogScale }: Ground, depth: THREE.Texture, depthExtent: number) {
+  function ground(
+    { land, sea, ripple, height, relief, extent, cell, fogNear, fogScale }: Ground,
+    depth: THREE.Texture,
+    depthExtent: number,
+  ) {
     groundUniforms.openSea.value = sea ? 1 : 0;
     groundUniforms.ripple.value = ripple;
+    groundUniforms.relief.value = relief;
+    groundUniforms.extent.value = extent;
+    groundUniforms.cell.value = cell;
     groundUniforms.land.value.copy(land);
     if (sea) groundUniforms.sea.value.copy(sea);
     groundUniforms.groundHeight.value = height;

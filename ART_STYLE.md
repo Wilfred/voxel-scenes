@@ -69,7 +69,8 @@ the sky distinct values so their broad shapes read clearly across the wallpaper.
   land from where it sits.
 - Leave about a quarter of a vista for sky above a crisp skyline. Land and
   sea run on past the landscape to that skyline, thickening into haze with
-  distance, so the land never ends at a band of flat colour.
+  distance, so the land never ends at a band of flat colour. Beyond inland
+  edges, rings of stepped hills fade into the haze one behind another.
 - Keep silhouettes clear from sunrise to sunset.
 
 ## Signs of life

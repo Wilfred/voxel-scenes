@@ -28,7 +28,7 @@ const vistaFov = 36;
 // reaches a little below it, leaving the sky about a quarter of the frame.
 const vistaHorizon = 0.5;
 
-// The usual colour and height of the ground at the edge of a landscape,
+// The usual colour, height and relief of the ground at the edge of a landscape,
 // for the land beyond it. Only the top of each column counts, and on a
 // coast only what stands above the sea.
 function landscapeEdge(mesh: VoxelMesh, aboveSea: boolean) {
@@ -65,7 +65,14 @@ function landscapeEdge(mesh: VoxelMesh, aboveSea: boolean) {
     area += top.area;
   }
   const heights = tops.map(top => top.top).sort((a, b) => a - b);
-  return { colour: area ? colour.multiplyScalar(1 / area) : colour, height: heights[heights.length >> 1] ?? 0 };
+  const quantile = (q: number) => heights[Math.floor(q * (heights.length - 1))] ?? 0;
+  return {
+    colour: area ? colour.multiplyScalar(1 / area) : colour,
+    height: quantile(0.5),
+    // How much the land rises and falls near the edge.
+    relief: quantile(0.9) - quantile(0.1),
+    extent,
+  };
 }
 
 // The opening camera stands off the focus to the front and side of the
@@ -385,6 +392,9 @@ if (!context) {
           sea,
           ripple: preset.ripple,
           height: edge.height,
+          relief: edge.relief,
+          extent: edge.extent,
+          cell: 1 / density,
           fogNear: reach * 0.9,
           fogScale: (reach * 0.0045) / preset.haze,
         },
@@ -451,9 +461,14 @@ if (!context) {
   }
   // Set the opening view, then keep any orbit the viewer made relative to
   // the opening angle.
-  function frameCamera({ generated, framing }: Landscape, model: boolean) {
-    const yaw = home.radius > 0 ? orbit.getAzimuthalAngle() - home.theta : 0;
-    const tilt = home.radius > 0 ? orbit.getPolarAngle() - home.phi : 0;
+  function frameCamera(
+    landscape: Landscape,
+    model: boolean,
+    pitch = landscape.framing.pitch ?? 13,
+    yaw = home.radius > 0 ? orbit.getAzimuthalAngle() - home.theta : 0,
+    tilt = home.radius > 0 ? orbit.getPolarAngle() - home.phi : 0,
+  ) {
+    const { generated, framing } = landscape;
     camera = model ? modelCamera : vistaCamera;
     orbit.object = camera;
 
@@ -476,10 +491,10 @@ if (!context) {
       offset.multiplyScalar(density);
     } else {
       const reach = distance();
-      offset.y = Math.hypot(offset.x, offset.z) * Math.tan(THREE.MathUtils.degToRad(framing.pitch ?? 13));
+      offset.y = Math.hypot(offset.x, offset.z) * Math.tan(THREE.MathUtils.degToRad(pitch));
       const azimuth = Math.atan2(offset.x, offset.z);
       offset.setLength(reach);
-      orbit.maxPolarAngle = Math.PI / 2 - THREE.MathUtils.degToRad(12);
+      orbit.maxPolarAngle = Math.PI / 2 - THREE.MathUtils.degToRad(Math.min(12, pitch));
       target.copy(framing.focus);
       if (framing.thirds) {
         // Set the focus on a third, facing into the larger part of the frame.
@@ -514,6 +529,15 @@ if (!context) {
       const focusY = framing.focus.clone().project(camera).y;
       if ((horizonY - fit.centerY) * fit.zoom > vistaHorizon) {
         fit.centerY = Math.min(horizonY - vistaHorizon / fit.zoom, focusY + 0.6 / fit.zoom);
+      }
+      // A close crop magnifies the drop from the skyline to the focus. Unless
+      // the scene sets its own pitch, look down less until the skyline fits
+      // with the focus below the centre.
+      const lowest = vistaHorizon + 0.3;
+      if (framing.pitch === undefined && (horizonY - focusY) * fit.zoom > lowest + 0.05) {
+        const steepest = Math.atan((lowest * Math.tan(THREE.MathUtils.degToRad(vistaFov / 2))) / fit.zoom);
+        const lower = Math.min(pitch - 1, THREE.MathUtils.radToDeg(steepest));
+        if (lower >= 4) return frameCamera(landscape, model, lower, yaw, tilt);
       }
     }
     camera.position.setFromSpherical(new THREE.Spherical(home.radius, home.phi + tilt, home.theta + yaw)).add(target);
