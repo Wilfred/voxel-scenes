@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { dinghyOffshore, mooredBoat } from "./boats";
+import { snowOnRoofs } from "./building";
 import { besideAny, cardinal, cellKey } from "./cells";
 import { buildCottage, cottageDoor } from "./cottage";
 import { designsFor } from "./designs";
@@ -155,7 +156,8 @@ export function buildIsland(
   }
 
   const batch = voxelBatch();
-  const { box, terrainLayer, buildMesh } = batch;
+  const { terrainLayer, buildMesh } = batch;
+  const box = shape.polar ? snowOnRoofs(batch.box) : batch.box;
   // Island terrain stands on half-unit columns over a shallow floor.
   const columns = groundColumns(batch, -unit, unit);
   const seabed = terrainLayer();
