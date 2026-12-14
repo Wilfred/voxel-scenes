@@ -8,6 +8,7 @@ import * as THREE from "three";
 import { createWater, emptySwell, swellMap, type Swell } from "./water";
 import { createSmoke } from "./smoke";
 import { createSky } from "./sky";
+import { screenSize } from "./screen";
 import { framingPoints, zoomToFit } from "./framing";
 import type { Generated } from "./landscape";
 import { scenes, type Framing, type Scene } from "./scenes";
@@ -69,9 +70,9 @@ if (!context) {
   // The preview takes the shape of the chosen PNG size, which defaults to
   // this screen's resolution in device pixels.
   const sizeSelect = document.querySelector<HTMLSelectElement>("#size")!;
-  const screenSize = [screen.width, screen.height].map(side => Math.round(side * devicePixelRatio));
+  const thisScreen = screenSize();
   const sizes = [
-    screenSize,
+    thisScreen,
     [3840, 2160],
     [2560, 1600],
     [2560, 1440],
@@ -90,10 +91,10 @@ if (!context) {
     const value = `${width}x${height}`;
     if ([...sizeSelect.options].some(option => option.value === value)) continue;
     const label =
-      `${width} × ${height}` + (width === screenSize[0] && height === screenSize[1] ? " (this screen)" : "");
+      `${width} × ${height}` + (width === thisScreen[0] && height === thisScreen[1] ? " (this screen)" : "");
     sizeSelect.add(new Option(label, value));
   }
-  sizeSelect.value = requested ? requested[0] : screenSize.join("x");
+  sizeSelect.value = requested ? requested[0] : thisScreen.join("x");
   function exportSize() {
     const [width, height] = sizeSelect.value.split("x").map(Number);
     return { width, height };
