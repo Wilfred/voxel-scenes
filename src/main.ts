@@ -9,6 +9,7 @@ import { createWater, emptySwell, swellMap, type Swell } from "./water";
 import { createSmoke } from "./smoke";
 import { createSky } from "./sky";
 import { framingPoints, zoomToFit } from "./framing";
+import { clearView } from "./sightline";
 import type { Generated } from "./landscape";
 import { scenes, type Framing, type Scene } from "./scenes";
 
@@ -26,6 +27,24 @@ const vistaFov = 36;
 // The highest the horizon may sit in a vista, in clip space. Distant land
 // reaches a little below it, leaving the sky about a fifth of the frame.
 const vistaHorizon = 0.65;
+
+// A close-up frames a few features around the focus, for small portrait
+// screens such as a phone. Each approach sets how far the camera stands, as
+// a fraction of the vista's distance, how far it looks down, the radius of
+// land it fits around the focus per unit of voxel density, and where the
+// focus sits in the frame's height, in clip space.
+type Closeup = { distance: number; pitch: number; radius: number; focusY: number };
+const closeups: Record<string, Closeup> = {
+  // The vista's viewpoint through a long lens, stacking the land behind the focus.
+  tele: { distance: 1, pitch: 13, radius: 7, focusY: -0.33 },
+  // Walk in close, so the foreground looms and the land behind falls away.
+  near: { distance: 0.3, pitch: 13, radius: 7, focusY: -0.33 },
+  // Look down from above, so the land fills the frame like a tile.
+  high: { distance: 0.35, pitch: 40, radius: 9, focusY: 0 },
+  // Stand low beside the focus, under a tall sky.
+  low: { distance: 0.25, pitch: 5, radius: 6, focusY: -0.5 },
+};
+const closeup = closeups[params.get("close") ?? ""] ?? closeups.tele;
 
 // The opening camera stands off the focus to the front and side of the
 // facade.
@@ -292,7 +311,8 @@ if (!context) {
   }
   // How far the vista camera stands from its target.
   function distance() {
-    return vistaDistance * (landscape?.framing.modelHeight ?? 26) * density;
+    const scale = framing.value === "close" ? closeup.distance : 1;
+    return scale * vistaDistance * (landscape?.framing.modelHeight ?? 26) * density;
   }
   function applyLighting() {
     const { key, label } = daylight[lightSlider.valueAsNumber];
@@ -381,7 +401,7 @@ if (!context) {
   }
   // Set the opening view, then keep any orbit the viewer made relative to
   // the opening angle.
-  function frameCamera({ generated, framing }: Landscape, model: boolean) {
+  function frameCamera({ generated, framing }: Landscape, model: boolean, close: boolean) {
     const yaw = home.radius > 0 ? orbit.getAzimuthalAngle() - home.theta : 0;
     const tilt = home.radius > 0 ? orbit.getPolarAngle() - home.phi : 0;
     camera = model ? modelCamera : vistaCamera;
@@ -406,12 +426,17 @@ if (!context) {
       offset.multiplyScalar(density);
     } else {
       const reach = distance();
-      offset.y = Math.hypot(offset.x, offset.z) * Math.tan(THREE.MathUtils.degToRad(framing.pitch ?? 13));
+      if (close) {
+        const azimuth = Math.atan2(offset.x, offset.z);
+        offset.copy(clearView(generated.mesh, framing.focus, azimuth, closeup.pitch, reach, density));
+      } else {
+        offset.y = Math.hypot(offset.x, offset.z) * Math.tan(THREE.MathUtils.degToRad(framing.pitch ?? 13));
+      }
       const azimuth = Math.atan2(offset.x, offset.z);
       offset.setLength(reach);
       orbit.maxPolarAngle = Math.PI / 2 - THREE.MathUtils.degToRad(12);
       target.copy(framing.focus);
-      if (framing.thirds) {
+      if (framing.thirds && !close) {
         // Set the focus on a third, facing into the larger part of the frame.
         const right = new THREE.Vector3(Math.cos(azimuth), 0, -Math.sin(azimuth));
         const facing = new THREE.Vector3(Math.sin(facade), 0, Math.cos(facade)).dot(right);
@@ -434,9 +459,16 @@ if (!context) {
     camera.clearViewOffset();
     camera.zoom = 1;
     camera.updateProjectionMatrix();
-    const vista = model ? undefined : { focus: framing.focus, radius: framing.focusRadius * density };
-    fit = zoomToFit(camera, framingPoints(generated.mesh, density, vista), model || !framing.thirds);
-    if (!model) {
+    const radius = (close ? closeup.radius : framing.focusRadius) * density;
+    const vista = model ? undefined : { focus: framing.focus, radius };
+    fit = zoomToFit(camera, framingPoints(generated.mesh, density, vista), model || close || !framing.thirds);
+    if (close) {
+      // Fill the frame's width with the land around the focus, and set the
+      // focus at its height in the frame.
+      const focus = framing.focus.clone().project(camera);
+      fit.centerX = focus.x;
+      fit.centerY = focus.y - closeup.focusY / fit.zoom;
+    } else if (!model) {
       // Lower the land in the frame until the horizon leaves room for sky,
       // as far as the focus allows.
       const ahead = new THREE.Vector3(-offset.x, 0, -offset.z).setLength(1e4).add(camera.position);
@@ -474,7 +506,7 @@ if (!context) {
     surface.drift.value = 0;
     if (!frame) frame = requestAnimationFrame(draw);
     placeSea(landscape, model);
-    frameCamera(landscape, model);
+    frameCamera(landscape, model, framing.value === "close");
     smoke.place(generated.chimneys ?? []);
     smoke.update(0);
 
