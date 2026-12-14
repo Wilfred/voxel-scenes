@@ -328,7 +328,8 @@ export function treePlanter(box: Box, designs: Designs, seed = 0, snow = false) 
   // Pines, broadleaves and palms take the seed's design unless the caller
   // names one. Tropical trees and shrubs fill different roles, so callers
   // always name them.
-  return (x: number, ground: number, z: number, species: Species, sapling: boolean, design?: number) => {
+  // A `laden` tree carries heavier snow.
+  return (x: number, ground: number, z: number, species: Species, sapling: boolean, design?: number, laden = false) => {
     // Centre the trunk on a voxel so every tier edge lies on the grid.
     const gx = Math.floor(x / voxel);
     const gy = Math.round(ground / voxel);
@@ -401,7 +402,12 @@ export function treePlanter(box: Box, designs: Designs, seed = 0, snow = false) 
     for (const part of parts) {
       const at = [cx + part.x * voxel, ground + part.y * voxel, cz + part.z * voxel] as const;
       if (part.round) tier(box, ...at, part);
-      else box(...at, part.width * voxel, part.height * voxel, part.depth * voxel, part.color);
+      else if (snow && laden && part.part !== "trunk" && part.height >= 2) {
+        // Snow clings to all but the lowest voxel of a deep tier.
+        const { width, height, depth } = part;
+        box(at[0], at[1] - ((height - 1) / 2) * voxel, at[2], width * voxel, voxel, depth * voxel, part.color);
+        box(at[0], at[1] + voxel / 2, at[2], width * voxel, (height - 1) * voxel, depth * voxel, palette.ground.snow);
+      } else box(...at, part.width * voxel, part.height * voxel, part.depth * voxel, part.color);
       // Snow settles half a voxel deep over the whole top of each tier, out
       // to the branch tips, and caps the leader, so the crown's top is white.
       if (snow && part.part !== "trunk") {

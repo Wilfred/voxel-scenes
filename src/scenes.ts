@@ -28,6 +28,9 @@ export type Framing = {
   // How far the vista looks down, in degrees: by default far enough to fill
   // the frame with land and shallowly enough to show the skyline above it.
   pitch?: number;
+  // How far below the middle of a vista the focus may sink to make room for
+  // sky, as a fraction of the frame's half-height.
+  focusDrop?: number;
 };
 
 export type Scene = {
@@ -158,10 +161,12 @@ export const scenes: Record<string, Scene> = {
     generate: buildYuletide,
     framing: ({ focus }) => ({
       focus,
-      thirds: true,
-      focusRadius: 16,
-      // Look down over the firs that ring the dell.
-      pitch: 18,
+      // Centre the clearing and look down into it, keeping the cottage near
+      // the middle rather than sinking it to make room for sky.
+      thirds: false,
+      focusRadius: 20,
+      pitch: 26,
+      focusDrop: 0.2,
       modelTarget: new THREE.Vector3(-1, 3, 0),
       modelHeight: 26,
     }),

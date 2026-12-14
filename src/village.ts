@@ -71,12 +71,11 @@ export const horse: Model = box => {
 // wide, at the outer edges of the body, so each pair stands apart as the
 // sheep's and cow's do. It has plain fur with no more than a stub of a tail,
 // and branching antlers on quarter-voxel cells, like the cow's head.
-export const deer: Model = box => stag(box, a.animal.fur);
-function stag(box: Box, neck: number) {
+export const deer: Model = box => {
   const cell = lattice(box, voxel / 2);
   for (const x of [-3, 1]) for (const z of [-1, 0.5]) cell(x, 0, z, x + 1, 3, z + 0.5, a.animal.dark);
   cell(-4, 3, -1, 2, 5, 1, a.animal.fur);
-  cell(1, 5, -1, 2, 7, 1, neck);
+  cell(1, 5, -1, 2, 7, 1, a.animal.fur);
   cell(1, 7, -1, 3, 8, 1, a.animal.fur);
   // Each beam rises from the crown of the head and sweeps back and out, with
   // a brow tine and a middle tine reaching forward and a forked crown.
@@ -92,11 +91,11 @@ function stag(box: Box, neck: number) {
     tine(1, 23, 2, 25, 3, 4);
     tine(-1, 23, 0, 25, 3, 4);
   }
-}
-// A reindeer for Christmas: the stag with a pale ruff down its neck and a
-// red nose that shines unlit, drawn to `glow`, so it reads at dusk.
+};
+// A reindeer for Christmas: the stag with a red nose that shines unlit,
+// drawn to `glow`, so it reads at dusk.
 export const reindeer: Model = (box, glow = box) => {
-  stag(box, a.animal.fleece);
+  deer(box);
   lattice(glow, voxel / 4)(6, 14, -1, 8, 16, 1, a.mark.red);
 };
 // A slatted creel about 75 centimetres long with a rope handle, on the

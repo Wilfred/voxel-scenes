@@ -443,7 +443,7 @@ if (!context) {
       const horizonY = ahead.project(camera).y;
       const focusY = framing.focus.clone().project(camera).y;
       if ((horizonY - fit.centerY) * fit.zoom > vistaHorizon) {
-        fit.centerY = Math.min(horizonY - vistaHorizon / fit.zoom, focusY + 0.6 / fit.zoom);
+        fit.centerY = Math.min(horizonY - vistaHorizon / fit.zoom, focusY + (framing.focusDrop ?? 0.6) / fit.zoom);
       }
     }
     camera.position.setFromSpherical(new THREE.Spherical(home.radius, home.phi + tilt, home.theta + yaw)).add(target);

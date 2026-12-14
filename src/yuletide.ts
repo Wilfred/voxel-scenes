@@ -231,7 +231,9 @@ export function buildYuletide({ seed, model, density, designs = designsFor(seed)
       if (Math.abs(x) >= radiusX - 1 || Math.abs(z) >= radiusZ - 1 || clear.covers(x, z) || frozen(x, z)) continue;
       // Keep the banks open so the ice shows from the cottage.
       if (pondEdge(x, z) < 0.5) continue;
-      if (chance < standDensity(cover(x, z))) plantTree(x, h, z, "pine", sapling, spruce);
+      // Clusters of spruces stand laden with snow, more of them up the hills.
+      const laden = relief(3 * x - 7, 3 * z + 61) + h / 40 > 0.3;
+      if (chance < standDensity(cover(x, z))) plantTree(x, h, z, "pine", sapling, spruce, laden);
     }
   }
 
