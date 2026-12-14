@@ -1,5 +1,11 @@
 import * as THREE from "three";
 
+// The opening camera stands off the focus to the front and side of the
+// facade, an azimuth from +z.
+export function openingOffset(facade: number, rise: number) {
+  return new THREE.Vector3(32, rise, 80).applyAxisAngle(new THREE.Vector3(0, 1, 0), facade);
+}
+
 // Use small bounds so empty corners of an irregular outline don't dictate the
 // framing. A model shows everything down to its base. A vista fits the land
 // within a radius of its focus and lets the deeper beds fade out.

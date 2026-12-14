@@ -4,6 +4,7 @@ import { snowOnRoofs } from "./building";
 import { besideAny, cardinal, cellKey } from "./cells";
 import { buildCottage, cottageDoor } from "./cottage";
 import { designsFor } from "./designs";
+import { openingOffset } from "./framing";
 import { gullsInFlight, waterfowl } from "./waterbirds";
 import { islandShape, type IslandKind } from "./islands";
 import type { GenerateOptions, Generated } from "./landscape";
@@ -511,10 +512,8 @@ export function buildIsland(
       Math.hypot(x - raft.x, z - raft.z) > 3
         ? shelf(x, z) * (0.02 + inView(x, z) ** 2)
         : 0;
-    // The vista and model cameras stand off the cottage facade by the same
-    // bearing (src/main.ts); favour the side of the island they look at.
-    const cameraX = Math.sin(facadeAngle + Math.atan2(16, 40)),
-      cameraZ = Math.cos(facadeAngle + Math.atan2(16, 40));
+    // Favour the side of the island the opening camera looks at.
+    const { x: cameraX, z: cameraZ } = openingOffset(facadeAngle, 0).normalize();
     const inView = (x: number, z: number) =>
       Math.max(0, ((x - home.x) * cameraX + (z - home.z) * cameraZ) / Math.hypot(x - home.x, z - home.z) + 0.3);
     const standing = (x: number, z: number) => (onFloe(x, z) ? floeTop : height(snap(x), snap(z)) + unit);
