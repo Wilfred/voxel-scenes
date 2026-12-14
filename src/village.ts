@@ -5,7 +5,7 @@ import { assetColours as a, palette as p } from "./palette";
 import { weightedSite, findSite, type Field } from "./sites";
 import { at, lattice, type Box } from "./voxels";
 
-type Model = (box: Box) => void;
+type Model = (box: Box, glow?: Box) => void;
 
 // Farm and woodland animals face +x. Smaller animals are drawn larger than
 // life, keeping their order of size, so the shapes that identify them read
@@ -71,11 +71,12 @@ export const horse: Model = box => {
 // wide, at the outer edges of the body, so each pair stands apart as the
 // sheep's and cow's do. It has plain fur with no more than a stub of a tail,
 // and branching antlers on quarter-voxel cells, like the cow's head.
-export const deer: Model = box => {
+export const deer: Model = box => stag(box, a.animal.fur);
+function stag(box: Box, neck: number) {
   const cell = lattice(box, voxel / 2);
   for (const x of [-3, 1]) for (const z of [-1, 0.5]) cell(x, 0, z, x + 1, 3, z + 0.5, a.animal.dark);
   cell(-4, 3, -1, 2, 5, 1, a.animal.fur);
-  cell(1, 5, -1, 2, 7, 1, a.animal.fur);
+  cell(1, 5, -1, 2, 7, 1, neck);
   cell(1, 7, -1, 3, 8, 1, a.animal.fur);
   // Each beam rises from the crown of the head and sweeps back and out, with
   // a brow tine and a middle tine reaching forward and a forked crown.
@@ -91,6 +92,12 @@ export const deer: Model = box => {
     tine(1, 23, 2, 25, 3, 4);
     tine(-1, 23, 0, 25, 3, 4);
   }
+}
+// A reindeer for Christmas: the stag with a pale ruff down its neck and a
+// red nose that shines unlit, drawn to `glow`, so it reads at dusk.
+export const reindeer: Model = (box, glow = box) => {
+  stag(box, a.animal.fleece);
+  lattice(glow, voxel / 4)(6, 14, -1, 8, 16, 1, a.mark.red);
 };
 // A slatted creel about 75 centimetres long with a rope handle, on the
 // animals' quarter-voxel cells.
@@ -223,13 +230,14 @@ export const millAtRest: Model = box => {
 
 export const animals = [
   { name: "Red deer", draw: deer },
+  { name: "Reindeer", draw: reindeer },
   { name: "Grazing sheep", draw: sheep },
   { name: "Belted cow", draw: cow },
   { name: "Bay horse", draw: horse },
 ];
 
 // Reserve a dry, level footprint near the activity the prop belongs to.
-export function villageYard(box: Box, elevation: Field, free: (x: number, z: number) => boolean) {
+export function villageYard(box: Box, elevation: Field, free: (x: number, z: number) => boolean, glow = box) {
   const occupied: { x: number; z: number; radius: number }[] = [];
   const near = (x: number, z: number, margin = 0) =>
     occupied.some(p => Math.hypot(x - p.x, z - p.z) < p.radius + margin);
@@ -239,7 +247,8 @@ export function villageYard(box: Box, elevation: Field, free: (x: number, z: num
     tz: number,
     radius: number,
     turn: boolean | number = false,
-    wildlife?: { random: () => number; habitat?: Field },
+    // Wildlife ranges `spread` cells from its target, five by default.
+    wildlife?: { random: () => number; habitat?: Field; spread?: number },
   ) {
     function eligible(x: number, z: number) {
       if (near(x, z, radius)) return false;
@@ -253,10 +262,10 @@ export function villageYard(box: Box, elevation: Field, free: (x: number, z: num
       z = Math.round(tz);
     const site = wildlife
       ? weightedSite(
-          x - 5,
-          x + 5,
-          z - 5,
-          z + 5,
+          x - (wildlife.spread ?? 5),
+          x + (wildlife.spread ?? 5),
+          z - (wildlife.spread ?? 5),
+          z + (wildlife.spread ?? 5),
           1,
           (cx, cz) =>
             eligible(cx, cz) ? (wildlife.habitat?.(cx, cz) ?? 1) / (1 + ((cx - tx) ** 2 + (cz - tz) ** 2) / 6) : 0,
@@ -266,9 +275,10 @@ export function villageYard(box: Box, elevation: Field, free: (x: number, z: num
           eligible(cx, cz) ? Math.hypot(cx - tx, cz - tz) : Infinity,
         );
     if (!site) return false;
-    draw(at(box, site.x, elevation(site.x, site.z), site.z, turn));
+    const h = elevation(site.x, site.z);
+    draw(at(box, site.x, h, site.z, turn), at(glow, site.x, h, site.z, turn));
     occupied.push({ ...site, radius });
-    return true;
+    return site;
   }
   return { place, near };
 }
