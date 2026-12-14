@@ -28,23 +28,12 @@ const vistaFov = 36;
 // reaches a little below it, leaving the sky about a fifth of the frame.
 const vistaHorizon = 0.65;
 
-// A close-up frames a few features around the focus, for small portrait
-// screens such as a phone. Each approach sets how far the camera stands, as
-// a fraction of the vista's distance, how far it looks down, the radius of
-// land it fits around the focus per unit of voxel density, and where the
-// focus sits in the frame's height, in clip space.
-type Closeup = { distance: number; pitch: number; radius: number; focusY: number };
-const closeups: Record<string, Closeup> = {
-  // The vista's viewpoint through a long lens, stacking the land behind the focus.
-  tele: { distance: 1, pitch: 13, radius: 7, focusY: -0.33 },
-  // Walk in close, so the foreground looms and the land behind falls away.
-  near: { distance: 0.3, pitch: 13, radius: 7, focusY: -0.33 },
-  // Look down from above, so the land fills the frame like a tile.
-  high: { distance: 0.35, pitch: 40, radius: 9, focusY: 0 },
-  // Stand low beside the focus, under a tall sky.
-  low: { distance: 0.25, pitch: 5, radius: 6, focusY: -0.5 },
-};
-const closeup = closeups[params.get("close") ?? ""] ?? closeups.tele;
+// A close-up frames a few features around the focus for small portrait
+// screens such as a phone. The camera stands low beside the focus, under a
+// tall sky: at a fraction of the vista's distance, looking down a few
+// degrees, fitting the land within a radius of the focus per unit of voxel
+// density, and setting the focus at a height in the frame, in clip space.
+const closeup = { distance: 0.25, pitch: 5, radius: 6, focusY: -0.5 };
 
 // The opening camera stands off the focus to the front and side of the
 // facade.
@@ -408,6 +397,9 @@ if (!context) {
     orbit.object = camera;
 
     const facade = generated.facade ?? 0;
+    // A close-up settles on the building or crossing, even where the vista
+    // takes in a whole island.
+    const focus = close ? generated.focus : framing.focus;
     const offset = openingOffset(generated, framing.modelRise ?? 60);
     orbit.minPolarAngle = 0.3;
     if (model) {
@@ -428,14 +420,14 @@ if (!context) {
       const reach = distance();
       if (close) {
         const azimuth = Math.atan2(offset.x, offset.z);
-        offset.copy(clearView(generated.mesh, framing.focus, azimuth, closeup.pitch, reach, density));
+        offset.copy(clearView(generated.mesh, focus, azimuth, closeup.pitch, reach, density));
       } else {
         offset.y = Math.hypot(offset.x, offset.z) * Math.tan(THREE.MathUtils.degToRad(framing.pitch ?? 13));
       }
       const azimuth = Math.atan2(offset.x, offset.z);
       offset.setLength(reach);
       orbit.maxPolarAngle = Math.PI / 2 - THREE.MathUtils.degToRad(12);
-      target.copy(framing.focus);
+      target.copy(focus);
       if (framing.thirds && !close) {
         // Set the focus on a third, facing into the larger part of the frame.
         const right = new THREE.Vector3(Math.cos(azimuth), 0, -Math.sin(azimuth));
@@ -460,20 +452,20 @@ if (!context) {
     camera.zoom = 1;
     camera.updateProjectionMatrix();
     const radius = (close ? closeup.radius : framing.focusRadius) * density;
-    const vista = model ? undefined : { focus: framing.focus, radius };
+    const vista = model ? undefined : { focus, radius };
     fit = zoomToFit(camera, framingPoints(generated.mesh, density, vista), model || close || !framing.thirds);
     if (close) {
       // Fill the frame's width with the land around the focus, and set the
       // focus at its height in the frame.
-      const focus = framing.focus.clone().project(camera);
-      fit.centerX = focus.x;
-      fit.centerY = focus.y - closeup.focusY / fit.zoom;
+      const projected = focus.clone().project(camera);
+      fit.centerX = projected.x;
+      fit.centerY = projected.y - closeup.focusY / fit.zoom;
     } else if (!model) {
       // Lower the land in the frame until the horizon leaves room for sky,
       // as far as the focus allows.
       const ahead = new THREE.Vector3(-offset.x, 0, -offset.z).setLength(1e4).add(camera.position);
       const horizonY = ahead.project(camera).y;
-      const focusY = framing.focus.clone().project(camera).y;
+      const focusY = focus.clone().project(camera).y;
       if ((horizonY - fit.centerY) * fit.zoom > vistaHorizon) {
         fit.centerY = Math.min(horizonY - vistaHorizon / fit.zoom, focusY + 0.6 / fit.zoom);
       }
@@ -483,7 +475,7 @@ if (!context) {
     applyZoom();
     surface.eye.value.copy(camera.position).sub(target).normalize();
     // Set a low sun halfway out from the centre, on the opposite side to the focus.
-    const side = framing.focus.clone().project(camera).x > 0 ? -1 : 1;
+    const side = focus.clone().project(camera).x > 0 ? -1 : 1;
     const toward = model
       ? new THREE.Vector3(-offset.x, 0, -offset.z)
           .normalize()
