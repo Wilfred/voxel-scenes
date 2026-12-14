@@ -252,7 +252,6 @@ function library(renderer: THREE.WebGLRenderer) {
           [0, 0.5, 1, 1.5].map(x => ({ x, z: 0 })),
           2,
           3,
-          (_, z) => (z < 0 ? 0 : 2.5),
         ),
     },
     { name: "Waypost", draw: box => waypost(box, 0, 0, 0) },
