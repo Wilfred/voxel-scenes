@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { cardinal } from "./cells";
 import { clearings } from "./clearings";
-import { buildCottage, cottageDoor } from "./cottage";
+import { placeCottage } from "./cottage";
 import { designsFor } from "./designs";
 import { waterfowl } from "./waterbirds";
 import { fallFoam, foamMesh, waterSheets } from "./falls";
@@ -10,13 +10,13 @@ import type { GenerateOptions, Generated } from "./landscape";
 import { outbuildingsFor, placeOutbuildings } from "./outbuildings";
 import { grassShade, palette } from "./palette";
 import { cellNoise, seededRandom, wildlifeRandom } from "./random";
-import { findSite, terraceCost } from "./sites";
+import { findSite } from "./sites";
 import { cachedLattice, eachCell, insideBounds, landColumns, nearestCell, sceneExtent, terrainField } from "./terrain";
 import { firewood } from "./trail-details";
 import { terrainTrail } from "./trails";
 import { plantStand, treePlanter } from "./trees";
 import { sheep, villageYard } from "./village";
-import { at, voxelBatch } from "./voxels";
+import { voxelBatch } from "./voxels";
 import { riverDepthMap } from "./water";
 
 export function buildHillside({ seed, model, density, designs = designsFor(seed) }: GenerateOptions): Generated {
@@ -60,7 +60,7 @@ export function buildHillside({ seed, model, density, designs = designsFor(seed)
     return Math.floor((landHeight(x, z) - cover) * 2) / 2;
   }
 
-  const elevation = cachedLattice((x, z) => {
+  const natural = cachedLattice((x, z) => {
     const bank = bankDistance(x, z);
     const y = shelf(x, z);
     if (bank < 0) return y - 0.5 - Math.floor(-bank * 1.5) / 2;
@@ -68,16 +68,19 @@ export function buildHillside({ seed, model, density, designs = designsFor(seed)
     // The stream strips soil from its banks, leaving the more resistant rock standing.
     return Math.round(2 * Math.min(landHeight(x, z), Math.max(bankHeight, bedrockHeight(x, z)))) / 2;
   }, radius + 2);
-  const level = nearestCell(elevation);
-
   // Find an existing shelf above the pool, with a level step at the door.
-  const cabin = findSite(-14, -4, -12, -6, 1, (x, z) =>
-    x > channel(z) - 6 ? Infinity : terraceCost(elevation, x, z, 1) + Math.hypot(x + 8, z + 8) * 0.35,
+  const cottage = placeCottage(
+    box,
+    natural,
+    { left: -14, right: -4, back: -12, front: -6 },
+    designs.cottage,
+    (x, z) => (x > channel(z) - 6 ? Infinity : Math.hypot(x + 8, z + 8) * 0.35),
+    clear,
   )!;
-  const { x: cabinX, z: cabinZ } = cabin;
-  const doorX = cabinX + cottageDoor(designs.cottage);
-  const pathX = Math.round(doorX);
-  const floor = elevation(pathX, cabinZ + 2);
+  const { x: cabinX, z: cabinZ, floor } = cottage;
+  const pathX = cottage.door.x;
+  const elevation = cottage.level(natural);
+  const level = nearestCell(elevation);
   const landingZ = lip - 1;
   let landingX = Math.floor(channel(landingZ));
   while (bankDistance(landingX, landingZ) < 0) landingX--;
@@ -87,10 +90,6 @@ export function buildHillside({ seed, model, density, designs = designsFor(seed)
     [landingX, landingZ],
   ]);
   clear.add(trail.near);
-  const chimney = buildCottage(at(box, cabinX, floor, cabinZ), designs.cottage).add(
-    new THREE.Vector3(cabinX, floor, cabinZ),
-  );
-  clear.circle(cabin, 3.5);
   // The stack spans exactly two cells. Both must support the cut ends,
   // outside the cottage walls and away from the walked route.
   const stack = findSite(cabinX - 3.5, cabinX + 3.5, cabinZ - 3, cabinZ + 3, 1, (x, z) => {
@@ -226,7 +225,7 @@ export function buildHillside({ seed, model, density, designs = designsFor(seed)
   });
   return {
     mesh: buildMesh(),
-    chimneys: [chimney],
+    chimneys: [cottage.chimney],
     routes: trail.routes,
     focus: new THREE.Vector3(cabinX, floor, cabinZ),
     bounds,

@@ -1,13 +1,13 @@
 import * as THREE from "three";
 import { clearings } from "./clearings";
-import { buildCottage, cottageDoor } from "./cottage";
+import { placeCottage } from "./cottage";
 import { designsFor } from "./designs";
 import { foamMesh } from "./falls";
 import type { GenerateOptions, Generated } from "./landscape";
 import { lighthouse } from "./lighthouse";
 import { grassShade, palette } from "./palette";
 import { cellNoise, seededRandom, wildlifeRandom } from "./random";
-import { findSite, footprintRange, terraceCost } from "./sites";
+import { findSite, footprintRange } from "./sites";
 import { cachedLattice, eachCell, landColumns, nearestCell, sceneExtent, terrainField } from "./terrain";
 import { terrainTrail } from "./trails";
 import { plantStand, treePlanter } from "./trees";
@@ -76,7 +76,7 @@ export function buildCliff({ seed, model, density, designs = designsFor(seed) }:
     const top = 5 + 5 * back + 2.5 * relief(x, z);
     return Math.max(4, Math.round(top * 2) / 2);
   }
-  const elevation = nearestCell(cachedLattice(natural, radius + 10));
+  let elevation = nearestCell(cachedLattice(natural, radius + 10));
   const wet = (x: number, z: number) => elevation(x, z) <= 0;
   const shelf = (x: number, z: number) => !wet(x, z) && elevation(x, z) === 0.5;
   const dry = (x: number, z: number) => !wet(Math.round(x), Math.round(z));
@@ -108,25 +108,21 @@ export function buildCliff({ seed, model, density, designs = designsFor(seed) }:
   clear.circle(light, 4);
 
   // The keeper's cottage takes a level shelf a short walk inland.
-  const home = findSite(light.x - 16, light.x + 16, light.z - 20, light.z - 6, 1, (x, z) => {
-    const range = footprintRange(
-      elevation,
-      x,
-      z,
-      [-3, 3],
-      [-2, 3],
-      (cx, cz) => seaward(cx, cz) < 3 || !inBounds(cx, cz),
-    );
-    if (!range) return Infinity;
-    return terraceCost(elevation, x, z, 2) * 2 + Math.abs(Math.hypot(x - light.x, z - light.z) - 10) * 0.4;
-  })!;
-  const door = { x: Math.round(home.x + cottageDoor(designs.cottage)), z: home.z + 2 };
-  const homeFloor = elevation(door.x, door.z);
-  const chimney = buildCottage(at(box, home.x, homeFloor, home.z), designs.cottage).add(
-    new THREE.Vector3(home.x, homeFloor, home.z),
-  );
-  const homeFootprint = (x: number, z: number) => Math.abs(x - home.x) <= 2.5 && Math.abs(z - home.z) <= 1.5;
-  clear.circle(home, 4);
+  const home = placeCottage(
+    box,
+    elevation,
+    { left: light.x - 16, right: light.x + 16, back: light.z - 20, front: light.z - 6 },
+    designs.cottage,
+    (x, z) => {
+      const reject = (cx: number, cz: number) => seaward(cx, cz) < 3 || !inBounds(cx, cz);
+      if (!footprintRange(elevation, x, z, [-3, 3], [-2, 3], reject)) return Infinity;
+      return Math.abs(Math.hypot(x - light.x, z - light.z) - 10) * 0.2;
+    },
+    clear,
+    2,
+  )!;
+  const { door, footprint: homeFootprint } = home;
+  elevation = home.level(elevation);
 
   // A path joins the cottage door to the lighthouse, and a lane leads
   // inland from the cottage.
@@ -205,7 +201,7 @@ export function buildCliff({ seed, model, density, designs = designsFor(seed) }:
   return {
     mesh: batch.buildMesh(),
     routes: trail.routes,
-    chimneys: [chimney],
+    chimneys: [home.chimney],
     extras: [lamp, foamMesh(spray)],
     focus: new THREE.Vector3(light.x, lightFloor, light.z),
     bounds,

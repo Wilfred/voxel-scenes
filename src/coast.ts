@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { dinghyOffshore, mooredBoat } from "./boats";
 import { clearings } from "./clearings";
-import { buildCottage, cottageDoor } from "./cottage";
+import { placeCottage } from "./cottage";
 import { designNames, designsFor } from "./designs";
 import { gullsInFlight, waterfowl } from "./waterbirds";
 import { fallFoam, foamMesh, waterSheets } from "./falls";
@@ -10,7 +10,7 @@ import type { GenerateOptions, Generated, Turning } from "./landscape";
 import { placeOutbuildings } from "./outbuildings";
 import { grassShade, palette, seabedShade } from "./palette";
 import { cellNoise, harbourRandom, seededRandom, wildlifeRandom } from "./random";
-import { bankApproach, findSite, footprintRange, reservoir, riverBanks, terraceCost, weightedSite } from "./sites";
+import { bankApproach, findSite, footprintRange, reservoir, riverBanks, weightedSite } from "./sites";
 import { cachedLattice, eachCell, insideBounds, landColumns, nearestCell, sceneExtent, terrainField } from "./terrain";
 import { footbridge, pier } from "./trail-details";
 import { terrainTrail } from "./trails";
@@ -119,7 +119,7 @@ export function buildCoast({
     const rise = (3 + 9 * back + 6 * relief(x, z)) * (1 - Math.exp(-Math.max(0, bank - 3) / (20 * density)));
     return 0.5 + Math.round(2 * lift(z)) / 2 + Math.max(0, Math.round(rise * 2) / 2);
   }
-  const elevation = nearestCell(cachedLattice(natural, radius + 10));
+  let elevation = nearestCell(cachedLattice(natural, radius + 10));
   const dry = (x: number, z: number) => !wet(Math.round(x), Math.round(z));
   // A vista frames the land around the mill. There the farm, the fields and
   // the dinghy stay wholly inside the frame, rather than cut by its edge; a
@@ -161,25 +161,23 @@ export function buildCoast({
   const { west, east } = banks(bridgeZ);
 
   // The cottage takes a level shelf above the beach east of the river.
-  const shelf = findSite(
-    east + 5,
-    Math.min(radiusX - 4, Math.floor(east + 36 * density)),
-    bridgeZ,
-    Math.floor(coastAtRiver + 8 * density),
-    1,
-    (x, z) => {
-      if (water(x, z) < 4 || water(x, z + 6) > 8 * density + 6) return Infinity;
-      return terraceCost(elevation, x, z, 2) + Math.abs(x - east - 9) * 0.2;
+  const cottage = placeCottage(
+    box,
+    elevation,
+    {
+      left: east + 5,
+      right: Math.min(radiusX - 4, Math.floor(east + 36 * density)),
+      back: bridgeZ,
+      front: Math.floor(coastAtRiver + 8 * density),
     },
+    designs.cottage,
+    (x, z) => (water(x, z) < 4 || water(x, z + 6) > 8 * density + 6 ? Infinity : Math.abs(x - east - 9) * 0.2),
+    clear,
+    2,
   )!;
-  const cabinX = shelf.x,
-    cabinZ = shelf.z;
-  const homeDoor = { x: Math.round(cabinX + cottageDoor(designs.cottage)), z: cabinZ + 2 };
-  const floor = elevation(homeDoor.x, homeDoor.z);
-  const cabinFootprint = (x: number, z: number) => Math.abs(x - cabinX) <= 2.5 && Math.abs(z - cabinZ) <= 1.5;
-  const chimneys = [
-    buildCottage(at(box, cabinX, floor, cabinZ), designs.cottage).add(new THREE.Vector3(cabinX, floor, cabinZ)),
-  ];
+  const { x: cabinX, z: cabinZ, door: homeDoor, footprint: cabinFootprint } = cottage;
+  elevation = cottage.level(elevation);
+  const chimneys = [cottage.chimney];
 
   // The landing runs straight out from the beach below the cottage.
   let beachZ = homeDoor.z;
@@ -193,24 +191,29 @@ export function buildCoast({
     { x: millX, z: millZ },
     { x: cabinX, z: cabinZ },
   ];
-  const farm = findSite(-radiusX + 8, radiusX - 8, -radiusZ + 6, radiusZ - 8, 1, (x, z) => {
-    const spread = Math.min(...settled.map(p => Math.hypot(x - p.x, z - p.z)));
-    const apart = model ? 20 * density : 12 * density;
-    if (spread < apart || water(x, z) < 6 || !inView(x, z, 6)) return Infinity;
-    const range = footprintRange(elevation, x, z, [-3, 3], [-2, 3], (px, pz) => wet(px, pz) || !inBounds(px, pz));
-    if (!range || range.high - range.low > 1) return Infinity;
-    return (range.high - range.low) * 8 + Math.abs(spread - apart - 8 * density) * 0.3;
-  });
   // The farmhouse is the next design after the cottage's.
-  const farmDesign = (designs.cottage + 1) % designNames.cottage.length;
-  const farmDoor = farm && { x: Math.round(farm.x + cottageDoor(farmDesign)), z: farm.z + 2 };
-  const farmFootprint = (x: number, z: number) => !!farm && Math.abs(x - farm.x) <= 2.5 && Math.abs(z - farm.z) <= 1.5;
-  if (farm && farmDoor) {
-    const farmFloor = elevation(farmDoor.x, farmDoor.z);
-    chimneys.push(
-      buildCottage(at(box, farm.x, farmFloor, farm.z), farmDesign).add(new THREE.Vector3(farm.x, farmFloor, farm.z)),
-    );
-    settled.push(farm);
+  const farm = placeCottage(
+    box,
+    elevation,
+    { left: -radiusX + 8, right: radiusX - 8, back: -radiusZ + 6, front: radiusZ - 8 },
+    (designs.cottage + 1) % designNames.cottage.length,
+    (x, z) => {
+      const spread = Math.min(...settled.map(p => Math.hypot(x - p.x, z - p.z)));
+      const apart = model ? 20 * density : 12 * density;
+      if (spread < apart || water(x, z) < 6 || !inView(x, z, 6)) return Infinity;
+      const range = footprintRange(elevation, x, z, [-3, 3], [-2, 3], (px, pz) => wet(px, pz) || !inBounds(px, pz));
+      if (!range || range.high - range.low > 1) return Infinity;
+      return Math.abs(spread - apart - 8 * density) * 0.3;
+    },
+    clear,
+    2,
+  );
+  const farmDoor = farm?.door;
+  const farmFootprint = (x: number, z: number) => !!farm?.footprint(x, z);
+  if (farm) {
+    elevation = farm.level(elevation);
+    chimneys.push(farm.chimney);
+    settled.push({ x: farm.x, z: farm.z });
   }
 
   // A windmill takes the highest level ground within reach of the farm,
