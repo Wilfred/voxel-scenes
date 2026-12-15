@@ -1,9 +1,28 @@
 import * as THREE from "three";
+import type { Cell } from "./cells";
 
 // The opening camera stands off the focus to the front and side of the
 // facade, an azimuth from +z.
 export function openingOffset(facade: number, rise: number) {
   return new THREE.Vector3(32, rise, 80).applyAxisAngle(new THREE.Vector3(0, 1, 0), facade);
+}
+
+// The level direction from the focus toward the opening camera.
+export function towardCamera(facade: number) {
+  const { x, z } = openingOffset(facade, 0).normalize();
+  return { x, z };
+}
+
+// How far a point lies on the opening camera's side of `centre`: zero on the
+// far side, rising to 1 + `bias` straight toward the camera. A positive bias
+// widens the favoured side past square-on.
+export function cameraSide(facade: number, centre: Cell, bias: number) {
+  const toward = towardCamera(facade);
+  return (x: number, z: number) =>
+    Math.max(
+      0,
+      ((x - centre.x) * toward.x + (z - centre.z) * toward.z) / Math.hypot(x - centre.x, z - centre.z) + bias,
+    );
 }
 
 // Use small bounds so empty corners of an irregular outline don't dictate the
