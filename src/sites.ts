@@ -76,6 +76,13 @@ export function footprintRange(
   return { low, high };
 }
 
+// Whether the ground is level across the cells round a site, where an
+// animal can stand.
+export function levelGround(elevation: Field, x: number, z: number) {
+  const range = footprintRange(elevation, x, z, [-1, 1], [-1, 1]);
+  return !!range && range.high === range.low;
+}
+
 // The cost of a cottage terrace: level across the house, with the ground
 // falling away in front of the door so the house overlooks its approach.
 export function terraceCost(elevation: Field, x: number, z: number, frontRow: number) {

@@ -1,5 +1,5 @@
 import { voxel } from "./scale";
-import type { Field } from "./sites";
+import { findSite, type Field } from "./sites";
 import { palette } from "./palette";
 import type { Box } from "./voxels";
 
@@ -17,6 +17,19 @@ export function firewood(box: Box, x: number, h: number, z: number) {
       box(logX, h + (tier + 0.5) * voxel, z, voxel, voxel, 2 * voxel, color);
     }
   }
+}
+
+// Stack firewood against the west gable of the cottage centred at
+// `cottage`, across two level cells that `free` allows, nearest the middle
+// of the wall. Returns the stack's centre, if any site fits.
+export function gableFirewood(box: Box, elevation: Field, cottage: Cell, free: (x: number, z: number) => boolean) {
+  const site = findSite(cottage.x - 3.5, cottage.x - 2.5, cottage.z - 1, cottage.z + 1, 1, (x, z) =>
+    elevation(x - 0.5, z) === elevation(x + 0.5, z) && free(x - 0.5, z) && free(x + 0.5, z)
+      ? Math.hypot(x - cottage.x + 2.5, z - cottage.z)
+      : Infinity,
+  );
+  if (site) firewood(box, site.x, elevation(site.x - 0.5, site.z), site.z);
+  return site;
 }
 
 // A post as thick as a fence post carrying a half-voxel signboard on its face.

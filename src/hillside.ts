@@ -3,16 +3,16 @@ import { cardinal } from "./cells";
 import { clearings } from "./clearings";
 import { placeCottage } from "./cottage";
 import { designsFor } from "./designs";
-import { waterfowl } from "./waterbirds";
 import { fallFoam, foamMesh, waterSheets } from "./falls";
 import { fenceBuilder } from "./fences";
 import type { GenerateOptions, Generated } from "./landscape";
 import { outbuildingsFor, placeOutbuildings } from "./outbuildings";
 import { grassShade, palette } from "./palette";
 import { cellNoise, seededRandom, wildlifeRandom } from "./random";
-import { findSite } from "./sites";
+import { levelGround } from "./sites";
+import { ducksOnWater, gatheringSite } from "./wildlife";
 import { cachedLattice, eachCell, insideBounds, landColumns, nearestCell, sceneExtent, terrainField } from "./terrain";
-import { firewood } from "./trail-details";
+import { gableFirewood } from "./trail-details";
 import { terrainTrail } from "./trails";
 import { coverShare, plantStand, treePlanter } from "./trees";
 import { sheep, villageYard } from "./village";
@@ -90,19 +90,8 @@ export function buildHillside({ seed, model, density, designs = designsFor(seed)
     [landingX, landingZ],
   ]);
   clear.add(trail.near);
-  // The stack spans exactly two cells. Both must support the cut ends,
-  // outside the cottage walls and away from the walked route.
-  const stack = findSite(cabinX - 3.5, cabinX + 3.5, cabinZ - 3, cabinZ + 3, 1, (x, z) => {
-    if (Math.abs(x - cabinX) < 2.5 && Math.abs(z - cabinZ) < 2) return Infinity;
-    for (const ox of [-0.5, 0.5]) {
-      if (trail.has(x + ox, z) || bankDistance(x + ox, z) < 0) return Infinity;
-    }
-    return elevation(x - 0.5, z) === elevation(x + 0.5, z) ? Math.hypot(x - cabinX + 2.5, z - cabinZ) : Infinity;
-  });
-  if (stack) {
-    firewood(box, stack.x, elevation(stack.x - 0.5, stack.z), stack.z);
-    clear.circle(stack, 2);
-  }
+  const stack = gableFirewood(box, elevation, cottage, (x, z) => !trail.has(x, z) && bankDistance(x, z) >= 0);
+  if (stack) clear.circle(stack, 2);
   const clearOfStack = (x: number, z: number, distance: number) =>
     !stack || Math.hypot(x - stack.x, z - stack.z) > distance;
   const approaches = trail.cells();
@@ -150,20 +139,6 @@ export function buildHillside({ seed, model, density, designs = designsFor(seed)
       clearOfStack(x, z, 1),
   );
   clear.add((x, z) => yard.near(x, z, 1.5));
-  yard.place(sheep, cabinX - 4, cabinZ + 5, 0.7, false, { random: wildlife });
-  const poolDepth = (x: number, z: number) => {
-    const cx = Math.round(x),
-      cz = Math.round(z);
-    return Math.abs(cx) <= radiusX && Math.abs(cz) <= radiusZ && shelf(cx, cz) === 0 ? -elevation(cx, cz) : 0;
-  };
-  waterfowl(box, channel(lip + 6), lip + 6, -0.7, poolDepth, wildlife);
-  const bendZ = lip + Math.max(13, 14 * density);
-  waterfowl(box, channel(bendZ), bendZ, 0.8, poolDepth, wildlife);
-
-  // Each step of the stream keeps its own flat water level.
-  const levels = new Map<number, ReturnType<typeof waterSheets>>();
-  const falling = waterSheets();
-  const spray = voxelBatch();
   // Woods cover about a fifth of the valley sides.
   const cover = coverShare(
     (x, z) => relief(x + 41, z - 67),
@@ -171,6 +146,43 @@ export function buildHillside({ seed, model, density, designs = designsFor(seed)
     (x, z) => bankDistance(x, z) >= 2,
     0.2,
   );
+  // Sheep graze open grass near the cottage.
+  const pasture = gatheringSite(
+    { left: -radiusX + 2, right: radiusX - 2, back: -radiusZ + 2, front: radiusZ - 2 },
+    cottage,
+    0,
+    12 * density,
+    (x, z) =>
+      bankDistance(x, z) > 2 &&
+      Math.hypot(x - cabinX, z - cabinZ) > 4 &&
+      levelGround(elevation, x, z) &&
+      !trail.near(x, z) &&
+      !yards.near(x, z)
+        ? Math.max(0, 0.3 - cover(x, z))
+        : 0,
+    wildlife,
+  );
+  if (pasture) yard.place(sheep, pasture.x, pasture.z, 0.7, false, { random: wildlife });
+  const poolDepth = (x: number, z: number) => {
+    const cx = Math.round(x),
+      cz = Math.round(z);
+    return Math.abs(cx) <= radiusX && Math.abs(cz) <= radiusZ && shelf(cx, cz) === 0 ? -elevation(cx, cz) : 0;
+  };
+  ducksOnWater(
+    box,
+    2,
+    { left: -radiusX, right: radiusX, back: -radiusZ, front: radiusZ },
+    cottage,
+    0,
+    16 * density,
+    poolDepth,
+    wildlife,
+  );
+
+  // Each step of the stream keeps its own flat water level.
+  const levels = new Map<number, ReturnType<typeof waterSheets>>();
+  const falling = waterSheets();
+  const spray = voxelBatch();
   eachCell(extent, random, (x, z, chance, sapling) => {
     const bank = bankDistance(x, z);
     const path = trail.height(x, z);

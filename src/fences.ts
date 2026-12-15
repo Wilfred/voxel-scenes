@@ -2,7 +2,7 @@ import { cellKey } from "./cells";
 import { palette } from "./palette";
 import { voxel } from "./scale";
 import { findSite, footprintRange, type Field, type Search } from "./sites";
-import { villageYard } from "./village";
+import { cow, horse, sheep, villageYard } from "./village";
 import { seededRandom } from "./random";
 import type { Box } from "./voxels";
 
@@ -76,7 +76,13 @@ export function fencedField(
   fence.finish();
 }
 
-export type Stock = { draw: (box: Box) => void; count: number; radius: number };
+// Each kind of stock grazes from its own seeded stream.
+export type Stock = { draw: (box: Box) => void; count: number; radius: number; stream: number };
+export const livestock = {
+  horses: (count: number): Stock => ({ draw: horse, count, radius: 0.9, stream: 0x7f4a7c15 }),
+  cattle: (count: number): Stock => ({ draw: cow, count, radius: 0.8, stream: 0x2545f491 }),
+  sheep: (count: number): Stock => ({ draw: sheep, count, radius: 0.65, stream: 0x1b873593 }),
+};
 
 // Fence a field and graze its stock in it, but only where at least one
 // animal fits, so no fence encloses an empty field. A dry run places the
@@ -129,7 +135,7 @@ export function farmland(
   const fields: Enclosure[] = [];
   const inField = (x: number, z: number, margin: number) =>
     fields.some(f => Math.abs(x - f.x) <= f.half + margin && Math.abs(z - f.z) <= f.half + margin);
-  function field(search: Search, half: number, target: { x: number; z: number }, stock: Stock, stream: number) {
+  function field(search: Search, half: number, target: { x: number; z: number }, stock: Stock) {
     const rejected: { x: number; z: number }[] = [];
     for (let attempt = 0; attempt < 4; attempt++) {
       const site = findSite(search.left, search.right, search.back, search.front, 1, (x, z) => {
@@ -150,7 +156,7 @@ export function farmland(
           : Infinity;
       });
       if (!site) return;
-      if (stockedField(box, elevation, site, half, track, stock, seed ^ stream)) {
+      if (stockedField(box, elevation, site, half, track, stock, seed ^ stock.stream)) {
         fields.push({ ...site, half });
         return site;
       }

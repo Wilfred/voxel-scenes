@@ -5,17 +5,17 @@ import { placeCottage } from "./cottage";
 import { designNames, designsFor } from "./designs";
 import { gullsInFlight, waterfowl } from "./waterbirds";
 import { fallFoam, foamMesh, waterSheets } from "./falls";
-import { farmland, type Stock } from "./fences";
+import { farmland, livestock, type Stock } from "./fences";
 import type { GenerateOptions, Generated } from "./landscape";
 import { placeOutbuildings } from "./outbuildings";
 import { grassShade, palette, seabedShade } from "./palette";
 import { cellNoise, harbourRandom, seededRandom, wildlifeRandom } from "./random";
-import { bankApproach, findSite, footprintRange, reservoir, riverBanks, weightedSite } from "./sites";
+import { bankApproach, findSite, footprintRange, levelGround, reservoir, riverBanks, weightedSite } from "./sites";
 import { cachedLattice, eachCell, insideBounds, landColumns, nearestCell, sceneExtent, terrainField } from "./terrain";
 import { footbridge, pier } from "./trail-details";
 import { terrainTrail } from "./trails";
 import { coverShare, plantStand, treePlanter } from "./trees";
-import { cart, cow, deer, horse, sheep, villageYard } from "./village";
+import { cart, deer, villageYard } from "./village";
 import { orchard, orchardCells, watermill } from "./watermill";
 import { at, pivotMesh, voxelBatch } from "./voxels";
 import { windmill, windmillHub, windmillSails } from "./windmill";
@@ -342,18 +342,17 @@ export function buildCoast({
     2,
     { maxRise: 1, rise: 6, target: 0.3, anchor: 0.2 },
   );
-  const paddock = (near: { x: number; z: number }, reach: number, half: number, stock: Stock, stream: number) =>
+  const paddock = (near: { x: number; z: number }, reach: number, half: number, stock: Stock) =>
     fields.field(
       { left: near.x - reach, right: near.x + reach, back: near.z - reach, front: near.z + reach },
       half,
       near,
       stock,
-      stream,
     );
   const steading = farm ?? { x: cabinX, z: cabinZ - 6 };
-  paddock({ x: steading.x - 5, z: steading.z + 4 }, 8, 3, { draw: horse, count: 2, radius: 0.9 }, 0x7f4a7c15);
-  paddock({ x: millX - 8, z: millZ + 5 }, 8, 3, { draw: cow, count: 3, radius: 0.8 }, 0x2545f491);
-  paddock({ x: steading.x + 6, z: steading.z - 2 }, 10, 2, { draw: sheep, count: 3, radius: 0.65 }, 0x1b873593);
+  paddock({ x: steading.x - 5, z: steading.z + 4 }, 8, 3, livestock.horses(2));
+  paddock({ x: millX - 8, z: millZ + 5 }, 8, 3, livestock.cattle(3));
+  paddock({ x: steading.x + 6, z: steading.z - 2 }, 10, 2, livestock.sheep(3));
   clear.add((x, z) => fields.inField(x, z, 1.5));
 
   // An orchard of apple trees in rows beside the mill track.
@@ -459,13 +458,11 @@ export function buildCoast({
   const cover = coverShare(woodland, radius, dry, 0.4);
   // The deer keeps to the woods, away from the tracks, where the trees open
   // round it into a small clearing.
-  const level3 = (x: number, z: number) =>
-    [-1, 0, 1].every(dx => [-1, 0, 1].every(dz => elevation(x + dx, z + dz) === elevation(x, z)));
   const thicket = (x: number, z: number) =>
     cover(x, z) > 0.35 &&
     inView(x, z, 2) &&
     free(x, z) &&
-    level3(x, z) &&
+    levelGround(elevation, x, z) &&
     track.every(p => Math.abs(p.x - x) + Math.abs(p.z - z) > 4)
       ? 1
       : 0;

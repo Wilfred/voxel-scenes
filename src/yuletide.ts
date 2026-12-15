@@ -11,7 +11,7 @@ import { palette, snowShade } from "./palette";
 import { cellNoise, seededRandom, wildlifeRandom } from "./random";
 import { findSite } from "./sites";
 import { cachedLattice, eachCell, groundColumns, nearestCell, onBoundsRim, sceneExtent, terrainField } from "./terrain";
-import { firewood } from "./trail-details";
+import { gableFirewood } from "./trail-details";
 import { terrainTrail } from "./trails";
 import { coverShare, standDensity, treePlanter } from "./trees";
 import { reindeer, villageYard } from "./village";
@@ -125,13 +125,13 @@ export function buildYuletide({ seed, model, density, designs = designsFor(seed)
     [-Math.min(radiusX - 1, 40), Math.round(cabinZ + 4 + 6 * relief(19, 7))],
   ]);
   clear.add(trail.near);
-  const free = (x: number, z: number) =>
+  const inDell = (x: number, z: number) =>
     Math.abs(x) <= radiusX - 1 &&
     Math.abs(z) <= radiusZ - 1 &&
     !frozen(x, z) &&
     pondEdge(x, z) > 0.5 &&
-    Math.hypot(x - cabinX, z - cabinZ) > 3 &&
     !trail.near(Math.round(x), Math.round(z));
+  const free = (x: number, z: number) => inDell(x, z) && Math.hypot(x - cabinX, z - cabinZ) > 3;
 
   // The Christmas tree stands on level snow beside the path, in view of the door.
   const treeSite = pad(cabinX + 1, cabinX + 10, cabinZ + 1, cabinZ + 9, 1, [cabinX + 4, cabinZ + 3], free);
@@ -141,15 +141,8 @@ export function buildYuletide({ seed, model, density, designs = designsFor(seed)
   clear.circle(treeSite, 3);
   const awayFromTree = (x: number, z: number) => Math.hypot(x - treeSite.x, z - treeSite.z) > 2.5;
 
-  const stack = findSite(cabinX - 4, cabinX - 3, cabinZ - 1, cabinZ + 1, 1, (x, z) =>
-    elevation(x - 0.5, z) === elevation(x + 0.5, z) && free(x - 0.5, z) && free(x + 0.5, z)
-      ? Math.abs(z - cabinZ)
-      : Infinity,
-  );
-  if (stack) {
-    firewood(box, stack.x, elevation(stack.x - 0.5, stack.z), stack.z);
-    clear.circle(stack, 2);
-  }
+  const stack = gableFirewood(box, elevation, cottage, inDell);
+  if (stack) clear.circle(stack, 2);
   const yards = placeOutbuildings(
     box,
     outbuildingsFor(density, ["shelter", "store"]),
