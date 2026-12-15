@@ -1,6 +1,5 @@
-import { voxel } from "./scale";
 import * as THREE from "three";
-import { roofCoverings } from "./building";
+import { snowOnRoofs } from "./building";
 import { christmasTree, snowman } from "./christmas";
 import { buildCottage, cottageDoor } from "./cottage";
 import { designNames, designsFor } from "./designs";
@@ -16,7 +15,7 @@ import { firewood } from "./trail-details";
 import { terrainTrail } from "./trails";
 import { standDensity, treePlanter } from "./trees";
 import { reindeer, villageYard } from "./village";
-import { at, voxelBatch, type Box } from "./voxels";
+import { at, voxelBatch } from "./voxels";
 import { riverDepthMap } from "./water";
 
 // A cottage in a snowbound dell at Christmas: deep snow over the fields,
@@ -108,11 +107,7 @@ export function buildYuletide({ seed, model, density, designs = designsFor(seed)
   const batch = voxelBatch();
   const { buildMesh } = batch;
   const columns = groundColumns(batch);
-  // Deep snow lies on every roof, half a voxel deep over each step.
-  const box: Box = (x, y, z, w, h, d, color, yaw) => {
-    batch.box(x, y, z, w, h, d, color, yaw);
-    if (roofCoverings.has(color)) batch.box(x, y + h / 2 + voxel / 4, z, w, voxel / 2, d, palette.ground.snow, yaw);
-  };
+  const box = snowOnRoofs(batch.box);
   const glow = voxelBatch();
   const bounds = boundsAround(radiusX, radiusZ);
   const plantTree = treePlanter(box, designs, seed, true);
