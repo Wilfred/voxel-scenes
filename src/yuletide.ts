@@ -10,7 +10,7 @@ import { outbuildingsFor, placeOutbuildings } from "./outbuildings";
 import { palette, snowShade } from "./palette";
 import { cellNoise, seededRandom, wildlifeRandom } from "./random";
 import { findSite } from "./sites";
-import { cachedLattice, eachCell, groundColumns, nearestCell, onBoundsRim, sceneExtent, terrainField } from "./terrain";
+import { cachedLattice, eachCell, landColumns, nearestCell, sceneExtent, terrainField } from "./terrain";
 import { gableFirewood } from "./trail-details";
 import { terrainTrail } from "./trails";
 import { coverShare, standDensity, treePlanter } from "./trees";
@@ -62,7 +62,7 @@ export function buildYuletide({ seed, model, density, designs = designsFor(seed)
 
   const batch = voxelBatch();
   const { buildMesh } = batch;
-  const columns = groundColumns(batch);
+  const land = landColumns(batch, { model, bounds });
   const box = snowOnRoofs(batch.box);
   const glow = glowBatch();
   const plantTree = treePlanter(box, designs, seed, true);
@@ -187,7 +187,7 @@ export function buildYuletide({ seed, model, density, designs = designsFor(seed)
     const path = trail.height(x, z);
     const h = path ?? elevation(x, z);
     if (frozen(x, z)) {
-      columns.solid(x, z, h, palette.ground.riverbed);
+      land.solid(x, z, h, palette.ground.riverbed);
       // Snow drifts across the ice in patches, thicker near the bank.
       const drift = cellNoise(x, z, 1, phase) < 0.05 + 0.5 * Math.max(0, 1 + 4 * pondEdge(x, z));
       box(x, h + 0.125, z, 1, 0.25, 1, drift ? palette.ground.snow : palette.water.frozen);
@@ -203,9 +203,8 @@ export function buildYuletide({ seed, model, density, designs = designsFor(seed)
     // Snow lies a half-unit deep over soil and the rock beneath, which a
     // rectangular model shows on its cut faces. Where the ground drops a
     // whole unit or more, the snow caps bare rock.
-    if (!trodden && slope >= 1) columns.layered(x, z, h, color, h - 0.5);
-    else if (model && onBoundsRim(bounds, x, z)) columns.layered(x, z, h, color, h - 2.5 + 2 * relief(x + 76, z - 43));
-    else columns.solid(x, z, h, color);
+    const steep = !trodden && slope >= 1;
+    land.cell(x, z, h, color, { bedrock: steep ? h - 0.5 : h - 2.5 + 2 * relief(x + 76, z - 43), solid: !steep });
     if (Math.abs(x) >= radiusX - 1 || Math.abs(z) >= radiusZ - 1 || clear.covers(x, z) || frozen(x, z)) return;
     // Keep the banks open so the ice shows from the cottage.
     if (pondEdge(x, z) < 0.5) return;

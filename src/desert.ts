@@ -6,7 +6,7 @@ import type { GenerateOptions, Generated } from "./landscape";
 import { palette } from "./palette";
 import { seededRandom } from "./random";
 import { findSite, footprintRange } from "./sites";
-import { cachedLattice, eachCell, groundColumns, nearestCell, onBoundsRim, sceneExtent, terrainField } from "./terrain";
+import { cachedLattice, eachCell, landColumns, nearestCell, sceneExtent, strata, terrainField } from "./terrain";
 import { terrainTrail } from "./trails";
 import { treePlanter } from "./trees";
 import { at, lattice, voxelBatch, type Box } from "./voxels";
@@ -18,7 +18,7 @@ const { sandstone, red, deep } = palette.desert;
 const crust = palette.ground.sand;
 const oasis = palette.green.palm;
 // Rock strata repeat up the cliffs in bands a terrain unit and a half deep.
-const strata = [sandstone, red, crust, deep, red];
+const bands = [sandstone, red, crust, deep, red];
 const stratum = 1.5;
 const fanPalm = designNames.palm.indexOf("Fan palm");
 
@@ -153,13 +153,9 @@ export function buildDesert({ seed, model, density, designs = designsFor(seed) }
 
   const batch = voxelBatch();
   const { box } = batch;
-  const columns = groundColumns(batch);
-  const rock = new Map<number, ReturnType<typeof batch.terrainLayer>>();
-  const band = (i: number) => {
-    let layer = rock.get(i);
-    if (!layer) rock.set(i, (layer = batch.terrainLayer()));
-    return layer;
-  };
+  const land = landColumns(batch, { model, bounds });
+  // Each band up the mesas keeps its own layer.
+  const rock = strata(batch, bands, stratum, 0, Infinity);
   const clear = clearings();
   adobe(at(box, house.x, floor, house.z));
   clear.circle(house, 4);
@@ -184,15 +180,9 @@ export function buildDesert({ seed, model, density, designs = designsFor(seed) }
     const path = trail.height(x, z);
     const h = path ?? cell(x, z);
     if (h > 2) {
-      // Cliffs show their strata from the floor up; each band of a
-      // column is drawn in its own layer so neighbouring columns merge.
-      columns.solid(x, z, 0, palette.ground.stone);
-      for (let y = 0; y < h;) {
-        const i = Math.floor(y / stratum);
-        const top = Math.min(h, (i + 1) * stratum);
-        band(i)(x, (y + top) / 2, z, 1, top - y, 1, top === h ? crust : strata[i % strata.length]);
-        y = top;
-      }
+      // Cliffs show their strata from the ground up.
+      land.solid(x, z, 0, palette.ground.stone);
+      rock(x, z, 0, h, crust);
       return;
     }
     const color =
@@ -209,10 +199,7 @@ export function buildDesert({ seed, model, density, designs = designsFor(seed) }
               : h > 0.5
                 ? crust
                 : palette.ground.sand;
-    if (model && onBoundsRim(bounds, x, z)) {
-      columns.layered(x, z, h, color, h - 1.5);
-      if (h < 0) columns.cutWater(x, z, h, 0);
-    } else columns.solid(x, z, h, h < 0 ? palette.ground.riverbed : color);
+    land.cell(x, z, h, color, { water: h < 0 ? 0 : undefined, bedrock: h - 1.5, solid: true });
     // Fan palms crowd the spring and thin out across the green.
     if (h < 0.5 || !greenery(x, z) || clear.covers(x, z) || Math.abs(x) >= radiusX - 1 || Math.abs(z) >= radiusZ - 1)
       return;

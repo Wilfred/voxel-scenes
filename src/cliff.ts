@@ -8,7 +8,7 @@ import { lighthouse } from "./lighthouse";
 import { grassShade, palette } from "./palette";
 import { cellNoise, seededRandom, wildlifeRandom } from "./random";
 import { findSite, footprintRange } from "./sites";
-import { cachedLattice, eachCell, landColumns, nearestCell, sceneExtent, terrainField } from "./terrain";
+import { cachedLattice, eachCell, landColumns, nearestCell, sceneExtent, strata, terrainField } from "./terrain";
 import { terrainTrail } from "./trails";
 import { coverShare, plantStand, treePlanter } from "./trees";
 import { at, glowBatch, voxelBatch } from "./voxels";
@@ -86,8 +86,7 @@ export function buildCliff({ seed, model, density, designs = designsFor(seed) }:
   const { box } = batch;
   const glow = glowBatch();
   const land = landColumns(batch, { model, bounds });
-  const strata = [palette.ground.stone, palette.cliff.dark, palette.cliff.pale];
-  const bands = strata.map(() => batch.terrainLayer());
+  const rock = strata(batch, [palette.ground.stone, palette.cliff.dark, palette.cliff.pale], stratum, floor);
   const soil = batch.terrainLayer(),
     turf = batch.terrainLayer();
   const clear = clearings();
@@ -177,12 +176,7 @@ export function buildCliff({ seed, model, density, designs = designsFor(seed) }:
     // Rock shows in bands from the floor to the turf, so a cliff face
     // reads as strata. Each band merges with its neighbours.
     const rockTop = h > 1 ? h - 1 : h;
-    for (let y = floor; y < rockTop;) {
-      const i = Math.floor((y - floor) / stratum);
-      const top = Math.min(rockTop, floor + (i + 1) * stratum);
-      bands[i % bands.length](x, (y + top) / 2, z, 1, top - y, 1, strata[i % bands.length]);
-      y = top;
-    }
+    rock(x, z, floor, rockTop);
     if (h <= 1) {
       turf(x, h - 0.25, z, 1, 0.5, 1, h === 0.5 ? palette.cliff.pale : palette.ground.stone);
       return;

@@ -2,7 +2,7 @@ import { SimplexNoise } from "three/addons/math/SimplexNoise.js";
 import { palette } from "./palette";
 import { seededRandom } from "./random";
 import type { Field } from "./sites";
-import type { voxelBatch } from "./voxels";
+import type { Box, voxelBatch } from "./voxels";
 
 // Sample in world coordinates so revealing more terrain also reveals new hills.
 export function terrainField(seed: number) {
@@ -119,6 +119,29 @@ export function groundColumns({ box, terrainLayer }: ReturnType<typeof voxelBatc
   };
 }
 
+// Rock that shows in repeating bands `depth` deep, counted up from `base`,
+// so a cliff face reads as strata. Bands `period` apart share a run-merging
+// layer, one cycle of colours by default. A column runs from `from` to
+// `to`, and its topmost band takes `crown` when one is given.
+export function strata(
+  { terrainLayer }: ReturnType<typeof voxelBatch>,
+  colours: number[],
+  depth: number,
+  base: number,
+  period = colours.length,
+) {
+  const layers: Box[] = [];
+  return (x: number, z: number, from: number, to: number, crown?: number) => {
+    for (let y = from; y < to;) {
+      const i = Math.floor((y - base) / depth);
+      const top = Math.min(to, base + (i + 1) * depth);
+      const colour = top === to && crown !== undefined ? crown : colours[i % colours.length];
+      (layers[i % period] ??= terrainLayer())(x, (y + top) / 2, z, 1, top - y, 1, colour);
+      y = top;
+    }
+  };
+}
+
 // Draw land one cell at a time: its ground column and the water a
 // rectangular model's edge cuts through.
 export function landColumns(
@@ -127,6 +150,7 @@ export function landColumns(
 ) {
   const columns = groundColumns(batch);
   return {
+    ...columns,
     // `water` is the surface over a wet cell. A `solid` column takes the
     // surface colour all the way down, except where a model's edge shows
     // its layers.
