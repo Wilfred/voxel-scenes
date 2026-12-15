@@ -46,6 +46,34 @@ export const boundsAround = (halfX: number, halfZ: number): Bounds => ({
   depth: 2 * halfZ + 1,
 });
 
+// The cells a scene generates. A vista is a square reaching `reach` cells
+// either side of the origin per unit of voxel density, growing more slowly
+// on denser landscapes. A rectangular model spans `halfX` by `halfZ` cells
+// either side per unit of density.
+export function sceneExtent(density: number, model: boolean, reach: number, [halfX, halfZ]: [number, number]) {
+  const radius = Math.ceil(Math.min(reach * density, Math.max(reach, (2 / 3) * reach * density)));
+  const radiusX = model ? Math.round(halfX * density) : radius,
+    radiusZ = model ? Math.round(halfZ * density) : radius;
+  return { radius, radiusX, radiusZ, bounds: boundsAround(radiusX, radiusZ) };
+}
+export type Extent = ReturnType<typeof sceneExtent>;
+
+// Visit each cell of the extent with two draws from `random`, a chance and a
+// sapling draw. Every cell of the vista takes its draws, inside a model or
+// not, so a rectangular model grows the same trees as the vista around it.
+export function eachCell(
+  { radius, radiusX, radiusZ }: Extent,
+  random: () => number,
+  visit: (x: number, z: number, chance: number, sapling: number) => void,
+) {
+  for (let z = -radius; z <= radius; z++)
+    for (let x = -radius; x <= radius; x++) {
+      const chance = random(),
+        sapling = random();
+      if (Math.abs(x) <= radiusX && Math.abs(z) <= radiusZ) visit(x, z, chance, sapling);
+    }
+}
+
 // Whether a point lies inside the bounds, at least `margin` from each side.
 export function insideBounds({ x, z, width, depth }: Bounds, px: number, pz: number, margin = 0) {
   const left = x - width / 2 + margin,

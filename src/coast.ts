@@ -11,7 +11,7 @@ import { placeOutbuildings } from "./outbuildings";
 import { grassShade, palette, seabedShade } from "./palette";
 import { cellNoise, harbourRandom, seededRandom, wildlifeRandom } from "./random";
 import { bankApproach, findSite, footprintRange, reservoir, riverBanks, terraceCost, weightedSite } from "./sites";
-import { boundsAround, cachedLattice, insideBounds, landColumns, nearestCell, terrainField } from "./terrain";
+import { cachedLattice, eachCell, insideBounds, landColumns, nearestCell, sceneExtent, terrainField } from "./terrain";
 import { footbridge, pier } from "./trail-details";
 import { terrainTrail } from "./trails";
 import { plantStand, treePlanter } from "./trees";
@@ -40,8 +40,8 @@ export function buildCoast({
   const wildlife = wildlifeRandom(seed);
   const harbour = harbourRandom(seed);
   const phase = random() * Math.PI * 2;
-  const radiusX = Math.ceil((model ? 48 : 92) * density),
-    radiusZ = model ? Math.ceil(32 * density) : radiusX;
+  const extent = sceneExtent(density, model, 92, [48, 32]);
+  const { radius, radiusX, radiusZ, bounds } = extent;
   const inBounds = (x: number, z: number) => Math.abs(x) <= radiusX && Math.abs(z) <= radiusZ;
 
   // The coast runs across the front of the model; the sea lies toward +z.
@@ -119,7 +119,7 @@ export function buildCoast({
     const rise = (3 + 9 * back + 6 * relief(x, z)) * (1 - Math.exp(-Math.max(0, bank - 3) / (20 * density)));
     return 0.5 + Math.round(2 * lift(z)) / 2 + Math.max(0, Math.round(rise * 2) / 2);
   }
-  const elevation = nearestCell(cachedLattice(natural, Math.max(radiusX, radiusZ) + 10));
+  const elevation = nearestCell(cachedLattice(natural, radius + 10));
   const dry = (x: number, z: number) => !wet(Math.round(x), Math.round(z));
   // A vista frames the land around the mill. There the farm, the fields and
   // the dinghy stay wholly inside the frame, rather than cut by its edge; a
@@ -131,7 +131,6 @@ export function buildCoast({
 
   const batch = voxelBatch();
   const { box, buildMesh } = batch;
-  const bounds = boundsAround(radiusX, radiusZ);
   const land = landColumns(batch, { model, bounds });
   const clear = clearings();
   mill(at(box, millX, head + 0.5, millZ));
@@ -498,38 +497,37 @@ export function buildCoast({
   const falling = waterSheets();
   const spray = voxelBatch();
   const plant = treePlanter(box, designs, seed);
-  for (let z = -radiusZ; z <= radiusZ; z++)
-    for (let x = -radiusX; x <= radiusX; x++) {
-      const path = trail.height(x, z);
-      const h = path ?? elevation(x, z);
-      const isWet = path === undefined && wet(x, z);
-      const beach = !isWet && h <= 1 && coastZ(x) - z < 4 && Math.abs(x - riverX(z)) > riverHalf(z) + 1;
-      const color =
-        path !== undefined || lofts.onPath(x, z)
-          ? palette.ground.path
-          : isWet
-            ? seaward(x, z) <= 0
-              ? seabed(h)
-              : palette.ground.riverbed
-            : beach
-              ? palette.ground.sand
-              : grassShade((h - lift(z)) / 14 + 0.25 * relief(x - 29, z + 47));
-      const top = isWet ? surface(x, z) : h;
-      land.cell(x, z, h, color, { water: isWet ? top : undefined });
-      if (isWet && top > 0) {
-        pond.tile(x, z);
-        if (z + 1 === weirZ && wet(x, z + 1)) {
-          // The weir: a stone sill under a falling sheet of water, broken into
-          // whitewater, with a churned pad at its foot.
-          const faceZ = z + 0.5;
-          falling.wall(x - 0.5, faceZ, x + 0.5, faceZ, 0, top);
-          box(x, top - 0.375, faceZ - 0.125, 1, 0.25, 0.25, palette.ground.stone);
-          fallFoam(spray, x, faceZ, top, 0, k => cellNoise(x, z, k, phase), [0.6, 0.35]);
-        }
+  eachCell(extent, random, (x, z, chance, sapling) => {
+    const path = trail.height(x, z);
+    const h = path ?? elevation(x, z);
+    const isWet = path === undefined && wet(x, z);
+    const beach = !isWet && h <= 1 && coastZ(x) - z < 4 && Math.abs(x - riverX(z)) > riverHalf(z) + 1;
+    const color =
+      path !== undefined || lofts.onPath(x, z)
+        ? palette.ground.path
+        : isWet
+          ? seaward(x, z) <= 0
+            ? seabed(h)
+            : palette.ground.riverbed
+          : beach
+            ? palette.ground.sand
+            : grassShade((h - lift(z)) / 14 + 0.25 * relief(x - 29, z + 47));
+    const top = isWet ? surface(x, z) : h;
+    land.cell(x, z, h, color, { water: isWet ? top : undefined });
+    if (isWet && top > 0) {
+      pond.tile(x, z);
+      if (z + 1 === weirZ && wet(x, z + 1)) {
+        // The weir: a stone sill under a falling sheet of water, broken into
+        // whitewater, with a churned pad at its foot.
+        const faceZ = z + 0.5;
+        falling.wall(x - 0.5, faceZ, x + 0.5, faceZ, 0, top);
+        box(x, top - 0.375, faceZ - 0.125, 1, 0.25, 0.25, palette.ground.stone);
+        fallFoam(spray, x, faceZ, top, 0, k => cellNoise(x, z, k, phase), [0.6, 0.35]);
       }
-      if (isWet || h <= 0.5 || beach || !insideBounds(bounds, x, z, 1.5) || clear.covers(x, z)) continue;
-      plantStand(plant, x, h, z, cover(x, z), random(), 0.45, () => random() < 0.23);
     }
+    if (isWet || h <= 0.5 || beach || !insideBounds(bounds, x, z, 1.5) || clear.covers(x, z)) return;
+    plantStand(plant, x, h, z, cover(x, z), chance, 0.45, () => sapling < 0.23);
+  });
 
   return {
     mesh: buildMesh(),
@@ -542,10 +540,7 @@ export function buildCoast({
     // The mill stands at the heart of the valley, between the hills and
     // the beach, so a vista centred on it fills the frame with land.
     focus: new THREE.Vector3(millX, head + 0.5, millZ),
-    depth: riverDepthMap(
-      (x, z) => (wet(x, z) ? surface(x, z) - elevation(x, z) : 0),
-      2 * Math.max(radiusX, radiusZ) + 1,
-    ),
+    depth: riverDepthMap((x, z) => (wet(x, z) ? surface(x, z) - elevation(x, z) : 0), 2 * radius + 1),
     bounds,
   };
 }

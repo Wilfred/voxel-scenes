@@ -10,7 +10,7 @@ import { outbuildingsFor, placeOutbuildings } from "./outbuildings";
 import { palette, snowShade } from "./palette";
 import { cellNoise, seededRandom, wildlifeRandom } from "./random";
 import { findSite, terraceCost } from "./sites";
-import { boundsAround, cachedLattice, groundColumns, nearestCell, onBoundsRim, terrainField } from "./terrain";
+import { cachedLattice, eachCell, groundColumns, nearestCell, onBoundsRim, sceneExtent, terrainField } from "./terrain";
 import { firewood } from "./trail-details";
 import { terrainTrail } from "./trails";
 import { standDensity, treePlanter } from "./trees";
@@ -25,9 +25,8 @@ export function buildYuletide({ seed, model, density, designs = designsFor(seed)
   const random = seededRandom(seed);
   const relief = terrainField(seed);
   const wildlife = wildlifeRandom(seed);
-  const radius = Math.ceil(Math.min(108 * density, Math.max(108, 72 * density)));
-  const radiusX = model ? Math.round(30 * density) : radius,
-    radiusZ = model ? Math.round(20 * density) : radius;
+  const extent = sceneExtent(density, model, 108, [30, 20]);
+  const { radius, radiusX, radiusZ, bounds } = extent;
 
   // The pond lies in front of the cottage, toward the camera.
   const pond = { x: 3 + random() * 4, z: 4 + random() * 2, rx: 6 + random() * 2, rz: 3.5 + random() };
@@ -109,7 +108,6 @@ export function buildYuletide({ seed, model, density, designs = designsFor(seed)
   const columns = groundColumns(batch);
   const box = snowOnRoofs(batch.box);
   const glow = voxelBatch();
-  const bounds = boundsAround(radiusX, radiusZ);
   const plantTree = treePlanter(box, designs, seed, true);
   const spruce = designNames.pine.indexOf("Norway spruce");
   const clear = clearings();
@@ -193,44 +191,36 @@ export function buildYuletide({ seed, model, density, designs = designsFor(seed)
   )
     throw new Error("No site for the reindeer");
 
-  for (let z = -radius; z <= radius; z++) {
-    for (let x = -radius; x <= radius; x++) {
-      // Draw for every cell, inside the model or not, so a rectangular
-      // model grows the same trees as the vista around it.
-      const chance = random(),
-        sapling = random() < 0.25;
-      if (Math.abs(x) > radiusX || Math.abs(z) > radiusZ) continue;
-      const path = trail.height(x, z);
-      const h = path ?? elevation(x, z);
-      if (frozen(x, z)) {
-        columns.solid(x, z, h, palette.ground.riverbed);
-        // Snow drifts across the ice in patches, thicker near the bank.
-        const drift = cellNoise(x, z, 1, phase) < 0.05 + 0.5 * Math.max(0, 1 + 4 * pondEdge(x, z));
-        box(x, h + 0.125, z, 1, 0.25, 1, drift ? palette.ground.snow : palette.water.frozen);
-        continue;
-      }
-      const slope = Math.max(...[-1, 1].flatMap(d => [elevation(x + d, z), elevation(x, z + d)]).map(n => h - n));
-      const trodden = path !== undefined || yards.onPath(x, z);
-      const color = trodden
-        ? palette.ground.trodden
-        : slope > 2.5 || (crag(x, z) > 0 && slope >= 1)
-          ? palette.ground.stone
-          : snowShade(h / 16 + 0.25 * relief(x - 29, z + 47));
-      // Snow lies a half-unit deep over soil and the rock beneath, which a
-      // rectangular model shows on its cut faces. Where the ground drops a
-      // whole unit or more, the snow caps bare rock.
-      if (!trodden && slope >= 1) columns.layered(x, z, h, color, h - 0.5);
-      else if (model && onBoundsRim(bounds, x, z))
-        columns.layered(x, z, h, color, h - 2.5 + 2 * relief(x + 76, z - 43));
-      else columns.solid(x, z, h, color);
-      if (Math.abs(x) >= radiusX - 1 || Math.abs(z) >= radiusZ - 1 || clear.covers(x, z) || frozen(x, z)) continue;
-      // Keep the banks open so the ice shows from the cottage.
-      if (pondEdge(x, z) < 0.5) continue;
-      // Clusters of spruces stand laden with snow, more of them up the hills.
-      const laden = relief(3 * x - 7, 3 * z + 61) + h / 40 > 0.3;
-      if (chance < standDensity(cover(x, z))) plantTree(x, h, z, "pine", sapling, spruce, laden);
+  eachCell(extent, random, (x, z, chance, sapling) => {
+    const path = trail.height(x, z);
+    const h = path ?? elevation(x, z);
+    if (frozen(x, z)) {
+      columns.solid(x, z, h, palette.ground.riverbed);
+      // Snow drifts across the ice in patches, thicker near the bank.
+      const drift = cellNoise(x, z, 1, phase) < 0.05 + 0.5 * Math.max(0, 1 + 4 * pondEdge(x, z));
+      box(x, h + 0.125, z, 1, 0.25, 1, drift ? palette.ground.snow : palette.water.frozen);
+      return;
     }
-  }
+    const slope = Math.max(...[-1, 1].flatMap(d => [elevation(x + d, z), elevation(x, z + d)]).map(n => h - n));
+    const trodden = path !== undefined || yards.onPath(x, z);
+    const color = trodden
+      ? palette.ground.trodden
+      : slope > 2.5 || (crag(x, z) > 0 && slope >= 1)
+        ? palette.ground.stone
+        : snowShade(h / 16 + 0.25 * relief(x - 29, z + 47));
+    // Snow lies a half-unit deep over soil and the rock beneath, which a
+    // rectangular model shows on its cut faces. Where the ground drops a
+    // whole unit or more, the snow caps bare rock.
+    if (!trodden && slope >= 1) columns.layered(x, z, h, color, h - 0.5);
+    else if (model && onBoundsRim(bounds, x, z)) columns.layered(x, z, h, color, h - 2.5 + 2 * relief(x + 76, z - 43));
+    else columns.solid(x, z, h, color);
+    if (Math.abs(x) >= radiusX - 1 || Math.abs(z) >= radiusZ - 1 || clear.covers(x, z) || frozen(x, z)) return;
+    // Keep the banks open so the ice shows from the cottage.
+    if (pondEdge(x, z) < 0.5) return;
+    // Clusters of spruces stand laden with snow, more of them up the hills.
+    const laden = relief(3 * x - 7, 3 * z + 61) + h / 40 > 0.3;
+    if (chance < standDensity(cover(x, z))) plantTree(x, h, z, "pine", sapling < 0.25, spruce, laden);
+  });
 
   const lights = glow.buildMesh();
   const shine = new THREE.MeshBasicMaterial();

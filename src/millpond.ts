@@ -7,7 +7,7 @@ import { farmland } from "./fences";
 import type { GenerateOptions, Generated, Turning } from "./landscape";
 import { grassShade, palette } from "./palette";
 import { seededRandom, wildlifeRandom } from "./random";
-import { boundsAround, cachedLattice, insideBounds, landColumns, nearestCell, terrainField } from "./terrain";
+import { cachedLattice, eachCell, insideBounds, landColumns, nearestCell, sceneExtent, terrainField } from "./terrain";
 import { terrainTrail } from "./trails";
 import { plantStand, treePlanter } from "./trees";
 import { appleTree, cart, cow, horse, mill, millAxle, millWheel, sheep, stall, villageYard } from "./village";
@@ -30,8 +30,8 @@ export function buildMillpond({
   const wheelZ = -Math.round(4.8 * density),
     wheelX = -Math.round(7 * density);
   const millX = wheelX - 2.65;
-  const radiusX = Math.ceil((model ? 32 : 86) * density),
-    radiusZ = model ? Math.ceil(22 * density) : radiusX;
+  const extent = sceneExtent(density, model, 86, [32, 22]);
+  const { radius, radiusX, radiusZ, bounds } = extent;
 
   // The wheel turns in a pit cut beside the mill wall, deep enough to
   // clear its paddles.
@@ -49,12 +49,11 @@ export function buildMillpond({
     if (bank <= 0) return -0.5 - Math.min(2.5, Math.floor(-bank * 2) / 2);
     const rise = (7 + 7 * relief(x, z)) * (1 - Math.exp(-Math.max(0, bank - 3) / 16));
     return 0.5 + Math.round(rise * 2) / 2;
-  }, radiusX + 1);
+  }, radius + 1);
   const level = nearestCell(elevation);
 
   const batch = voxelBatch();
   const { box, buildMesh } = batch;
-  const bounds = boundsAround(radiusX, radiusZ);
   const land = landColumns(batch, { model, bounds });
   const clear = clearings();
   const millBox = at(box, millX, 0.5, wheelZ);
@@ -159,22 +158,21 @@ export function buildMillpond({
   const ducks = waterfowl(box, pondX, pondZ, phase, (x, z) => -level(x, z), wildlife, Math.ceil(10 * density));
   swanPair(box, pondX, pondZ, (x, z) => -level(x, z), wildlife, Math.ceil(10 * density), ducks);
   const plant = treePlanter(box, designs, seed);
-  for (let z = -radiusZ; z <= radiusZ; z++)
-    for (let x = -radiusX; x <= radiusX; x++) {
-      const path = trail.height(x, z),
-        h = path ?? elevation(x, z);
-      const bank = h < 0 ? palette.ground.riverbed : grassShade(h / 12 + 0.25 * relief(x - 29, z + 47));
-      land.cell(x, z, h, path === undefined ? bank : palette.ground.path, { water: h < 0 ? 0 : undefined });
-      if (h <= 0 || !insideBounds(bounds, x, z, 1.5) || clear.covers(x, z)) continue;
-      plantStand(plant, x, h, z, relief(x + 41, z - 67), random(), 0.4, () => random() < 0.23);
-    }
+  eachCell(extent, random, (x, z, chance, sapling) => {
+    const path = trail.height(x, z),
+      h = path ?? elevation(x, z);
+    const bank = h < 0 ? palette.ground.riverbed : grassShade(h / 12 + 0.25 * relief(x - 29, z + 47));
+    land.cell(x, z, h, path === undefined ? bank : palette.ground.path, { water: h < 0 ? 0 : undefined });
+    if (h <= 0 || !insideBounds(bounds, x, z, 1.5) || clear.covers(x, z)) return;
+    plantStand(plant, x, h, z, relief(x + 41, z - 67), chance, 0.4, () => sapling < 0.23);
+  });
   return {
     mesh: buildMesh(),
     extras: [wheel.part],
     turning: [wheel],
     routes: trail.routes,
     focus: new THREE.Vector3(millX, 1, wheelZ),
-    depth: riverDepthMap((x, z) => -elevation(x, z), 2 * Math.max(radiusX, radiusZ) + 1),
+    depth: riverDepthMap((x, z) => -elevation(x, z), 2 * radius + 1),
     bounds,
   };
 }
