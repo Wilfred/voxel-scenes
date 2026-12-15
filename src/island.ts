@@ -4,7 +4,7 @@ import { snowOnRoofs } from "./building";
 import { besideAny, cardinal, cellKey } from "./cells";
 import { buildCottage, cottageDoor } from "./cottage";
 import { designsFor } from "./designs";
-import { openingOffset } from "./framing";
+import { cameraSide, towardCamera as cameraDirection } from "./framing";
 import { gullsInFlight, waterfowl } from "./waterbirds";
 import { islandShape, type IslandKind } from "./islands";
 import type { GenerateOptions, Generated } from "./landscape";
@@ -394,10 +394,8 @@ export function buildIsland(
   const awayFromHome = (x: number, z: number, distance: number) => Math.hypot(x - home.x, z - home.z) > distance;
   const inFrame = (x: number, z: number, margin: number) =>
     Math.abs(x) + margin < bounds.width / 2 && Math.abs(z) + margin < bounds.depth / 2;
-  // The camera looks at the cottage front, so favour the side it sees.
-  const towardX = Math.sin(facadeAngle),
-    towardZ = Math.cos(facadeAngle);
-  const facingCamera = (x: number, z: number) => Math.max(0, (x * towardX + z * towardZ) / Math.hypot(x, z) + 0.2);
+  // Favour the side of the island the camera sees.
+  const facingCamera = cameraSide(facadeAngle, { x: 0, z: 0 }, 0.2);
   // Gulls float in the shallows along a stretch of shore away from the
   // cottage and its landing.
   const resting = reservoir<{ x: number; z: number }>(wildlife);
@@ -512,10 +510,9 @@ export function buildIsland(
       Math.hypot(x - raft.x, z - raft.z) > 3
         ? shelf(x, z) * (0.02 + inView(x, z) ** 2)
         : 0;
-    // Favour the side of the island the opening camera looks at.
-    const { x: cameraX, z: cameraZ } = openingOffset(facadeAngle, 0).normalize();
-    const inView = (x: number, z: number) =>
-      Math.max(0, ((x - home.x) * cameraX + (z - home.z) * cameraZ) / Math.hypot(x - home.x, z - home.z) + 0.3);
+    // Favour the side of the cottage the camera sees.
+    const inView = cameraSide(facadeAngle, home, 0.3);
+    const { x: cameraX, z: cameraZ } = cameraDirection(facadeAngle);
     const standing = (x: number, z: number) => (onFloe(x, z) ? floeTop : height(snap(x), snap(z)) + unit);
     const area = { left: -bounds.width / 2, right: bounds.width / 2, back: -bounds.depth / 2, front: bounds.depth / 2 };
     // Most of the birds turn their white fronts toward the camera.
