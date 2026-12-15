@@ -1,17 +1,17 @@
 import * as THREE from "three";
-import { cellKey } from "./cells";
 import { clearings } from "./clearings";
 import { designsFor } from "./designs";
 import { swanPair, waterfowl } from "./waterbirds";
 import { farmland } from "./fences";
-import type { GenerateOptions, Generated, Turning } from "./landscape";
+import type { GenerateOptions, Generated } from "./landscape";
 import { grassShade, palette } from "./palette";
 import { seededRandom, wildlifeRandom } from "./random";
 import { cachedLattice, eachCell, insideBounds, landColumns, nearestCell, sceneExtent, terrainField } from "./terrain";
 import { terrainTrail } from "./trails";
 import { plantStand, treePlanter } from "./trees";
-import { appleTree, cart, cow, horse, mill, millAxle, millWheel, sheep, stall, villageYard } from "./village";
-import { at, pivotMesh, voxelBatch } from "./voxels";
+import { cart, cow, horse, sheep, stall, villageYard } from "./village";
+import { orchard, orchardCells, watermill } from "./watermill";
+import { voxelBatch } from "./voxels";
 import { riverDepthMap } from "./water";
 
 export function buildMillpond({
@@ -29,15 +29,14 @@ export function buildMillpond({
     pondZ = 2 * density;
   const wheelZ = -Math.round(4.8 * density),
     wheelX = -Math.round(7 * density);
-  const millX = wheelX - 2.65;
+  const watermillSite = watermill(wheelX - 2.5, 0.5, wheelZ);
+  const { x: millX, door } = watermillSite;
   const extent = sceneExtent(density, model, 86, [32, 22]);
   const { radius, radiusX, radiusZ, bounds } = extent;
 
-  // The wheel turns in a pit cut beside the mill wall, deep enough to
-  // clear its paddles.
-  const wheelPit = (x: number, z: number) => Math.abs(z - wheelZ) <= 1 && x >= wheelX - 1 && x <= wheelX;
   const elevation = cachedLattice((x, z) => {
-    if (wheelPit(x, z)) return -1;
+    if (watermillSite.pit(x, z)) return watermillSite.pitBed;
+    if (watermillSite.footprint(x, z)) return 0.5;
     const shoreline = Math.hypot((x - pondX) / 1.4, z - pondZ) - density * (9 + 1.2 * relief(x, z));
     // The headrace straightens at the wheel. Its tail empties into the pond.
     const bend = Math.max(0, wheelZ - 2 - z);
@@ -56,28 +55,19 @@ export function buildMillpond({
   const { box, buildMesh } = batch;
   const land = landColumns(batch, { model, bounds });
   const clear = clearings();
-  const millBox = at(box, millX, 0.5, wheelZ);
-  mill(millBox);
-  // The leat runs toward +z under the wheel, carrying its paddles downstream.
-  const wheel: Turning = {
-    part: pivotMesh(millWheel, new THREE.Vector3(millX, 0.5, wheelZ).add(millAxle)),
-    axis: new THREE.Vector3(-1, 0, 0),
-    perMinute: 1.5,
-  };
-  // Trees keep back from the mill and its wheel.
-  clear.circle({ x: millX, z: wheelZ }, 5);
-  const doorX = Math.round(millX - 1);
+  const wheel = watermillSite.build(box, clear);
+  const doorX = door.x;
   const orchardX = doorX - Math.round(8 * density);
   const orchardZ = wheelZ + Math.round(6 * density);
   const trail = terrainTrail(elevation, (x, z) => elevation(x, z) > 0 && x <= doorX + 1);
   trail.route([
-    [doorX, wheelZ + 2],
-    [doorX - 3, wheelZ + 2],
+    [doorX, door.z],
+    [doorX - 3, door.z],
     [orchardX, orchardZ],
     [orchardX - 3, orchardZ + 4],
   ]);
   clear.add(trail.near);
-  const millFootprint = (x: number, z: number) => Math.abs(x - millX) <= 2.25 && Math.abs(z - wheelZ) <= 1.5;
+  const millFootprint = watermillSite.footprint;
   const yard = villageYard(
     box,
     level,
@@ -88,7 +78,7 @@ export function buildMillpond({
       !trail.has(Math.round(x), Math.round(z)),
   );
   clear.add((x, z) => yard.near(x, z, 1.5));
-  yard.place(cart, doorX - 1, wheelZ + 3, 1.2, true);
+  yard.place(cart, doorX - 1, door.z + 1, 1.2, true);
   yard.place(stall, orchardX, orchardZ + 2, 1.1);
   // Reserve grazing fields beside the cart track: a paddock for horses by
   // the mill, a small one for sheep and a larger one for cattle. Each gate
@@ -134,27 +124,22 @@ export function buildMillpond({
   );
   clear.add((x, z) => fields.inField(x, z, 1.5));
 
-  const orchard = new Set<string>();
-  for (let row = 0; row < Math.min(6, 2 + Math.floor(2 * density)); row++)
-    for (let col = 0; col < 4; col++) {
-      const x = orchardX - col * 3,
-        z = orchardZ - row * 3;
-      if (
-        Math.abs(x) + 2 >= radiusX ||
-        Math.abs(z) + 2 >= radiusZ ||
-        fields.inField(x, z, 2.5) ||
-        trail.near(x, z) ||
-        yard.near(x, z, 1.2) ||
-        elevation(x, z) < 0
-      )
-        continue;
-      appleTree(at(box, x, elevation(x, z), z, random() < 0.5), season === "blossom");
-      for (let dz = -3; dz <= 3; dz++)
-        for (let dx = -3; dx <= 3; dx++) {
-          if (dx * dx + dz * dz < 3.5 ** 2) orchard.add(cellKey(x + dx, z + dz));
-        }
-    }
-  clear.add((x, z) => orchard.has(cellKey(x, z)));
+  const rows = Math.min(6, 2 + Math.floor(2 * density));
+  const trees = orchard(
+    box,
+    elevation,
+    orchardCells({ x: orchardX, z: orchardZ }, rows, 4, -3),
+    (x, z) =>
+      Math.abs(x) + 2 < radiusX &&
+      Math.abs(z) + 2 < radiusZ &&
+      !fields.inField(x, z, 2.5) &&
+      !trail.near(x, z) &&
+      !yard.near(x, z, 1.2) &&
+      elevation(x, z) >= 0,
+    season === "blossom",
+    random,
+  );
+  clear.add((x, z) => trees.near(x, z, 1.5));
   const ducks = waterfowl(box, pondX, pondZ, phase, (x, z) => -level(x, z), wildlife, Math.ceil(10 * density));
   swanPair(box, pondX, pondZ, (x, z) => -level(x, z), wildlife, Math.ceil(10 * density), ducks);
   const plant = treePlanter(box, designs, seed);
