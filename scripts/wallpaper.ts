@@ -22,6 +22,13 @@ const hours = [0, ...daylight.slice(0, -1).map(stop => stop.before)];
 
 type Config = { url?: string; chromiumPath?: string };
 
+// From 10 December to New Year's Day inclusive.
+function isChristmas(date: Date) {
+  const month = date.getMonth();
+  const day = date.getDate();
+  return (month === 11 && day >= 10) || (month === 0 && day === 1);
+}
+
 function dataDirectory() {
   if (process.platform === "darwin") return join(homedir(), "Library", "Application Support", "Voxel Scenes");
   if (process.platform === "win32") return join(process.env.LOCALAPPDATA ?? homedir(), "Voxel Scenes");
@@ -174,6 +181,7 @@ async function update(urlArgument: string | undefined) {
   const config = await readConfig(directory);
   const url = new URL(urlArgument ?? config.url ?? defaultUrl);
   url.searchParams.delete("seed");
+  if (!url.searchParams.has("scene") && isChristmas(new Date())) url.searchParams.set("scene", "christmas");
   if (!url.searchParams.has("light")) url.searchParams.set("light", "auto");
   if (!url.searchParams.has("size")) url.searchParams.set("size", "2560x1600");
 
