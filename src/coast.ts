@@ -14,7 +14,7 @@ import { bankApproach, findSite, footprintRange, reservoir, riverBanks, weighted
 import { cachedLattice, eachCell, insideBounds, landColumns, nearestCell, sceneExtent, terrainField } from "./terrain";
 import { footbridge, pier } from "./trail-details";
 import { terrainTrail } from "./trails";
-import { plantStand, treePlanter } from "./trees";
+import { coverShare, plantStand, treePlanter } from "./trees";
 import { cart, cow, deer, horse, sheep, villageYard } from "./village";
 import { orchard, orchardCells, watermill } from "./watermill";
 import { at, pivotMesh, voxelBatch } from "./voxels";
@@ -455,14 +455,8 @@ export function buildCoast({
     relief(Math.abs(x - riverX(z)) + 41, z - 67) +
     0.25 * Math.min(1, Math.max(0, -z / (30 * density))) +
     0.3 * THREE.MathUtils.smoothstep(Math.abs(x - riverX(z)), 12 * density, 32 * density);
-  // Shift the field so about two fifths of the dry land carries woodland
-  // stands on every seed, however high or low its noise runs.
-  const samples: number[] = [];
-  for (let z = -radiusZ; z <= radiusZ; z += 3)
-    for (let x = -radiusX; x <= radiusX; x += 3) if (dry(x, z)) samples.push(woodland(x, z));
-  samples.sort((a, b) => a - b);
-  const threshold = samples[Math.floor(samples.length * 0.6)] ?? 0;
-  const cover = (x: number, z: number) => woodland(x, z) - threshold + 0.25;
+  // About two fifths of the dry land carries woodland stands.
+  const cover = coverShare(woodland, radius, dry, 0.4);
   // The deer keeps to the woods, away from the tracks, where the trees open
   // round it into a small clearing.
   const level3 = (x: number, z: number) =>
@@ -521,7 +515,7 @@ export function buildCoast({
       }
     }
     if (isWet || h <= 0.5 || beach || !insideBounds(bounds, x, z, 1.5) || clear.covers(x, z)) return;
-    plantStand(plant, x, h, z, cover(x, z), chance, 0.45, () => sapling < 0.23);
+    plantStand(plant, x, h, z, cover(x, z), chance, () => sapling < 0.23);
   });
 
   return {
