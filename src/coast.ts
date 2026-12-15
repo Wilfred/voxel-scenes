@@ -28,7 +28,13 @@ export const coastVistaRadius = 26;
 // millpond, turns a watermill, drops over a weir to the tidal reach, passes
 // under a footbridge between the fields and reaches the sea at a beach,
 // where a cottage keeps a landing.
-export function buildCoast({ seed, model, density, designs = designsFor(seed) }: GenerateOptions): Generated {
+export function buildCoast({
+  seed,
+  model,
+  density,
+  designs = designsFor(seed),
+  season = "harvest",
+}: GenerateOptions): Generated {
   const random = seededRandom(seed),
     relief = terrainField(seed);
   const wildlife = wildlifeRandom(seed);
@@ -369,7 +375,7 @@ export function buildCoast({ seed, model, density, designs = designsFor(seed) }:
         plantable(p.x, p.z, elevation(orchardSite.x, orchardSite.z)),
       )
     : [];
-  for (const p of orchard) appleTree(at(box, p.x, elevation(p.x, p.z), p.z, random() < 0.5));
+  for (const p of orchard) appleTree(at(box, p.x, elevation(p.x, p.z), p.z, random() < 0.5), season === "blossom");
   const inOrchard = (x: number, z: number, margin: number) =>
     orchard.some(p => Math.abs(x - p.x) <= 1 + margin && Math.abs(z - p.z) <= 1 + margin);
   clear.add((x, z) => inOrchard(x, z, 1.5));

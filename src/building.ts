@@ -187,4 +187,12 @@ export function pitchedRoof(
 }
 
 // Every roof covering, so a scene can lay snow on any of them.
-export const roofCoverings = new Set<number>([palette.cottage.tile, palette.cottage.slate, palette.cottage.thatch]);
+const roofCoverings = new Set<number>([palette.cottage.tile, palette.cottage.slate, palette.cottage.thatch]);
+
+// Lay deep snow on every roof drawn through `box`, half a voxel deep over each step.
+export function snowOnRoofs(box: Box): Box {
+  return (x, y, z, w, h, d, color, yaw) => {
+    box(x, y, z, w, h, d, color, yaw);
+    if (roofCoverings.has(color)) box(x, y + h / 2 + voxel / 4, z, w, voxel / 2, d, palette.ground.snow, yaw);
+  };
+}
