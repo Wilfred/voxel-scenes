@@ -8,7 +8,7 @@ import { grassShade, palette } from "./palette";
 import { seededRandom, wildlifeRandom } from "./random";
 import { cachedLattice, eachCell, insideBounds, landColumns, nearestCell, sceneExtent, terrainField } from "./terrain";
 import { terrainTrail } from "./trails";
-import { plantStand, treePlanter } from "./trees";
+import { coverShare, plantStand, treePlanter } from "./trees";
 import { cart, cow, horse, sheep, stall, villageYard } from "./village";
 import { orchard, orchardCells, watermill } from "./watermill";
 import { voxelBatch } from "./voxels";
@@ -143,13 +143,20 @@ export function buildMillpond({
   const ducks = waterfowl(box, pondX, pondZ, phase, (x, z) => -level(x, z), wildlife, Math.ceil(10 * density));
   swanPair(box, pondX, pondZ, (x, z) => -level(x, z), wildlife, Math.ceil(10 * density), ducks);
   const plant = treePlanter(box, designs, seed);
+  // Woods cover about a fifth of the land round the pond.
+  const cover = coverShare(
+    (x, z) => relief(x + 41, z - 67),
+    radius,
+    (x, z) => elevation(x, z) > 0,
+    0.2,
+  );
   eachCell(extent, random, (x, z, chance, sapling) => {
     const path = trail.height(x, z),
       h = path ?? elevation(x, z);
     const bank = h < 0 ? palette.ground.riverbed : grassShade(h / 12 + 0.25 * relief(x - 29, z + 47));
     land.cell(x, z, h, path === undefined ? bank : palette.ground.path, { water: h < 0 ? 0 : undefined });
     if (h <= 0 || !insideBounds(bounds, x, z, 1.5) || clear.covers(x, z)) return;
-    plantStand(plant, x, h, z, relief(x + 41, z - 67), chance, 0.4, () => sapling < 0.23);
+    plantStand(plant, x, h, z, cover(x, z), chance, () => sapling < 0.23);
   });
   return {
     mesh: buildMesh(),

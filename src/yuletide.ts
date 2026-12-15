@@ -13,7 +13,7 @@ import { findSite } from "./sites";
 import { cachedLattice, eachCell, groundColumns, nearestCell, onBoundsRim, sceneExtent, terrainField } from "./terrain";
 import { firewood } from "./trail-details";
 import { terrainTrail } from "./trails";
-import { standDensity, treePlanter } from "./trees";
+import { coverShare, standDensity, treePlanter } from "./trees";
 import { reindeer, villageYard } from "./village";
 import { at, voxelBatch } from "./voxels";
 import { riverDepthMap } from "./water";
@@ -168,13 +168,18 @@ export function buildYuletide({ seed, model, density, designs = designsFor(seed)
   const snowmanSite = pad(cabinX - 8, cabinX + 2, cabinZ + 2, cabinZ + 9, 1, [cabinX - 3, cabinZ + 4], open);
   if (!snowmanSite || !yard.place(snowman, snowmanSite.x, snowmanSite.z, 0.6, 3))
     throw new Error("No site for the snowman");
-  // Snowy spruces fill the hills round the dell, thinning toward the
-  // cottage, and an open snowfield runs down past the pond toward the camera.
-  const cover = (x: number, z: number) => {
-    const home = Math.hypot(x - cabinX, z - cabinZ);
-    const field = 0.5 * Math.exp(-((x - pond.x) ** 2 / 200 + (z - pond.z - 8) ** 2 / 120));
-    return relief(x + 41, z - 67) + 0.35 * THREE.MathUtils.smoothstep(home, 8, 30) - 0.15 - field;
-  };
+  // Snowy spruces cover about two fifths of the hills round the dell,
+  // thinning toward the cottage, with an open snowfield running down past
+  // the pond toward the camera.
+  const cover = coverShare(
+    (x, z) =>
+      relief(x + 41, z - 67) +
+      0.35 * THREE.MathUtils.smoothstep(Math.hypot(x - cabinX, z - cabinZ), 8, 30) -
+      0.5 * Math.exp(-((x - pond.x) ** 2 / 200 + (z - pond.z - 8) ** 2 / 120)),
+    radius,
+    (x, z) => pondEdge(x, z) >= 0.5,
+    0.4,
+  );
   // A reindeer grazes out on the open snow below the pond, or else in the
   // yard where a small model leaves no room below it.
   const openSnow = (x: number, z: number) => 0.05 + Math.max(0, 0.2 - cover(x, z));

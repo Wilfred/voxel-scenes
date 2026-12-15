@@ -10,7 +10,7 @@ import { cellNoise, seededRandom, wildlifeRandom } from "./random";
 import { findSite, footprintRange } from "./sites";
 import { cachedLattice, eachCell, landColumns, nearestCell, sceneExtent, terrainField } from "./terrain";
 import { terrainTrail } from "./trails";
-import { plantStand, treePlanter } from "./trees";
+import { coverShare, plantStand, treePlanter } from "./trees";
 import { at, voxelBatch } from "./voxels";
 import { gullsInFlight } from "./waterbirds";
 import { riverDepthMap } from "./water";
@@ -157,6 +157,13 @@ export function buildCliff({ seed, model, density, designs = designsFor(seed) }:
 
   const plant = treePlanter(box, designs, seed);
   const spray = voxelBatch();
+  // Woods cover about a tenth of the headland, thinning toward the windy edge.
+  const cover = coverShare(
+    (x, z) => relief(x + 41, z - 67) + 0.35 * THREE.MathUtils.smoothstep(seaward(x, z), 8 * density, 30 * density),
+    radius,
+    (x, z) => seaward(x, z) >= 4,
+    0.1,
+  );
   eachCell(extent, random, (x, z, chance, sapling) => {
     const path = trail.height(x, z);
     const h = path ?? elevation(x, z);
@@ -186,9 +193,7 @@ export function buildCliff({ seed, model, density, designs = designsFor(seed) }:
     // Woods grow behind the headland, thinning toward the windy edge.
     const exposure = seaward(x, z);
     if (exposure < 4 || clear.covers(x, z) || Math.abs(x) >= radiusX - 1 || Math.abs(z) >= radiusZ - 1) return;
-    const cover =
-      relief(x + 41, z - 67) - 0.15 + 0.35 * THREE.MathUtils.smoothstep(exposure, 8 * density, 30 * density) - 0.25;
-    plantStand(plant, x, h, z, cover, chance, 0.35, () => sapling < 0.3);
+    plantStand(plant, x, h, z, cover(x, z), chance, () => sapling < 0.3);
   });
 
   const lamp = glow.buildMesh();

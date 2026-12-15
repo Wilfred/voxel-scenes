@@ -14,7 +14,7 @@ import { findSite } from "./sites";
 import { cachedLattice, eachCell, insideBounds, landColumns, nearestCell, sceneExtent, terrainField } from "./terrain";
 import { firewood } from "./trail-details";
 import { terrainTrail } from "./trails";
-import { plantStand, treePlanter } from "./trees";
+import { coverShare, plantStand, treePlanter } from "./trees";
 import { sheep, villageYard } from "./village";
 import { voxelBatch } from "./voxels";
 import { riverDepthMap } from "./water";
@@ -164,6 +164,13 @@ export function buildHillside({ seed, model, density, designs = designsFor(seed)
   const levels = new Map<number, ReturnType<typeof waterSheets>>();
   const falling = waterSheets();
   const spray = voxelBatch();
+  // Woods cover about a fifth of the valley sides.
+  const cover = coverShare(
+    (x, z) => relief(x + 41, z - 67),
+    radius,
+    (x, z) => bankDistance(x, z) >= 2,
+    0.2,
+  );
   eachCell(extent, random, (x, z, chance, sapling) => {
     const bank = bankDistance(x, z);
     const path = trail.height(x, z);
@@ -221,7 +228,7 @@ export function buildHillside({ seed, model, density, designs = designsFor(seed)
       return;
     }
     if (exposed || !insideBounds(bounds, x, z, 1.5) || bank < 2 || clear.covers(x, z)) return;
-    plantStand(plantTree, x, h, z, relief(x + 41, z - 67), chance, 0.35, () => sapling < 0.25);
+    plantStand(plantTree, x, h, z, cover(x, z), chance, () => sapling < 0.25);
   });
   return {
     mesh: buildMesh(),

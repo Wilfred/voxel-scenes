@@ -296,10 +296,33 @@ export function standDensity(cover: number) {
   return cover < edge ? 0.003 : Math.min(0.5, 0.05 + 0.9 * (cover - edge));
 }
 
+// Shift a woodland `cover` field so that about `share` of the land carries
+// established stands, on every seed, however high or low its noise runs.
+// Samples every third cell within `radius` where `land` holds, so a
+// rectangular model takes the same shift as the vista around it.
+export function coverShare(
+  cover: (x: number, z: number) => number,
+  radius: number,
+  land: (x: number, z: number) => boolean,
+  share: number,
+) {
+  const samples: number[] = [];
+  for (let z = -radius; z <= radius; z += 3)
+    for (let x = -radius; x <= radius; x += 3) if (land(x, z)) samples.push(cover(x, z));
+  samples.sort((a, b) => a - b);
+  const threshold = samples[Math.floor(samples.length * (1 - share))] ?? establishedCover;
+  return (x: number, z: number) => cover(x, z) - threshold + establishedCover;
+}
+
+// The cover of an established stand, where about one cell in five holds a tree.
+const establishedCover = 0.25;
+// Pines take the densest cores of the stands.
+const pineCover = 0.4;
+
 // Plant one cell of woodland from a smooth `cover` field and one draw from
 // the scene's sequence: a tree where the draw falls under the stand
-// density, pine above `pineCover` and broadleaf below, and otherwise a
-// shrub decided by the same draw. `sapling` is asked only for a tree.
+// density, pine in the densest cover and broadleaf elsewhere, and otherwise
+// a shrub decided by the same draw. `sapling` is asked only for a tree.
 export function plantStand(
   plant: ReturnType<typeof treePlanter>,
   x: number,
@@ -307,7 +330,6 @@ export function plantStand(
   z: number,
   cover: number,
   chance: number,
-  pineCover: number,
   sapling: () => boolean,
 ) {
   const density = standDensity(cover);
