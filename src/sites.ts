@@ -85,9 +85,12 @@ export function levelGround(elevation: Field, x: number, z: number) {
 
 // The cost of a cottage terrace: level across the house, with the ground
 // falling away in front of the door so the house overlooks its approach.
-export function terraceCost(elevation: Field, x: number, z: number, frontRow: number) {
-  const { low, high } = footprintRange(elevation, x, z, [-2, 2], [-1, 1])!;
-  return (high - low) * 8 + (high - elevation(x, z + frontRow)) * 5;
+// The house faces `forward`, along +z unless a scene turns it.
+export function terraceCost(elevation: Field, x: number, z: number, frontRow: number, [fx, fz] = [0, 1]) {
+  const { low, high } = fx
+    ? footprintRange(elevation, x, z, [-1, 1], [-2, 2])!
+    : footprintRange(elevation, x, z, [-2, 2], [-1, 1])!;
+  return (high - low) * 8 + (high - elevation(x + fx * frontRow, z + fz * frontRow)) * 5;
 }
 
 // The dry cells either side of a river at row `z`, walking out from `centre`

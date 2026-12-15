@@ -23,7 +23,7 @@ export const palette = {
     // Sea ice, and lying snow in hollows, are cooler than open snow.
     ice: 0xe0ebeb,
     // The greyer snow of a trodden path.
-    trodden: 0xc9ccc6,
+    trodden: 0xb9bcb5,
     soil: 0x886f58,
     path: 0xad906a,
     silt: 0x506d60,

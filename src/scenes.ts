@@ -157,16 +157,17 @@ export const scenes: Record<string, Scene> = {
   },
   christmas: {
     name: "Christmas",
-    description: "A snowbound cottage at Christmas, with a decorated tree, a snowman and a frozen pond",
+    description:
+      "A snowbound hamlet at Christmas, round a green with a decorated tree, and a reindeer at the edge of the woods",
     generate: buildYuletide,
     framing: ({ focus }) => ({
       focus,
-      // Centre the clearing and look down into it, leaving a band of sky
-      // above the crags.
+      // Centre the hamlet's green and look down into it, leaving a band of
+      // sky above the crags.
       thirds: false,
-      focusRadius: 28,
-      pitch: 20,
-      focusDrop: 0.45,
+      focusRadius: 22,
+      pitch: 24,
+      focusDrop: 0.55,
       modelTarget: new THREE.Vector3(-1, 3, 0),
       modelHeight: 26,
     }),

@@ -5,7 +5,7 @@ import { palette } from "./palette";
 import type { Cell } from "./cells";
 import type { clearings } from "./clearings";
 import { findSite, terraceCost, type Field, type Search } from "./sites";
-import { at, type Box } from "./voxels";
+import { facing, type Box } from "./voxels";
 
 // A range of walls under one roof, in voxels, on a stone plinth that
 // reaches down over a sloping site. Every house fits within 14 by 10 voxels,
@@ -204,6 +204,8 @@ type Clearings = ReturnType<typeof clearings>;
 export type Cottage = Cell & {
   // The cell in front of the door, where paths start, and the floor height there.
   door: Cell;
+  // The direction the front faces.
+  forward: [number, number];
   floor: number;
   chimney: Vector3;
   // Whether a point lies on the cells the house stands over.
@@ -215,7 +217,8 @@ export type Cottage = Cell & {
 
 // Build a cottage on the best terrace in `search`, ranked by `terraceCost`
 // with its front row `frontRow` cells out, plus the scene's `bias`. Infinite
-// bias rules a site out. Clears the trees around it.
+// bias rules a site out. The front faces `forward`, toward the camera at +z
+// unless a scene turns it. Clears the trees around it.
 export function placeCottage(
   box: Box,
   elevation: Field,
@@ -224,22 +227,29 @@ export function placeCottage(
   bias: Field,
   clear: Clearings,
   frontRow = 1,
+  forward: [number, number] = [0, 1],
 ): Cottage | undefined {
   const site = findSite(left, right, back, front, 1, (x, z) => {
     const extra = bias(x, z);
-    return extra === Infinity ? extra : terraceCost(elevation, x, z, frontRow) + extra;
+    return extra === Infinity ? extra : terraceCost(elevation, x, z, frontRow, forward) + extra;
   });
   if (!site) return;
   const { x, z } = site;
-  const door = { x: Math.round(x + cottageDoor(design)), z: z + 2 };
+  const [fx, fz] = forward;
+  // The door's offset along the front, turned with the house.
+  const along = cottageDoor(design);
+  const door = { x: Math.round(x + along * fz + 2 * fx), z: Math.round(z - along * fx + 2 * fz) };
   const floor = elevation(door.x, door.z);
-  const chimney = buildCottage(at(box, x, floor, z), design).add(new Vector3(x, floor, z));
-  const footprint = (px: number, pz: number) => Math.abs(px - x) <= 2.5 && Math.abs(pz - z) <= 1.5;
+  const chimney = buildCottage(facing(box, x, floor, z, fx, fz), design);
+  chimney.set(x + chimney.x * fz + chimney.z * fx, floor + chimney.y, z - chimney.x * fx + chimney.z * fz);
+  const [halfX, halfZ] = fx ? [1.5, 2.5] : [2.5, 1.5];
+  const footprint = (px: number, pz: number) => Math.abs(px - x) <= halfX && Math.abs(pz - z) <= halfZ;
   clear.circle(site, 3.5);
   return {
     x,
     z,
     door,
+    forward,
     floor,
     chimney,
     footprint,
