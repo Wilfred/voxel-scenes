@@ -6,7 +6,7 @@ import { designNames, designsFor } from "./designs";
 import { gullsInFlight, waterfowl } from "./waterbirds";
 import { fallFoam, foamMesh, waterSheets } from "./falls";
 import { farmland, type Stock } from "./fences";
-import type { GenerateOptions, Generated, Turning } from "./landscape";
+import type { GenerateOptions, Generated } from "./landscape";
 import { placeOutbuildings } from "./outbuildings";
 import { grassShade, palette, seabedShade } from "./palette";
 import { cellNoise, harbourRandom, seededRandom, wildlifeRandom } from "./random";
@@ -15,7 +15,8 @@ import { cachedLattice, eachCell, insideBounds, landColumns, nearestCell, sceneE
 import { footbridge, pier } from "./trail-details";
 import { terrainTrail } from "./trails";
 import { plantStand, treePlanter } from "./trees";
-import { appleTree, cart, cow, deer, horse, mill, millAxle, millWheel, sheep, villageYard } from "./village";
+import { cart, cow, deer, horse, sheep, villageYard } from "./village";
+import { orchard, orchardCells, watermill } from "./watermill";
 import { at, pivotMesh, voxelBatch } from "./voxels";
 import { windmill, windmillHub, windmillSails } from "./windmill";
 import { riverDepthMap } from "./water";
@@ -59,15 +60,15 @@ export function buildCoast({
   const riverHalf = (z: number) =>
     1.6 + Math.max(0, (z - coastZ(riverX(z)) + 20 * density) / (20 * density)) * 4 * density;
   const pondX = millRiverX + Math.round(2 * density);
-  const millX = Math.round(millRiverX - riverHalf(millZ)) - 2.5;
-  const millYard = (x: number, z: number) => x >= millX - 3 && x <= millX + 2 && Math.abs(z - millZ) <= 1.5;
-  // The wheel turns in a pit cut from the bank to the river.
-  const wheelPit = (x: number, z: number) => Math.abs(z - millZ) <= 1 && x >= millX + 2 && x <= riverX(z);
   // A weir below the mill holds the millpond and the river above it at
   // `head` above the tidal reach. Upstream of the weir the land stands as
   // much higher, and it eases back down over the next few rows, where the
   // river runs in a short gorge.
   const head = 2;
+  const watermillSite = watermill(Math.round(millRiverX - riverHalf(millZ)) - 2.5, head + 0.5, millZ);
+  const { x: millX, footprint: millYard, door: millDoor } = watermillSite;
+  // The wheel turns in a pit cut from the bank to the river.
+  const wheelPit = (x: number, z: number) => watermillSite.pit(x, z, riverX(z));
   const weirZ = millZ + 3;
   const upstream = (z: number) => z < weirZ;
   const lift = (z: number) => head * (1 - THREE.MathUtils.smoothstep(z, weirZ, weirZ + 10 * density));
@@ -90,7 +91,7 @@ export function buildCoast({
   // tidal river and the sea below it.
   const surface = (x: number, z: number) => (upstream(z) && seaward(x, z) > 0 ? head : 0);
   function natural(x: number, z: number) {
-    if (wheelPit(x, z)) return head - 1;
+    if (wheelPit(x, z)) return watermillSite.pitBed;
     if (millYard(x, z)) return head + 0.5;
     const bank = water(x, z);
     if (bank <= 0) {
@@ -133,16 +134,8 @@ export function buildCoast({
   const { box, buildMesh } = batch;
   const land = landColumns(batch, { model, bounds });
   const clear = clearings();
-  mill(at(box, millX, head + 0.5, millZ));
   // The river runs toward +z under the wheel, carrying its paddles downstream.
-  const turning: Turning[] = [
-    {
-      part: pivotMesh(millWheel, new THREE.Vector3(millX, head + 0.5, millZ).add(millAxle)),
-      axis: new THREE.Vector3(-1, 0, 0),
-      perMinute: 1.5,
-    },
-  ];
-  const millDoor = { x: Math.round(millX - 1), z: millZ + 2 };
+  const turning = [watermillSite.build(box, clear)];
 
   // Cross the tidal river where it is narrow and both banks are easy to reach.
   const banks = (z: number) => riverBanks(z, riverX(z), wet, radiusX);
@@ -364,22 +357,21 @@ export function buildCoast({
   clear.add((x, z) => fields.inField(x, z, 1.5));
 
   // An orchard of apple trees in rows beside the mill track.
-  const orchardCells = (x: number, z: number) =>
-    [0, 1, 2].flatMap(row => [0, 1, 2, 3].map(col => ({ x: x - col * 3, z: z + row * 3 })));
   const plantable = (x: number, z: number, base: number) =>
     free(x, z) && !fields.inField(x, z, 1.5) && !trail.near(x, z) && Math.abs(elevation(x, z) - base) <= 1;
   const orchardSite = findSite(millX - 14, millX - 4, millZ - 6, millZ + 8, 1, (x, z) => {
-    const fit = orchardCells(x, z).filter(p => plantable(p.x, p.z, elevation(x, z))).length;
+    const fit = orchardCells({ x, z }, 3, 4).filter(p => plantable(p.x, p.z, elevation(x, z))).length;
     return fit >= 8 ? 12 - fit + Math.hypot(x - millDoor.x, z - millDoor.z) * 0.1 : Infinity;
   });
-  const orchard = orchardSite
-    ? orchardCells(orchardSite.x, orchardSite.z).filter(p =>
-        plantable(p.x, p.z, elevation(orchardSite.x, orchardSite.z)),
-      )
-    : [];
-  for (const p of orchard) appleTree(at(box, p.x, elevation(p.x, p.z), p.z, random() < 0.5), season === "blossom");
-  const inOrchard = (x: number, z: number, margin: number) =>
-    orchard.some(p => Math.abs(x - p.x) <= 1 + margin && Math.abs(z - p.z) <= 1 + margin);
+  const trees = orchard(
+    box,
+    elevation,
+    orchardSite ? orchardCells(orchardSite, 3, 4) : [],
+    (x, z) => !!orchardSite && plantable(x, z, elevation(orchardSite.x, orchardSite.z)),
+    season === "blossom",
+    random,
+  );
+  const inOrchard = trees.near;
   clear.add((x, z) => inOrchard(x, z, 1.5));
 
   const yard = villageYard(
@@ -391,7 +383,7 @@ export function buildCoast({
   // Keep the bridge approaches open.
   clear.add((x, z) => Math.abs(z - bridgeZ) < 3 && x >= west - 2 && x <= east + 2);
   // The mill yard keeps a handcart by the door.
-  yard.place(cart, millDoor.x - 1, millDoor.z + 2, 1.2, true);
+  yard.place(cart, millDoor.x - 1, millDoor.z + 1, 1.2, true);
 
   // Water life: ducks on the millpond, a rowing boat moored at the landing,
   // gulls along a far stretch of beach and over the fields, and a dinghy
