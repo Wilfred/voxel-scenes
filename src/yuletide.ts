@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { snowOnRoofs } from "./building";
 import { christmasTree, snowman } from "./christmas";
-import { buildCottage, cottageDoor } from "./cottage";
+import { placeCottage } from "./cottage";
 import { designNames, designsFor } from "./designs";
 import { cellKey } from "./cells";
 import type { GenerateOptions, Generated } from "./landscape";
@@ -9,7 +9,7 @@ import { clearings } from "./clearings";
 import { outbuildingsFor, placeOutbuildings } from "./outbuildings";
 import { palette, snowShade } from "./palette";
 import { cellNoise, seededRandom, wildlifeRandom } from "./random";
-import { findSite, terraceCost } from "./sites";
+import { findSite } from "./sites";
 import { cachedLattice, eachCell, groundColumns, nearestCell, onBoundsRim, sceneExtent, terrainField } from "./terrain";
 import { firewood } from "./trail-details";
 import { terrainTrail } from "./trails";
@@ -60,20 +60,28 @@ export function buildYuletide({ seed, model, density, designs = designsFor(seed)
     return 1 + Math.round(2 * Math.max(0, hills + drifts + crag(x, z) * rise)) / 2;
   }, radius + 2);
 
-  const cabin = findSite(-12, -2, -10, -3, 1, (x, z) =>
-    pondEdge(x, z) < 1.5 ? Infinity : terraceCost(natural, x, z, 1) + Math.hypot(x + 6, z + 5) * 0.3,
+  const batch = voxelBatch();
+  const { buildMesh } = batch;
+  const columns = groundColumns(batch);
+  const box = snowOnRoofs(batch.box);
+  const glow = voxelBatch();
+  const plantTree = treePlanter(box, designs, seed, true);
+  const spruce = designNames.pine.indexOf("Norway spruce");
+  const clear = clearings();
+
+  const cottage = placeCottage(
+    box,
+    natural,
+    { left: -12, right: -2, back: -10, front: -3 },
+    designs.cottage,
+    (x, z) => (pondEdge(x, z) < 1.5 ? Infinity : Math.hypot(x + 6, z + 5) * 0.3),
+    clear,
   )!;
-  const { x: cabinX, z: cabinZ } = cabin;
-  const doorX = cabinX + cottageDoor(designs.cottage);
-  const pathX = Math.round(doorX);
-  const floor = natural(pathX, cabinZ + 2);
-  // Level the cottage's footprint to its doorstep.
+  const { x: cabinX, z: cabinZ, floor } = cottage;
+  const pathX = cottage.door.x;
   // Pads levelled for the Christmas tree and the snowman.
   const pads = new Map<string, number>();
-  const elevation = (x: number, z: number) =>
-    Math.abs(x - cabinX) <= 2 && Math.abs(z - cabinZ) <= 1.5
-      ? floor
-      : (pads.get(cellKey(Math.round(x), Math.round(z))) ?? natural(x, z));
+  const elevation = cottage.level((x, z) => pads.get(cellKey(Math.round(x), Math.round(z))) ?? natural(x, z));
   // The level site within a range whose footprint, `reach` cells each way,
   // is free and needs the least ground moved, nearest the target among
   // equals. Its footprint is levelled to its centre.
@@ -102,20 +110,6 @@ export function buildYuletide({ seed, model, density, designs = designsFor(seed)
     return site;
   };
   const level = nearestCell(elevation);
-
-  const batch = voxelBatch();
-  const { buildMesh } = batch;
-  const columns = groundColumns(batch);
-  const box = snowOnRoofs(batch.box);
-  const glow = voxelBatch();
-  const plantTree = treePlanter(box, designs, seed, true);
-  const spruce = designNames.pine.indexOf("Norway spruce");
-  const clear = clearings();
-
-  const chimney = buildCottage(at(box, cabinX, floor, cabinZ), designs.cottage).add(
-    new THREE.Vector3(cabinX, floor, cabinZ),
-  );
-  clear.circle(cabin, 3.5);
 
   // A trodden path runs from the door down to the ice and out along a lane.
   const trail = terrainTrail(elevation, (x, z) => !frozen(x, z) && (Math.abs(x - cabinX) > 2 || z >= cabinZ + 2));
@@ -231,7 +225,7 @@ export function buildYuletide({ seed, model, density, designs = designsFor(seed)
   });
   return {
     mesh: buildMesh(),
-    chimneys: [chimney],
+    chimneys: [cottage.chimney],
     routes: trail.routes,
     focus: new THREE.Vector3(cabinX, floor, cabinZ),
     bounds,
