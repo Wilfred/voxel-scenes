@@ -8,7 +8,7 @@ import { lighthouse } from "./lighthouse";
 import { grassShade, palette } from "./palette";
 import { cellNoise, seededRandom, wildlifeRandom } from "./random";
 import { findSite, footprintRange, terraceCost } from "./sites";
-import { boundsAround, cachedLattice, landColumns, nearestCell, terrainField } from "./terrain";
+import { cachedLattice, eachCell, landColumns, nearestCell, sceneExtent, terrainField } from "./terrain";
 import { terrainTrail } from "./trails";
 import { plantStand, treePlanter } from "./trees";
 import { at, voxelBatch } from "./voxels";
@@ -27,10 +27,8 @@ export function buildCliff({ seed, model, density, designs = designsFor(seed) }:
     relief = terrainField(seed);
   const wildlife = wildlifeRandom(seed);
   const phase = random() * Math.PI * 2;
-  const radius = Math.ceil(Math.min(96 * density, Math.max(96, 64 * density)));
-  const radiusX = model ? Math.round(36 * density) : radius,
-    radiusZ = model ? Math.round(26 * density) : radius;
-  const bounds = boundsAround(radiusX, radiusZ);
+  const extent = sceneExtent(density, model, 96, [36, 26]);
+  const { radius, radiusX, radiusZ, bounds } = extent;
 
   // The sea lies toward +z. The headland reaches out toward it from a
   // coast of small bays.
@@ -163,45 +161,39 @@ export function buildCliff({ seed, model, density, designs = designsFor(seed) }:
 
   const plant = treePlanter(box, designs, seed);
   const spray = voxelBatch();
-  for (let z = -radius; z <= radius; z++)
-    for (let x = -radius; x <= radius; x++) {
-      const chance = random();
-      if (Math.abs(x) > radiusX || Math.abs(z) > radiusZ) continue;
-      const path = trail.height(x, z);
-      const h = path ?? elevation(x, z);
-      if (wet(x, z)) {
-        land.cell(x, z, h, palette.ground.silt, { water: 0 });
-        // Surf breaks white along the foot of the cliffs and the stacks.
-        if (
-          [dry(x + 1, z), dry(x - 1, z), dry(x, z + 1), dry(x, z - 1)].some(Boolean) &&
-          cellNoise(x, z, 1, phase) < 0.7
-        )
-          spray.box(x + (cellNoise(x, z, 2, phase) - 0.5) * 0.5, 0.05, z, 1, 0.1, 1, palette.water.foam);
-        continue;
-      }
-      // Rock shows in bands from the floor to the turf, so a cliff face
-      // reads as strata. Each band merges with its neighbours.
-      const rockTop = h > 1 ? h - 1 : h;
-      for (let y = floor; y < rockTop;) {
-        const i = Math.floor((y - floor) / stratum);
-        const top = Math.min(rockTop, floor + (i + 1) * stratum);
-        bands[i % bands.length](x, (y + top) / 2, z, 1, top - y, 1, strata[i % bands.length]);
-        y = top;
-      }
-      if (h <= 1) {
-        turf(x, h - 0.25, z, 1, 0.5, 1, h === 0.5 ? palette.cliff.pale : palette.ground.stone);
-        continue;
-      }
-      soil(x, h - 0.75, z, 1, 0.5, 1, palette.ground.soil);
-      const color = path !== undefined ? palette.ground.path : grassShade((h - 4) / 10 + 0.25 * relief(x - 29, z + 47));
-      turf(x, h - 0.25, z, 1, 0.5, 1, color);
-      // Woods grow behind the headland, thinning toward the windy edge.
-      const exposure = seaward(x, z);
-      if (exposure < 4 || clear.covers(x, z) || Math.abs(x) >= radiusX - 1 || Math.abs(z) >= radiusZ - 1) continue;
-      const cover =
-        relief(x + 41, z - 67) - 0.15 + 0.35 * THREE.MathUtils.smoothstep(exposure, 8 * density, 30 * density) - 0.25;
-      plantStand(plant, x, h, z, cover, chance, 0.35, () => random() < 0.3);
+  eachCell(extent, random, (x, z, chance, sapling) => {
+    const path = trail.height(x, z);
+    const h = path ?? elevation(x, z);
+    if (wet(x, z)) {
+      land.cell(x, z, h, palette.ground.silt, { water: 0 });
+      // Surf breaks white along the foot of the cliffs and the stacks.
+      if ([dry(x + 1, z), dry(x - 1, z), dry(x, z + 1), dry(x, z - 1)].some(Boolean) && cellNoise(x, z, 1, phase) < 0.7)
+        spray.box(x + (cellNoise(x, z, 2, phase) - 0.5) * 0.5, 0.05, z, 1, 0.1, 1, palette.water.foam);
+      return;
     }
+    // Rock shows in bands from the floor to the turf, so a cliff face
+    // reads as strata. Each band merges with its neighbours.
+    const rockTop = h > 1 ? h - 1 : h;
+    for (let y = floor; y < rockTop;) {
+      const i = Math.floor((y - floor) / stratum);
+      const top = Math.min(rockTop, floor + (i + 1) * stratum);
+      bands[i % bands.length](x, (y + top) / 2, z, 1, top - y, 1, strata[i % bands.length]);
+      y = top;
+    }
+    if (h <= 1) {
+      turf(x, h - 0.25, z, 1, 0.5, 1, h === 0.5 ? palette.cliff.pale : palette.ground.stone);
+      return;
+    }
+    soil(x, h - 0.75, z, 1, 0.5, 1, palette.ground.soil);
+    const color = path !== undefined ? palette.ground.path : grassShade((h - 4) / 10 + 0.25 * relief(x - 29, z + 47));
+    turf(x, h - 0.25, z, 1, 0.5, 1, color);
+    // Woods grow behind the headland, thinning toward the windy edge.
+    const exposure = seaward(x, z);
+    if (exposure < 4 || clear.covers(x, z) || Math.abs(x) >= radiusX - 1 || Math.abs(z) >= radiusZ - 1) return;
+    const cover =
+      relief(x + 41, z - 67) - 0.15 + 0.35 * THREE.MathUtils.smoothstep(exposure, 8 * density, 30 * density) - 0.25;
+    plantStand(plant, x, h, z, cover, chance, 0.35, () => sapling < 0.3);
+  });
 
   const lamp = glow.buildMesh();
   const shine = new THREE.MeshBasicMaterial();

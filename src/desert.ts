@@ -6,7 +6,7 @@ import type { GenerateOptions, Generated } from "./landscape";
 import { palette } from "./palette";
 import { seededRandom } from "./random";
 import { findSite, footprintRange } from "./sites";
-import { boundsAround, cachedLattice, groundColumns, nearestCell, onBoundsRim, terrainField } from "./terrain";
+import { cachedLattice, eachCell, groundColumns, nearestCell, onBoundsRim, sceneExtent, terrainField } from "./terrain";
 import { terrainTrail } from "./trails";
 import { treePlanter } from "./trees";
 import { at, lattice, voxelBatch, type Box } from "./voxels";
@@ -93,10 +93,8 @@ function olla(box: Box) {
 export function buildDesert({ seed, model, density, designs = designsFor(seed) }: GenerateOptions): Generated {
   const random = seededRandom(seed);
   const relief = terrainField(seed);
-  const radius = Math.ceil(Math.min(108 * density, Math.max(108, 72 * density)));
-  const radiusX = model ? Math.round(28 * density) : radius,
-    radiusZ = model ? Math.round(20 * density) : radius;
-  const bounds = boundsAround(radiusX, radiusZ);
+  const extent = sceneExtent(density, model, 108, [28, 20]);
+  const { radius, radiusX, radiusZ, bounds } = extent;
 
   const pool = {
     x: Math.round(2 + 6 * random()),
@@ -182,50 +180,45 @@ export function buildDesert({ seed, model, density, designs = designsFor(seed) }
   clear.add(trail.near);
 
   const plant = treePlanter(box, designs, seed);
-  for (let z = -radius; z <= radius; z++) {
-    for (let x = -radius; x <= radius; x++) {
-      const chance = random(),
-        sapling = random() < 0.3;
-      if (Math.abs(x) > radiusX || Math.abs(z) > radiusZ) continue;
-      const path = trail.height(x, z);
-      const h = path ?? cell(x, z);
-      if (h > 2) {
-        // Cliffs show their strata from the floor up; each band of a
-        // column is drawn in its own layer so neighbouring columns merge.
-        columns.solid(x, z, 0, palette.ground.stone);
-        for (let y = 0; y < h;) {
-          const i = Math.floor(y / stratum);
-          const top = Math.min(h, (i + 1) * stratum);
-          band(i)(x, (y + top) / 2, z, 1, top - y, 1, top === h ? crust : strata[i % strata.length]);
-          y = top;
-        }
-        continue;
+  eachCell(extent, random, (x, z, chance, sapling) => {
+    const path = trail.height(x, z);
+    const h = path ?? cell(x, z);
+    if (h > 2) {
+      // Cliffs show their strata from the floor up; each band of a
+      // column is drawn in its own layer so neighbouring columns merge.
+      columns.solid(x, z, 0, palette.ground.stone);
+      for (let y = 0; y < h;) {
+        const i = Math.floor(y / stratum);
+        const top = Math.min(h, (i + 1) * stratum);
+        band(i)(x, (y + top) / 2, z, 1, top - y, 1, top === h ? crust : strata[i % strata.length]);
+        y = top;
       }
-      const color =
-        h < 0
-          ? palette.ground.riverbed
-          : path !== undefined
-            ? palette.ground.path
-            : inPlot(x, z)
-              ? (z - plot.z) % 2
-                ? palette.ground.soil
-                : oasis
-              : greenery(x, z)
-                ? oasis
-                : h > 0.5
-                  ? crust
-                  : palette.ground.sand;
-      if (model && onBoundsRim(bounds, x, z)) {
-        columns.layered(x, z, h, color, h - 1.5);
-        if (h < 0) columns.cutWater(x, z, h, 0);
-      } else columns.solid(x, z, h, h < 0 ? palette.ground.riverbed : color);
-      // Fan palms crowd the spring and thin out across the green.
-      if (h < 0.5 || !greenery(x, z) || clear.covers(x, z) || Math.abs(x) >= radiusX - 1 || Math.abs(z) >= radiusZ - 1)
-        continue;
-      const near = poolEdge(x, z);
-      if (chance < 0.45 - 0.3 * near) plant(x, h, z, "palm", sapling, fanPalm);
+      return;
     }
-  }
+    const color =
+      h < 0
+        ? palette.ground.riverbed
+        : path !== undefined
+          ? palette.ground.path
+          : inPlot(x, z)
+            ? (z - plot.z) % 2
+              ? palette.ground.soil
+              : oasis
+            : greenery(x, z)
+              ? oasis
+              : h > 0.5
+                ? crust
+                : palette.ground.sand;
+    if (model && onBoundsRim(bounds, x, z)) {
+      columns.layered(x, z, h, color, h - 1.5);
+      if (h < 0) columns.cutWater(x, z, h, 0);
+    } else columns.solid(x, z, h, h < 0 ? palette.ground.riverbed : color);
+    // Fan palms crowd the spring and thin out across the green.
+    if (h < 0.5 || !greenery(x, z) || clear.covers(x, z) || Math.abs(x) >= radiusX - 1 || Math.abs(z) >= radiusZ - 1)
+      return;
+    const near = poolEdge(x, z);
+    if (chance < 0.45 - 0.3 * near) plant(x, h, z, "palm", sapling < 0.3, fanPalm);
+  });
 
   return {
     mesh: batch.buildMesh(),

@@ -11,7 +11,7 @@ import { outbuildingsFor, placeOutbuildings } from "./outbuildings";
 import { grassShade, palette } from "./palette";
 import { cellNoise, seededRandom, wildlifeRandom } from "./random";
 import { findSite, terraceCost } from "./sites";
-import { boundsAround, cachedLattice, insideBounds, landColumns, nearestCell, terrainField } from "./terrain";
+import { cachedLattice, eachCell, insideBounds, landColumns, nearestCell, sceneExtent, terrainField } from "./terrain";
 import { firewood } from "./trail-details";
 import { terrainTrail } from "./trails";
 import { plantStand, treePlanter } from "./trees";
@@ -26,13 +26,9 @@ export function buildHillside({ seed, model, density, designs = designsFor(seed)
   const phase = random() * Math.PI * 2;
   const drop = 3 + Math.floor(random() * 3) * 0.5;
   const lip = -2;
-  // A vista reaches far enough to fill the frame, growing more slowly on
-  // denser landscapes.
-  const radius = Math.ceil(Math.min(108 * density, Math.max(108, 72 * density)));
-  const radiusX = model ? Math.round(30 * density) : radius,
-    radiusZ = model ? Math.round(20 * density) : radius;
+  const extent = sceneExtent(density, model, 108, [30, 20]);
+  const { radius, radiusX, radiusZ, bounds } = extent;
   const batch = voxelBatch();
-  const bounds = boundsAround(radiusX, radiusZ);
   const land = landColumns(batch, { model, bounds });
   const { box, buildMesh } = batch;
   const plantTree = treePlanter(box, designs, seed);
@@ -169,72 +165,65 @@ export function buildHillside({ seed, model, density, designs = designsFor(seed)
   const levels = new Map<number, ReturnType<typeof waterSheets>>();
   const falling = waterSheets();
   const spray = voxelBatch();
-  for (let z = -radius; z <= radius; z++) {
-    for (let x = -radius; x <= radius; x++) {
-      // Draw for every cell, inside the model or not, so a rectangular
-      // model grows the same trees as the vista around it.
-      const chance = random(),
-        sapling = random() < 0.25;
-      if (!insideBounds(bounds, x, z)) continue;
-      const bank = bankDistance(x, z);
-      const path = trail.height(x, z);
-      const rock = bedrockHeight(x, z);
-      const h = path ?? elevation(x, z);
-      const exposed = rock >= h;
-      const color =
-        path !== undefined || yards.onPath(x, z)
-          ? palette.ground.path
-          : exposed
-            ? palette.ground.stone
-            : bank < 0
-              ? palette.ground.riverbed
-              : grassShade(h / 16 + 0.25 * relief(x - 29, z + 47));
-      land.cell(x, z, h, color, { bedrock: rock });
-      if (bank < 0) {
-        const y = shelf(x, z);
-        let sheet = levels.get(y);
-        if (!sheet) levels.set(y, (sheet = waterSheets()));
-        sheet.tile(x, z);
-        // Draw the exposed faces of water blocks, omitting shared faces so
-        // transparency does not accumulate between neighboring river cells.
-        for (const [dx, dz] of [
-          [0, 1],
-          [0, -1],
-          [-1, 0],
-          [1, 0],
-        ]) {
-          const nx = x + dx,
-            nz = z + dz;
-          const cut = Math.abs(nx) > radiusX || Math.abs(nz) > radiusZ;
-          const wet = !cut && bankDistance(nx, nz) < 0;
-          const low = Math.max(h, cut ? h : wet ? shelf(nx, nz) : elevation(nx, nz));
-          if (low >= y) continue;
-          const faceX = x + dx * 0.5,
-            faceZ = z + dz * 0.5;
-          const foot = wet ? shelf(nx, nz) : low;
-          falling.wall(faceX - dz * 0.5, faceZ + dx * 0.5, faceX + dz * 0.5, faceZ - dx * 0.5, foot, y);
-          if (!wet) continue;
-          const noise = (k: number) => cellNoise(x, z, k, phase);
-          // An aerated crest along the lip, broken where water slides over smoothly.
-          if (noise(0) > 0.25) {
-            spray.box(
-              faceX - dx * 0.125,
-              y + 0.0625,
-              faceZ - dz * 0.125,
-              dz ? 1 : 0.25,
-              0.25,
-              dx ? 1 : 0.25,
-              palette.water.foam,
-            );
-          }
-          if (dz === 1) fallFoam(spray, x, faceZ, y, foot, noise, [0.5, 0.45], true);
+  eachCell(extent, random, (x, z, chance, sapling) => {
+    const bank = bankDistance(x, z);
+    const path = trail.height(x, z);
+    const rock = bedrockHeight(x, z);
+    const h = path ?? elevation(x, z);
+    const exposed = rock >= h;
+    const color =
+      path !== undefined || yards.onPath(x, z)
+        ? palette.ground.path
+        : exposed
+          ? palette.ground.stone
+          : bank < 0
+            ? palette.ground.riverbed
+            : grassShade(h / 16 + 0.25 * relief(x - 29, z + 47));
+    land.cell(x, z, h, color, { bedrock: rock });
+    if (bank < 0) {
+      const y = shelf(x, z);
+      let sheet = levels.get(y);
+      if (!sheet) levels.set(y, (sheet = waterSheets()));
+      sheet.tile(x, z);
+      // Draw the exposed faces of water blocks, omitting shared faces so
+      // transparency does not accumulate between neighboring river cells.
+      for (const [dx, dz] of [
+        [0, 1],
+        [0, -1],
+        [-1, 0],
+        [1, 0],
+      ]) {
+        const nx = x + dx,
+          nz = z + dz;
+        const cut = Math.abs(nx) > radiusX || Math.abs(nz) > radiusZ;
+        const wet = !cut && bankDistance(nx, nz) < 0;
+        const low = Math.max(h, cut ? h : wet ? shelf(nx, nz) : elevation(nx, nz));
+        if (low >= y) continue;
+        const faceX = x + dx * 0.5,
+          faceZ = z + dz * 0.5;
+        const foot = wet ? shelf(nx, nz) : low;
+        falling.wall(faceX - dz * 0.5, faceZ + dx * 0.5, faceX + dz * 0.5, faceZ - dx * 0.5, foot, y);
+        if (!wet) continue;
+        const noise = (k: number) => cellNoise(x, z, k, phase);
+        // An aerated crest along the lip, broken where water slides over smoothly.
+        if (noise(0) > 0.25) {
+          spray.box(
+            faceX - dx * 0.125,
+            y + 0.0625,
+            faceZ - dz * 0.125,
+            dz ? 1 : 0.25,
+            0.25,
+            dx ? 1 : 0.25,
+            palette.water.foam,
+          );
         }
-        continue;
+        if (dz === 1) fallFoam(spray, x, faceZ, y, foot, noise, [0.5, 0.45], true);
       }
-      if (exposed || !insideBounds(bounds, x, z, 1.5) || bank < 2 || clear.covers(x, z)) continue;
-      plantStand(plantTree, x, h, z, relief(x + 41, z - 67), chance, 0.35, () => sapling);
+      return;
     }
-  }
+    if (exposed || !insideBounds(bounds, x, z, 1.5) || bank < 2 || clear.covers(x, z)) return;
+    plantStand(plantTree, x, h, z, relief(x + 41, z - 67), chance, 0.35, () => sapling < 0.25);
+  });
   return {
     mesh: buildMesh(),
     chimneys: [chimney],
