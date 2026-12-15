@@ -2,14 +2,14 @@ import * as THREE from "three";
 import { clearings } from "./clearings";
 import { designsFor } from "./designs";
 import { swanPair, waterfowl } from "./waterbirds";
-import { farmland } from "./fences";
+import { farmland, livestock } from "./fences";
 import type { GenerateOptions, Generated } from "./landscape";
 import { grassShade, palette } from "./palette";
 import { seededRandom, wildlifeRandom } from "./random";
 import { cachedLattice, eachCell, insideBounds, landColumns, nearestCell, sceneExtent, terrainField } from "./terrain";
 import { terrainTrail } from "./trails";
 import { coverShare, plantStand, treePlanter } from "./trees";
-import { cart, cow, horse, sheep, stall, villageYard } from "./village";
+import { cart, stall, villageYard } from "./village";
 import { orchard, orchardCells, watermill } from "./watermill";
 import { voxelBatch } from "./voxels";
 import { riverDepthMap } from "./water";
@@ -105,22 +105,19 @@ export function buildMillpond({
     { left: -radiusX + 4, right: radiusX - 4, back: -radiusZ + 4, front: radiusZ - 4 },
     3,
     { x: doorX - 2, z: wheelZ + 6 },
-    { draw: horse, count: 2, radius: 0.9 },
-    0x7f4a7c15,
+    livestock.horses(2),
   );
   fields.field(
     { left: orchardX - 8, right: orchardX + 8, back: orchardZ + 2, front: orchardZ + 9 },
     2,
     { x: orchardX - 3, z: orchardZ + 4 },
-    { draw: sheep, count: 2, radius: 0.65 },
-    0x1b873593,
+    livestock.sheep(2),
   );
   fields.field(
     { left: orchardX - 10, right: radiusX - 4, back: wheelZ - 4, front: radiusZ - 4 },
     3,
     { x: doorX + 2, z: wheelZ + 9 },
-    { draw: cow, count: 3, radius: 0.8 },
-    0x2545f491,
+    livestock.cattle(3),
   );
   clear.add((x, z) => fields.inField(x, z, 1.5));
 

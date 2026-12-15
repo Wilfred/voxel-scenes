@@ -2,18 +2,18 @@ import * as THREE from "three";
 import { cardinal, diagonal } from "./cells";
 import { clearings } from "./clearings";
 import { designsFor } from "./designs";
-import { waterfowl } from "./waterbirds";
 import type { GenerateOptions, Generated } from "./landscape";
 import { outbuildingsFor, placeOutbuildings } from "./outbuildings";
 import { grassShade, palette } from "./palette";
 import { seededRandom, wildlifeRandom } from "./random";
-import { bankApproach, findSite, riverBanks } from "./sites";
+import { bankApproach, findSite, levelGround, riverBanks } from "./sites";
 import { cachedLattice, insideBounds, landColumns, nearestCell, terrainField } from "./terrain";
 import { footbridge, waypost } from "./trail-details";
 import { terrainTrail } from "./trails";
 import { shrubFor, treePlanter } from "./trees";
 import { deer, villageYard } from "./village";
 import { voxelBatch } from "./voxels";
+import { ducksOnWater, gatheringSite } from "./wildlife";
 import { riverDepthMap } from "./water";
 
 export function buildWoods({ seed, model, density, designs = designsFor(seed) }: GenerateOptions): Generated {
@@ -120,14 +120,13 @@ export function buildWoods({ seed, model, density, designs = designsFor(seed) }:
     clear.circle(p, 2);
   }
   const awayFromSigns = (x: number, z: number) => signs.every(p => Math.hypot(x - p.x, z - p.z) > 1);
-  const bendZ = bridgeZ + 5;
-  const slope = (riverX(bendZ + 1) - riverX(bendZ - 1)) / 2;
   const waterDepth = (x: number, z: number) => -level(x, z);
   const swimmingDepth = (x: number, z: number) =>
     Math.abs(z - bridgeZ) < 1 || (model && !inside(x, z)) ? 0 : waterDepth(x, z);
-  waterfowl(box, riverX(bendZ) - 0.75, bendZ, Math.atan2(-1, slope), swimmingDepth, wildlife);
-  const upstreamZ = bridgeZ - Math.round(14 * density);
-  waterfowl(box, riverX(upstreamZ), upstreamZ, 1.2, swimmingDepth, wildlife);
+  // Wildlife keeps within the frame of a rectangular model, about the bridge.
+  const area = { left, right: left + width, back, front: back + depth };
+  const bridge = { x: centreX, z: bridgeZ };
+  ducksOnWater(box, 2, area, bridge, 0, 16 * density, swimmingDepth, wildlife);
 
   const tracks = trail
     .cells()
@@ -164,7 +163,18 @@ export function buildWoods({ seed, model, density, designs = designsFor(seed) }:
     const distance = Math.min(...groves.map(g => Math.abs(Math.hypot(x - g.x, z - g.z) - g.radius)));
     return 0.05 + 1 / (1 + distance * distance);
   };
-  yard.place(deer, west - 8, bridgeZ - 6, 0.7, true, { random: wildlife, habitat: groveEdge });
+  const haunt = gatheringSite(
+    area,
+    bridge,
+    0,
+    16 * density,
+    (x, z) =>
+      elevation(x, z) > 0.5 && levelGround(elevation, x, z) && !trail.near(x, z) && !yards.near(x, z)
+        ? groveEdge(x, z)
+        : 0,
+    wildlife,
+  );
+  if (haunt) yard.place(deer, haunt.x, haunt.z, 0.7, true, { random: wildlife, habitat: groveEdge });
   const candidates: { x: number; z: number; leafPatch: number }[] = [];
   const shrubs: { x: number; z: number; shrub: number }[] = [];
   for (let z = -radius; z <= radius; z++) {
