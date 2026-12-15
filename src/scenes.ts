@@ -161,12 +161,12 @@ export const scenes: Record<string, Scene> = {
     generate: buildYuletide,
     framing: ({ focus }) => ({
       focus,
-      // Centre the clearing and look down into it, keeping the cottage near
-      // the middle rather than sinking it to make room for sky.
+      // Centre the clearing and look down into it, leaving a band of sky
+      // above the crags.
       thirds: false,
-      focusRadius: 20,
-      pitch: 26,
-      focusDrop: 0.2,
+      focusRadius: 28,
+      pitch: 20,
+      focusDrop: 0.45,
       modelTarget: new THREE.Vector3(-1, 3, 0),
       modelHeight: 26,
     }),
