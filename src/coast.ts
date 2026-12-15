@@ -4,12 +4,12 @@ import { clearings } from "./clearings";
 import { placeCottage } from "./cottage";
 import { designNames, designsFor } from "./designs";
 import { gullsInFlight, waterfowl } from "./waterbirds";
-import { fallFoam, foamMesh, waterSheets } from "./falls";
+import { waterLevels } from "./falls";
 import { farmland, livestock, type Stock } from "./fences";
 import type { GenerateOptions, Generated } from "./landscape";
 import { placeOutbuildings } from "./outbuildings";
 import { grassShade, palette, seabedShade } from "./palette";
-import { cellNoise, harbourRandom, seededRandom, wildlifeRandom } from "./random";
+import { harbourRandom, seededRandom, wildlifeRandom } from "./random";
 import { bankApproach, findSite, footprintRange, levelGround, reservoir, riverBanks, weightedSite } from "./sites";
 import { cachedLattice, eachCell, insideBounds, landColumns, nearestCell, sceneExtent, terrainField } from "./terrain";
 import { footbridge, pier } from "./trail-details";
@@ -479,9 +479,7 @@ export function buildCoast({
 
   // The millpond's surface and the face of the weir sit over the water
   // cells above it; the sea surface serves the tidal river and the sea.
-  const pond = waterSheets();
-  const falling = waterSheets();
-  const spray = voxelBatch();
+  const river = waterLevels(phase);
   const plant = treePlanter(box, designs, seed);
   eachCell(extent, random, (x, z, chance, sapling) => {
     const path = trail.height(x, z);
@@ -501,14 +499,12 @@ export function buildCoast({
     const top = isWet ? surface(x, z) : h;
     land.cell(x, z, h, color, { water: isWet ? top : undefined });
     if (isWet && top > 0) {
-      pond.tile(x, z);
+      river.pool(x, z, top);
       if (z + 1 === weirZ && wet(x, z + 1)) {
         // The weir: a stone sill under a falling sheet of water, broken into
         // whitewater, with a churned pad at its foot.
-        const faceZ = z + 0.5;
-        falling.wall(x - 0.5, faceZ, x + 0.5, faceZ, 0, top);
-        box(x, top - 0.375, faceZ - 0.125, 1, 0.25, 0.25, palette.ground.stone);
-        fallFoam(spray, x, faceZ, top, 0, k => cellNoise(x, z, k, phase), [0.6, 0.35]);
+        river.fall(x, z, 0, 1, top, 0, { reach: [0.6, 0.35] });
+        box(x, top - 0.375, z + 0.375, 1, 0.25, 0.25, palette.ground.stone);
       }
     }
     if (isWet || h <= 0.5 || beach || !insideBounds(bounds, x, z, 1.5) || clear.covers(x, z)) return;
@@ -519,10 +515,10 @@ export function buildCoast({
     mesh: buildMesh(),
     routes: trail.routes,
     chimneys,
-    extras: [foamMesh(spray), ...turning.map(({ part }) => part)],
+    extras: [river.foam(), ...turning.map(({ part }) => part)],
     turning,
     // The millpond above the weir, and the face of the weir.
-    water: [{ geometry: pond.geometry(), height: head }, { geometry: falling.geometry() }],
+    water: river.water(),
     // The mill stands at the heart of the valley, between the hills and
     // the beach, so a vista centred on it fills the frame with land.
     focus: new THREE.Vector3(millX, head + 0.5, millZ),

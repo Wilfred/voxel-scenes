@@ -2,11 +2,11 @@ import * as THREE from "three";
 import { clearings } from "./clearings";
 import { placeCottage } from "./cottage";
 import { designsFor } from "./designs";
-import { foamMesh } from "./falls";
+import { waterLevels } from "./falls";
 import type { GenerateOptions, Generated } from "./landscape";
 import { lighthouse } from "./lighthouse";
 import { grassShade, palette } from "./palette";
-import { cellNoise, seededRandom, wildlifeRandom } from "./random";
+import { seededRandom, wildlifeRandom } from "./random";
 import { findSite, footprintRange } from "./sites";
 import { cachedLattice, eachCell, landColumns, nearestCell, sceneExtent, strata, terrainField } from "./terrain";
 import { terrainTrail } from "./trails";
@@ -155,7 +155,7 @@ export function buildCliff({ seed, model, density, designs = designsFor(seed) }:
   );
 
   const plant = treePlanter(box, designs, seed);
-  const spray = voxelBatch();
+  const sea = waterLevels(phase);
   // Woods cover about a tenth of the headland, thinning toward the windy edge.
   const cover = coverShare(
     (x, z) => relief(x + 41, z - 67) + 0.35 * THREE.MathUtils.smoothstep(seaward(x, z), 8 * density, 30 * density),
@@ -169,8 +169,7 @@ export function buildCliff({ seed, model, density, designs = designsFor(seed) }:
     if (wet(x, z)) {
       land.cell(x, z, h, palette.ground.silt, { water: 0 });
       // Surf breaks white along the foot of the cliffs and the stacks.
-      if ([dry(x + 1, z), dry(x - 1, z), dry(x, z + 1), dry(x, z - 1)].some(Boolean) && cellNoise(x, z, 1, phase) < 0.7)
-        spray.box(x + (cellNoise(x, z, 2, phase) - 0.5) * 0.5, 0.05, z, 1, 0.1, 1, palette.water.foam);
+      if ([dry(x + 1, z), dry(x - 1, z), dry(x, z + 1), dry(x, z - 1)].some(Boolean)) sea.surf(x, z, 0);
       return;
     }
     // Rock shows in bands from the floor to the turf, so a cliff face
@@ -194,7 +193,7 @@ export function buildCliff({ seed, model, density, designs = designsFor(seed) }:
     mesh: batch.buildMesh(),
     routes: trail.routes,
     chimneys: [home.chimney],
-    extras: [glow.buildMesh(), foamMesh(spray)],
+    extras: [glow.buildMesh(), sea.foam()],
     focus: new THREE.Vector3(light.x, lightFloor, light.z),
     bounds,
     depth: riverDepthMap((x, z) => (wet(x, z) ? -elevation(x, z) : 0), 2 * radius + 1),

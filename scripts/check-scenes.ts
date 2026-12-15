@@ -107,6 +107,14 @@ for (const { density, seeds } of sweeps) {
           }
         });
         if (hashOnly) {
+          // Fingerprint the foam, lights and water surfaces too.
+          for (const extra of landscape.extras ?? [])
+            if ((extra as THREE.InstancedMesh).isInstancedMesh)
+              instances(extra as THREE.InstancedMesh, (m, color) => hash!.update(new Float64Array([...m, color])));
+          for (const { geometry, height } of landscape.water ?? []) {
+            hash!.update(new Float64Array([height ?? 0]));
+            hash!.update(new Float64Array(geometry.getAttribute("position").array));
+          }
           console.log(label, count, hash!.digest("hex").slice(0, 16));
           continue;
         }

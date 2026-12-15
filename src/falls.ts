@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { palette } from "./palette";
-import type { voxelBatch } from "./voxels";
+import { cellNoise } from "./random";
+import { voxelBatch } from "./voxels";
 
 // Flat and falling water surfaces built cell by cell, as triangle lists.
 export function waterSheets() {
@@ -75,4 +76,67 @@ export function fallFoam(
       palette.water.foam,
     );
   }
+}
+
+// Still water standing at flat levels, the sheets that fall between them,
+// and the whitewater where they land or meet a shore, built cell by cell.
+// `salt` keeps a scene's foam pattern its own, apart from its seeded
+// sequences.
+export function waterLevels(salt: number) {
+  const levels = new Map<number, ReturnType<typeof waterSheets>>();
+  const falling = waterSheets();
+  const spray = voxelBatch();
+  return {
+    // Still water over a cell at `level`.
+    pool(x: number, z: number, level: number) {
+      let sheet = levels.get(level);
+      if (!sheet) levels.set(level, (sheet = waterSheets()));
+      sheet.tile(x, z);
+    },
+    // Water falling over the face of a cell toward (`dx`, `dz`), from `top`
+    // to `foot`. Where it lands in water it breaks white: an aerated
+    // `crest` along the lip, broken where water slides over smoothly, and
+    // on a fall facing the camera, strands of `reach` and a churned pad,
+    // trailing downstream when asked.
+    fall(
+      x: number,
+      z: number,
+      dx: number,
+      dz: number,
+      top: number,
+      foot: number,
+      landing?: { reach: [number, number]; crest?: boolean; trail?: boolean },
+    ) {
+      const faceX = x + dx * 0.5,
+        faceZ = z + dz * 0.5;
+      falling.wall(faceX - dz * 0.5, faceZ + dx * 0.5, faceX + dz * 0.5, faceZ - dx * 0.5, foot, top);
+      if (!landing) return;
+      const noise = (k: number) => cellNoise(x, z, k, salt);
+      if (landing.crest && noise(0) > 0.25) {
+        spray.box(
+          faceX - dx * 0.125,
+          top + 0.0625,
+          faceZ - dz * 0.125,
+          dz ? 1 : 0.25,
+          0.25,
+          dx ? 1 : 0.25,
+          palette.water.foam,
+        );
+      }
+      if (dz === 1) fallFoam(spray, x, faceZ, top, foot, noise, landing.reach, landing.trail);
+    },
+    // Surf breaking white over a cell of water at `level` beside the shore.
+    surf(x: number, z: number, level: number) {
+      if (cellNoise(x, z, 1, salt) >= 0.7) return;
+      spray.box(x + (cellNoise(x, z, 2, salt) - 0.5) * 0.5, level + 0.05, z, 1, 0.1, 1, palette.water.foam);
+    },
+    // The still levels and falling sheets for a landscape's `water`.
+    water() {
+      return [
+        ...Array.from(levels, ([height, sheet]) => ({ height, geometry: sheet.geometry() })),
+        { geometry: falling.geometry() },
+      ];
+    },
+    foam: () => foamMesh(spray),
+  };
 }

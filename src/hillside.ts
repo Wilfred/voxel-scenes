@@ -3,12 +3,12 @@ import { cardinal } from "./cells";
 import { clearings } from "./clearings";
 import { placeCottage } from "./cottage";
 import { designsFor } from "./designs";
-import { fallFoam, foamMesh, waterSheets } from "./falls";
+import { waterLevels } from "./falls";
 import { fenceBuilder } from "./fences";
 import type { GenerateOptions, Generated } from "./landscape";
 import { outbuildingsFor, placeOutbuildings } from "./outbuildings";
 import { grassShade, palette } from "./palette";
-import { cellNoise, seededRandom, wildlifeRandom } from "./random";
+import { seededRandom, wildlifeRandom } from "./random";
 import { levelGround } from "./sites";
 import { ducksOnWater, gatheringSite } from "./wildlife";
 import { cachedLattice, eachCell, insideBounds, landColumns, nearestCell, sceneExtent, terrainField } from "./terrain";
@@ -180,9 +180,7 @@ export function buildHillside({ seed, model, density, designs = designsFor(seed)
   );
 
   // Each step of the stream keeps its own flat water level.
-  const levels = new Map<number, ReturnType<typeof waterSheets>>();
-  const falling = waterSheets();
-  const spray = voxelBatch();
+  const stream = waterLevels(phase);
   eachCell(extent, random, (x, z, chance, sapling) => {
     const bank = bankDistance(x, z);
     const path = trail.height(x, z);
@@ -200,11 +198,10 @@ export function buildHillside({ seed, model, density, designs = designsFor(seed)
     land.cell(x, z, h, color, { bedrock: rock });
     if (bank < 0) {
       const y = shelf(x, z);
-      let sheet = levels.get(y);
-      if (!sheet) levels.set(y, (sheet = waterSheets()));
-      sheet.tile(x, z);
+      stream.pool(x, z, y);
       // Draw the exposed faces of water blocks, omitting shared faces so
       // transparency does not accumulate between neighboring river cells.
+      // Water breaks white where it lands in the stream.
       for (const [dx, dz] of [
         [0, 1],
         [0, -1],
@@ -217,25 +214,15 @@ export function buildHillside({ seed, model, density, designs = designsFor(seed)
         const wet = !cut && bankDistance(nx, nz) < 0;
         const low = Math.max(h, cut ? h : wet ? shelf(nx, nz) : elevation(nx, nz));
         if (low >= y) continue;
-        const faceX = x + dx * 0.5,
-          faceZ = z + dz * 0.5;
-        const foot = wet ? shelf(nx, nz) : low;
-        falling.wall(faceX - dz * 0.5, faceZ + dx * 0.5, faceX + dz * 0.5, faceZ - dx * 0.5, foot, y);
-        if (!wet) continue;
-        const noise = (k: number) => cellNoise(x, z, k, phase);
-        // An aerated crest along the lip, broken where water slides over smoothly.
-        if (noise(0) > 0.25) {
-          spray.box(
-            faceX - dx * 0.125,
-            y + 0.0625,
-            faceZ - dz * 0.125,
-            dz ? 1 : 0.25,
-            0.25,
-            dx ? 1 : 0.25,
-            palette.water.foam,
-          );
-        }
-        if (dz === 1) fallFoam(spray, x, faceZ, y, foot, noise, [0.5, 0.45], true);
+        stream.fall(
+          x,
+          z,
+          dx,
+          dz,
+          y,
+          wet ? shelf(nx, nz) : low,
+          wet ? { reach: [0.5, 0.45], crest: true, trail: true } : undefined,
+        );
       }
       return;
     }
@@ -248,11 +235,8 @@ export function buildHillside({ seed, model, density, designs = designsFor(seed)
     routes: trail.routes,
     focus: new THREE.Vector3(cabinX, floor, cabinZ),
     bounds,
-    extras: [foamMesh(spray)],
-    water: [
-      ...Array.from(levels, ([height, sheet]) => ({ height, geometry: sheet.geometry() })),
-      { geometry: falling.geometry() },
-    ],
+    extras: [stream.foam()],
+    water: stream.water(),
     depth: riverDepthMap((x, z) => shelf(x, z) - elevation(x, z), 2 * radius + 1),
   };
 }
