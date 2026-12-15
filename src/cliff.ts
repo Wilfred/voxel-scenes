@@ -11,7 +11,7 @@ import { findSite, footprintRange } from "./sites";
 import { cachedLattice, eachCell, landColumns, nearestCell, sceneExtent, terrainField } from "./terrain";
 import { terrainTrail } from "./trails";
 import { coverShare, plantStand, treePlanter } from "./trees";
-import { at, voxelBatch } from "./voxels";
+import { at, glowBatch, voxelBatch } from "./voxels";
 import { gullsInFlight } from "./waterbirds";
 import { riverDepthMap } from "./water";
 
@@ -84,7 +84,7 @@ export function buildCliff({ seed, model, density, designs = designsFor(seed) }:
 
   const batch = voxelBatch();
   const { box } = batch;
-  const glow = voxelBatch();
+  const glow = glowBatch();
   const land = landColumns(batch, { model, bounds });
   const strata = [palette.ground.stone, palette.cliff.dark, palette.cliff.pale];
   const bands = strata.map(() => batch.terrainLayer());
@@ -196,18 +196,11 @@ export function buildCliff({ seed, model, density, designs = designsFor(seed) }:
     plantStand(plant, x, h, z, cover(x, z), chance, () => sapling < 0.3);
   });
 
-  const lamp = glow.buildMesh();
-  const shine = new THREE.MeshBasicMaterial();
-  lamp.traverse(part => {
-    if (!(part instanceof THREE.InstancedMesh)) return;
-    part.material = shine;
-    part.castShadow = part.receiveShadow = false;
-  });
   return {
     mesh: batch.buildMesh(),
     routes: trail.routes,
     chimneys: [home.chimney],
-    extras: [lamp, foamMesh(spray)],
+    extras: [glow.buildMesh(), foamMesh(spray)],
     focus: new THREE.Vector3(light.x, lightFloor, light.z),
     bounds,
     depth: riverDepthMap((x, z) => (wet(x, z) ? -elevation(x, z) : 0), 2 * radius + 1),

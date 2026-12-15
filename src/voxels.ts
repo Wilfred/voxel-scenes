@@ -127,6 +127,25 @@ export function voxelBatch() {
   return { box, terrainLayer, buildMesh };
 }
 
+// Boxes drawn unlit and casting no shadow, so lamps and fairy lights shine
+// at dusk whatever the lighting.
+export function glowBatch() {
+  const { box, buildMesh } = voxelBatch();
+  return {
+    box,
+    buildMesh() {
+      const mesh = buildMesh();
+      const shine = new THREE.MeshBasicMaterial();
+      mesh.traverse(part => {
+        if (!(part instanceof THREE.InstancedMesh)) return;
+        part.material = shine;
+        part.castShadow = part.receiveShadow = false;
+      });
+      return mesh;
+    },
+  };
+}
+
 // Build a model as its own mesh about a pivot, so it can turn there.
 export function pivotMesh(draw: (box: Box) => void, pivot: THREE.Vector3): VoxelMesh {
   const { box, buildMesh } = voxelBatch();

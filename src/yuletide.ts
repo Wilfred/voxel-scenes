@@ -15,7 +15,7 @@ import { gableFirewood } from "./trail-details";
 import { terrainTrail } from "./trails";
 import { coverShare, standDensity, treePlanter } from "./trees";
 import { reindeer, villageYard } from "./village";
-import { at, voxelBatch } from "./voxels";
+import { at, glowBatch, voxelBatch } from "./voxels";
 import { riverDepthMap } from "./water";
 
 // A cottage in a snowbound dell at Christmas: deep snow over the fields,
@@ -64,7 +64,7 @@ export function buildYuletide({ seed, model, density, designs = designsFor(seed)
   const { buildMesh } = batch;
   const columns = groundColumns(batch);
   const box = snowOnRoofs(batch.box);
-  const glow = voxelBatch();
+  const glow = glowBatch();
   const plantTree = treePlanter(box, designs, seed, true);
   const spruce = designNames.pine.indexOf("Norway spruce");
   const clear = clearings();
@@ -214,20 +214,13 @@ export function buildYuletide({ seed, model, density, designs = designsFor(seed)
     if (chance < standDensity(cover(x, z))) plantTree(x, h, z, "pine", sapling < 0.25, spruce, laden);
   });
 
-  const lights = glow.buildMesh();
-  const shine = new THREE.MeshBasicMaterial();
-  lights.traverse(part => {
-    if (!(part instanceof THREE.InstancedMesh)) return;
-    part.material = shine;
-    part.castShadow = part.receiveShadow = false;
-  });
   return {
     mesh: buildMesh(),
     chimneys: [cottage.chimney],
     routes: trail.routes,
     focus: new THREE.Vector3(cabinX, floor, cabinZ),
     bounds,
-    extras: [lights],
+    extras: [glow.buildMesh()],
     depth: riverDepthMap(() => 0, 2 * radius + 1),
   };
 }
