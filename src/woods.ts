@@ -190,7 +190,7 @@ export function buildWoods({ seed, model, density, designs = designsFor(seed) }:
             : h < 1
               ? palette.ground.sand
               : grassShade(h / 24 + 0.25 * relief(x - 29, z + 47));
-        const tint = yards.onPath(x, z) || pathHeight !== undefined ? palette.ground.path : groundColor;
+        const tint = yards.onPath(x, z) || pathHeight !== undefined ? palette.cottage.thatch : groundColor;
         land.cell(x, z, h, tint, { water: h < 0 ? 0 : undefined, solid: true });
       }
       if (h < 0.5 || clear.covers(x, z)) continue;

@@ -181,7 +181,8 @@ export function buildCliff({ seed, model, density, designs = designsFor(seed) }:
       return;
     }
     soil(x, h - 0.75, z, 1, 0.5, 1, palette.ground.soil);
-    const color = path !== undefined ? palette.ground.path : grassShade((h - 4) / 10 + 0.25 * relief(x - 29, z + 47));
+    const color =
+      path !== undefined ? palette.cottage.thatch : grassShade((h - 4) / 10 + 0.25 * relief(x - 29, z + 47));
     turf(x, h - 0.25, z, 1, 0.5, 1, color);
     // Woods grow behind the headland, thinning toward the windy edge.
     const exposure = seaward(x, z);

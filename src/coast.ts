@@ -488,7 +488,7 @@ export function buildCoast({
     const beach = !isWet && h <= 1 && coastZ(x) - z < 4 && Math.abs(x - riverX(z)) > riverHalf(z) + 1;
     const color =
       path !== undefined || lofts.onPath(x, z)
-        ? palette.ground.path
+        ? palette.cottage.thatch
         : isWet
           ? seaward(x, z) <= 0
             ? seabed(h)
