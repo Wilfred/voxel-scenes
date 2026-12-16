@@ -77,7 +77,8 @@ on Linux and `%LOCALAPPDATA%\Voxel Scenes` on Windows. The script applies a
 2560 × 1600 wallpaper straight away, then again at 00:00 for the new day's seed
 and whenever the lighting stop changes. It uses a launchd agent on macOS, a
 systemd user timer on Linux and a Task Scheduler task on Windows, which also
-run at login to catch up. Only the current wallpaper is kept. From 10 December
+run at login to catch up. The launchd agent also checks every five minutes, so
+a Mac shows the right landscape soon after it wakes. Only the current wallpaper is kept. From 10 December
 to New Year's Day it shows the Christmas scene.
 
 To choose a scene, framing, lighting stop or size, pass a quoted generator URL.

@@ -3,6 +3,8 @@
 // this file into the site as wallpaper.mjs, which runs on its own:
 //
 //   node wallpaper.mjs [URL]            render and apply now
+//   node wallpaper.mjs refresh          apply unless the wallpaper already shows
+//                                       today's landscape at this lighting stop
 //   node wallpaper.mjs install [URL]    copy into the data directory and apply
 //                                       at each lighting stop and at login
 //   node wallpaper.mjs uninstall        remove the schedule and data directory
@@ -12,13 +14,15 @@ import { access, copyFile, mkdir, mkdtemp, readdir, readFile, rename, rm, writeF
 import { homedir } from "node:os";
 import { basename, delimiter, dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { daylight } from "../src/day.ts";
+import { daylight, daylightIndex } from "../src/day.ts";
 
 const defaultUrl = "https://www.wilfred.me.uk/voxel-scenes/";
 const label = "uk.me.wilfred.voxel-scenes";
 const taskName = "Voxel Scenes wallpaper";
 // Run at midnight for the new day's seed and whenever the lighting stop changes.
 const hours = [0, ...daylight.slice(0, -1).map(stop => stop.before)];
+// launchd skips calendar runs missed while a Mac sleeps, so macOS also checks this often.
+const refreshSeconds = 300;
 
 type Config = { url?: string; chromiumPath?: string };
 
@@ -176,19 +180,32 @@ function setWallpaper(path: string) {
   }
 }
 
-async function update(urlArgument: string | undefined) {
+// Identifies the image a render would produce now: the URL, the day's seed and the lighting stop.
+function wallpaperKey(url: URL, date: Date) {
+  const day = [date.getFullYear(), date.getMonth() + 1, date.getDate()].join("-");
+  const light = daylight[daylightIndex(url.searchParams.get("light"), date.getHours())].key;
+  return JSON.stringify({ url: url.href, day, light });
+}
+
+async function update(urlArgument: string | undefined, onlyIfStale = false) {
   const directory = dirname(import.meta.filename);
   const config = await readConfig(directory);
+  const now = new Date();
   const url = new URL(urlArgument ?? config.url ?? defaultUrl);
   url.searchParams.delete("seed");
-  if (!url.searchParams.has("scene") && isChristmas(new Date())) url.searchParams.set("scene", "christmas");
+  if (!url.searchParams.has("scene") && isChristmas(now)) url.searchParams.set("scene", "christmas");
   if (!url.searchParams.has("light")) url.searchParams.set("light", "auto");
   if (!url.searchParams.has("size")) url.searchParams.set("size", "2560x1600");
+
+  const key = wallpaperKey(url, now);
+  const current = join(dataDirectory(), "current.json");
+  if (onlyIfStale && (await readFile(current, "utf8").catch(() => "")) === key) return;
 
   const wallpapers = join(dataDirectory(), "wallpapers");
   await mkdir(wallpapers, { recursive: true });
   const path = await downloadWallpaper(url, wallpapers, process.env.CHROMIUM_PATH ?? config.chromiumPath);
   setWallpaper(path);
+  await writeFile(current, key);
   for (const file of await readdir(wallpapers)) {
     if (file.endsWith(".png") && file !== basename(path)) await rm(join(wallpapers, file));
   }
@@ -232,8 +249,9 @@ async function schedule(script: string, directory: string) {
 <dict>
   <key>Label</key>${string(label)}
   <key>ProgramArguments</key>
-  <array>${string(process.execPath)}${string(script)}</array>
+  <array>${string(process.execPath)}${string(script)}${string("refresh")}</array>
   <key>RunAtLoad</key><true/>
+  <key>StartInterval</key><integer>${refreshSeconds}</integer>
   <key>StartCalendarInterval</key>
   <array>
 ${hours.map(hour => `    <dict><key>Hour</key><integer>${hour}</integer><key>Minute</key><integer>0</integer></dict>`).join("\n")}
@@ -328,7 +346,14 @@ async function uninstall() {
 }
 
 const [command, argument] = process.argv.slice(2);
-const run = command === "install" ? install(argument) : command === "uninstall" ? uninstall() : update(command);
+const run =
+  command === "install"
+    ? install(argument)
+    : command === "uninstall"
+      ? uninstall()
+      : command === "refresh"
+        ? update(undefined, true)
+        : update(command);
 run.catch((error: unknown) => {
   console.error(error instanceof Error ? error.message : error);
   process.exitCode = 1;
