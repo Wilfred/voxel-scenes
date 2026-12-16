@@ -210,11 +210,10 @@ export function buildYuletide({ seed, model, density, designs = designsFor(seed)
   const doors = houses.map(house => house.door);
   const level = nearestCell(elevation);
 
-  // The ring runs round the green in two halves, and trodden paths radiate
-  // from it to each door, down to the ice and out along a lane.
+  // The ring runs round the green in two halves, and paths radiate from it
+  // to each door, down to the ice and out along a lane. All are swept down
+  // to the rock, so they read from afar.
   const inside = (x: number, z: number) => Math.hypot(x - centre.x, z - centre.z) < ring - 0.6;
-  // The ring is swept down to its cobbles, so it reads from afar.
-  const onRing = (x: number, z: number) => onCircle(x, z) && !inside(x, z);
   const trail = terrainTrail(
     elevation,
     (x, z) => !frozen(x, z) && !inside(x, z) && !houses.some(house => house.footprint(x, z)),
@@ -381,11 +380,8 @@ export function buildYuletide({ seed, model, density, designs = designsFor(seed)
     }
     const slope = Math.max(...[-1, 1].flatMap(d => [elevation(x + d, z), elevation(x, z + d)]).map(n => h - n));
     const trodden = path !== undefined || yards.onPath(x, z);
-    const color = trodden
-      ? onRing(x, z)
-        ? palette.ground.stone
-        : palette.ground.trodden
-      : slope > 2.5 || (crag(x, z) > 0 && slope >= 1)
+    const color =
+      trodden || slope > 2.5 || (crag(x, z) > 0 && slope >= 1)
         ? palette.ground.stone
         : snowShade(h / 16 + 0.25 * relief(x - 29, z + 47));
     // Snow lies a half-unit deep over soil and the rock beneath, which a
