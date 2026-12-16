@@ -41,17 +41,17 @@ function hull(cell: ReturnType<typeof hullLattice>, beam: number[], colours: { h
 // and a pair of oars shipped along the sides.
 export function rowingBoat(box: Box, x: number, y: number, z: number, heading = 0) {
   const cell = hullLattice(box, x, y, z, heading);
-  hull(cell, [2, 3, 3, 3, 3, 3, 3, 3, 3, 2, 2, 1], { hull: palette.wood, trim: palette.sawnWood });
-  cell(0, 1, -2, 2, 2, 2, palette.sawnWood);
-  cell(-5, 1, -2, -3, 2, 2, palette.sawnWood);
-  for (const side of [-1, 1]) cell(-3, 2, side * 2 - 1, 3, 2.5, side * 2, palette.sawnWood);
+  hull(cell, [2, 3, 3, 3, 3, 3, 3, 3, 3, 2, 2, 1], { hull: palette.wood, trim: palette.tan });
+  cell(0, 1, -2, 2, 2, 2, palette.tan);
+  cell(-5, 1, -2, -3, 2, 2, palette.tan);
+  for (const side of [-1, 1]) cell(-3, 2, side * 2 - 1, 3, 2.5, side * 2, palette.tan);
 }
 
 // A small sailing dinghy with a single tan sail sheeted along its boom.
 export function sailingDinghy(box: Box, x: number, y: number, z: number, heading = 0) {
   const cell = hullLattice(box, x, y, z, heading);
   hull(cell, [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 2, 2, 2, 1, 1], { hull: assetColours.boat.hull, trim: palette.wood });
-  cell(1, 1, -2, 3, 2, 2, palette.sawnWood);
+  cell(1, 1, -2, 3, 2, 2, palette.tan);
   cell(3, 1, -0.5, 4, 26, 0.5, palette.wood);
   cell(-8, 4, -0.5, 3, 5, 0.5, palette.wood);
   // The sail steps in from the boom to the masthead in two-cell steps.

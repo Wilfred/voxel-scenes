@@ -375,12 +375,12 @@ export function buildYuletide({ seed, model, density, designs = designsFor(seed)
       land.solid(x, z, h, palette.mud);
       // Snow drifts across the ice in patches, thicker near the bank.
       const drift = cellNoise(x, z, 1, phase) < 0.05 + 0.5 * Math.max(0, 1 + 4 * pondEdge(x, z));
-      box(x, h + 0.125, z, 1, 0.25, 1, drift ? palette.snow : palette.water.frozen);
+      box(x, h + 0.125, z, 1, 0.25, 1, drift ? palette.white : palette.water.frozen);
       return;
     }
     const slope = Math.max(...[-1, 1].flatMap(d => [elevation(x + d, z), elevation(x, z + d)]).map(n => h - n));
     const trodden = path !== undefined || yards.onPath(x, z);
-    const color = trodden || slope > 2.5 || (crag(x, z) > 0 && slope >= 1) ? palette.stone : palette.snow;
+    const color = trodden || slope > 2.5 || (crag(x, z) > 0 && slope >= 1) ? palette.stone : palette.white;
     // Snow lies a half-unit deep over soil and the rock beneath, which a
     // rectangular model shows on its cut faces. Where the ground drops a
     // whole unit or more, the snow caps bare rock.

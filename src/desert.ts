@@ -30,7 +30,7 @@ const fanPalm = designNames.palm.indexOf("Fan palm");
 export function adobe(box: Box) {
   const block = voxelBlocks(box);
   const { adobe: wall, sandstone } = palette;
-  const { wood, sawnWood } = palette;
+  const { wood, tan: sawnWood } = palette;
   const walling = { wall, door: { height: 4, color: wood } };
   block(-7, -3, -5, 14, 3, 10, sandstone);
   range(block, [-6, 4], [-4, 4], 6, [{ pattern: "..DD..WW..", y: 1 }], [{ pattern: "...WW..", y: 1 }], walling);

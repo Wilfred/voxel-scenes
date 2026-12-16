@@ -49,7 +49,7 @@ function named(colours: Colours, path: string): [string, number][] {
 const main = named(palette, "palette");
 const mainHexes = new Set(main.map(([, colour]) => colour));
 // The main palette may shrink but not grow. Lower this when it shrinks.
-const mainColourLimit = 33;
+const mainColourLimit = 31;
 if (mainHexes.size > mainColourLimit)
   failures.push(`palette has ${mainHexes.size} colours, more than the limit of ${mainColourLimit}`);
 const assetOnly = new Set<number>();

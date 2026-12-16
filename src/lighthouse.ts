@@ -11,7 +11,7 @@ export function lighthouse(box: Box, glow: Box) {
   const block = voxelBlocks(box);
   const { red: band, iron } = assetColours.mark;
   const { lamp } = assetColours.lights;
-  const wall = p.cream;
+  const wall = p.white;
   block(-5, -4, -5, 10, 4, 10, p.stone);
   drum(block, 0, 6, 4, wall, 1, [{ pattern: "..DD..", y: 0 }]);
   drum(block, 6, 4, 3.5, wall, 1, [{ pattern: "..W..", y: 1 }]);

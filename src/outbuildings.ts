@@ -16,7 +16,7 @@ export function outbuildingsFor(density: number, kinds: Kind[], from = [1.5, 1.5
 // Each fits a 10 by 6 voxel plinth with its front face at z = 3.
 export function buildOutbuilding(box: Box, kind: Kind) {
   const block = voxelBlocks(box);
-  const { wood, sawnWood, stone, slate, terracotta } = palette;
+  const { wood, tan: sawnWood, stone, slate, terracotta } = palette;
   if (kind === "nets") {
     // A tall, narrow loft of timber boarding on a stone sill under slate,
     // with a loading door high in the front to hang nets from.

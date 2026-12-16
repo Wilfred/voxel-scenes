@@ -380,7 +380,7 @@ export function treePlanter(box: Box, designs: Designs, seed = 0, snow = false) 
       species === "shrub" && index === gorse
         ? { ...colours.pine, fruit: palette.yellow }
         : species === "palm" && index === royalPalm
-          ? { ...colours[species], trunk: palette.cream }
+          ? { ...colours[species], trunk: palette.white }
           : colours[species];
     const twist = Math.imul(gx ^ seed, 73856093) ^ Math.imul(gz, 19349663);
     const turn = (twist ^ (twist >>> 16)) & 3;
@@ -428,13 +428,13 @@ export function treePlanter(box: Box, designs: Designs, seed = 0, snow = false) 
         // Snow clings to all but the lowest voxel of a deep tier.
         const { width, height, depth } = part;
         box(at[0], at[1] - ((height - 1) / 2) * voxel, at[2], width * voxel, voxel, depth * voxel, part.color);
-        box(at[0], at[1] + voxel / 2, at[2], width * voxel, (height - 1) * voxel, depth * voxel, palette.snow);
+        box(at[0], at[1] + voxel / 2, at[2], width * voxel, (height - 1) * voxel, depth * voxel, palette.white);
       } else box(...at, part.width * voxel, part.height * voxel, part.depth * voxel, part.color);
       // Snow settles half a voxel deep over the whole top of each tier, out
       // to the branch tips, and caps the leader, so the crown's top is white.
       if (snow && part.part !== "trunk") {
         const { width, depth } = part;
-        const cap = { ...part, height: 0.5, color: palette.snow };
+        const cap = { ...part, height: 0.5, color: palette.white };
         const capAt = [at[0], at[1] + (part.height / 2 + 0.25) * voxel, at[2]] as const;
         if (part.round) tier(box, ...capAt, cap);
         else box(...capAt, width * voxel, cap.height * voxel, depth * voxel, cap.color);
@@ -449,28 +449,28 @@ const colours: Record<Species, Record<Part["part"], number>> = {
     leaf: palette.darkGreen,
     tip: palette.darkGreen,
     fruit: palette.wood,
-    dead: palette.sawnWood,
+    dead: palette.tan,
   },
   broadleaf: {
     trunk: palette.wood,
     leaf: palette.green,
     tip: palette.green,
     fruit: palette.wood,
-    dead: palette.sawnWood,
+    dead: palette.tan,
   },
   palm: {
     trunk: palette.wood,
     leaf: palette.lightGreen,
     tip: palette.lightGreen,
     fruit: assetColours.harvest.coconut,
-    dead: palette.sawnWood,
+    dead: palette.tan,
   },
   tropical: {
     trunk: palette.wood,
     leaf: palette.green,
     tip: palette.green,
     fruit: palette.yellow,
-    dead: palette.sawnWood,
+    dead: palette.tan,
   },
   // Shrubs share the broadleaves' greens; gorse is darker, below.
   shrub: {
@@ -478,7 +478,7 @@ const colours: Record<Species, Record<Part["part"], number>> = {
     leaf: palette.green,
     tip: palette.green,
     fruit: palette.yellow,
-    dead: palette.sawnWood,
+    dead: palette.tan,
   },
 };
 

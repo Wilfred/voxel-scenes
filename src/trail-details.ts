@@ -13,7 +13,7 @@ export function firewood(box: Box, x: number, h: number, z: number) {
   ]) {
     for (let i = 0; i < count; i++) {
       const logX = x + (i - (count - 1) / 2) * voxel;
-      const color = (i + tier) % 2 ? palette.sawnWood : palette.wood;
+      const color = (i + tier) % 2 ? palette.tan : palette.wood;
       box(logX, h + (tier + 0.5) * voxel, z, voxel, voxel, 2 * voxel, color);
     }
   }

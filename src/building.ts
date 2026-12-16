@@ -186,13 +186,14 @@ export function pitchedRoof(
   }
 }
 
-// Every roof covering, so a scene can lay snow on any of them.
+// Every roof covering, so a scene can lay snow on any of them. Sawn timber
+// shares the thatch colour, so it takes snow too.
 const roofCoverings = new Set<number>([palette.terracotta, palette.slate, palette.tan]);
 
 // Lay deep snow on every roof drawn through `box`, half a voxel deep over each step.
 export function snowOnRoofs(box: Box): Box {
   return (x, y, z, w, h, d, color, yaw) => {
     box(x, y, z, w, h, d, color, yaw);
-    if (roofCoverings.has(color)) box(x, y + h / 2 + voxel / 4, z, w, voxel / 2, d, palette.snow, yaw);
+    if (roofCoverings.has(color)) box(x, y + h / 2 + voxel / 4, z, w, voxel / 2, d, palette.white, yaw);
   };
 }

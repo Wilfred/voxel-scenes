@@ -118,7 +118,7 @@ export const cart: Model = box => {
   // The bed, its sides and front board, and the handles, in cells, level
   // with the axle at the origin and the handles toward +z.
   const parts: [number, number, number, number, number, number, number?][] = [
-    [-5, 0, -8, 5, 1, 8, p.sawnWood],
+    [-5, 0, -8, 5, 1, 8, p.tan],
     [-5, 1, -8, -4, 3, 8],
     [4, 1, -8, 5, 3, 8],
     [-4, 1, -8, 4, 3, -7],

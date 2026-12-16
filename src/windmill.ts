@@ -15,7 +15,7 @@ export const windmillHub = new THREE.Vector3(0, hub * voxel, 6.5 * voxel);
 export function windmill(box: Box) {
   const block = voxelBlocks(box);
   block(-6, -4, -6, 12, 4, 12, p.stone);
-  const wall = p.cream;
+  const wall = p.white;
   drum(block, 0, 10, 5.5, wall, 1, [{ pattern: "...DDD...", y: 0 }]);
   drum(block, 10, 9, 5, wall, 1, [{ pattern: "...WW...", y: 3.5 }]);
   drum(block, 19, 9, 4.5, wall, 1, [{ pattern: "...W...", y: 2.5 }]);
