@@ -173,21 +173,21 @@ export const stall: Model = box => {
 export function appleTree(box: Box, blossom = false) {
   const v = voxel;
   box(0, 2.5 * v, 0, v, 5 * v, v, p.wood);
-  box(0, 7 * v, 0, 9 * v, 4 * v, 7 * v, p.green.leaf);
-  box(0, 8 * v, 0, 7 * v, 6 * v, 9 * v, p.green.leaf);
-  box(0, 11.5 * v, 0, 5 * v, v, 5 * v, p.green.leaf);
+  box(0, 7 * v, 0, 9 * v, 4 * v, 7 * v, p.green);
+  box(0, 8 * v, 0, 7 * v, 6 * v, 9 * v, p.green);
+  box(0, 11.5 * v, 0, 5 * v, v, 5 * v, p.green);
   for (const [x, y, z] of [
     [4, 6.5, 3.5],
     [-3, 5.5, 4.5],
     [1, 9.5, 4.5],
     [4.5, 6.5, -2],
   ])
-    box(x * v, y * v, z * v, v, v, v, blossom ? a.harvest.blossom : p.fruit.red);
+    box(x * v, y * v, z * v, v, v, v, blossom ? a.harvest.blossom : p.red);
 }
 export const mill: Model = box => {
   const block = voxelBlocks(box);
-  block(-8, -4, -5, 16, 4, 10, p.ground.stone);
-  block(-8, 0, -5, 16, 8, 9, p.cottage.plaster);
+  block(-8, -4, -5, 16, 4, 10, p.stone);
+  block(-8, 0, -5, 16, 8, 9, p.beige);
   // A wide door and a window over a stone footing, and a sack door under
   // the eaves above the door, with the hoist beam that lifts sacks to it.
   const front = [
@@ -195,12 +195,12 @@ export const mill: Model = box => {
     { pattern: "...LLL..........", y: 6, height: 2 },
   ];
   elevation(block, -8, 5, 8, front, {
-    wall: p.cottage.plaster,
-    base: { height: 2, color: p.ground.stone },
+    wall: p.beige,
+    base: { height: 2, color: p.stone },
     door: { height: 5, color: p.wood },
   });
   block(-4, 7.5, 5, 1, 0.5, 1, p.wood);
-  pitchedRoof(block, "gable", 9, 6, 8, 6, p.cottage.plaster);
+  pitchedRoof(block, "gable", 9, 6, 8, 6, p.beige);
 };
 
 // The axle of the mill's water wheel, on the stream side of the mill, low

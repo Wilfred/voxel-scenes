@@ -150,8 +150,8 @@ export function buildMillpond({
   eachCell(extent, random, (x, z, chance, sapling) => {
     const path = trail.height(x, z),
       h = path ?? elevation(x, z);
-    const bank = h < 0 ? palette.ground.riverbed : grassShade(h / 12 + 0.25 * relief(x - 29, z + 47));
-    land.cell(x, z, h, path === undefined ? bank : palette.cottage.thatch, { water: h < 0 ? 0 : undefined });
+    const bank = h < 0 ? palette.mud : grassShade(h / 12 + 0.25 * relief(x - 29, z + 47));
+    land.cell(x, z, h, path === undefined ? bank : palette.tan, { water: h < 0 ? 0 : undefined });
     if (h <= 0 || !insideBounds(bounds, x, z, 1.5) || clear.covers(x, z)) return;
     plantStand(plant, x, h, z, cover(x, z), chance, () => sapling < 0.23);
   });

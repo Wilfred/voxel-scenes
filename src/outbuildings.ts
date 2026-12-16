@@ -16,29 +16,29 @@ export function outbuildingsFor(density: number, kinds: Kind[], from = [1.5, 1.5
 // Each fits a 10 by 6 voxel plinth with its front face at z = 3.
 export function buildOutbuilding(box: Box, kind: Kind) {
   const block = voxelBlocks(box);
-  const { wood, sawnWood, ground, cottage } = palette;
+  const { wood, sawnWood, stone, slate, terracotta } = palette;
   if (kind === "nets") {
     // A tall, narrow loft of timber boarding on a stone sill under slate,
     // with a loading door high in the front to hang nets from.
-    block(-4, -4, -3, 8, 4, 6, ground.stone);
-    const walling = { wall: wood, base: { height: 1, color: ground.stone }, door: { height: 4, color: sawnWood } };
+    block(-4, -4, -3, 8, 4, 6, stone);
+    const walling = { wall: wood, base: { height: 1, color: stone }, door: { height: 4, color: sawnWood } };
     const front = [
       { pattern: ".DD..WW.", y: 1 },
       { pattern: ".LL.....", y: 5 },
     ];
     range(block, [-4, 4], [-3, 3], 9, front, [{ pattern: "..WW.", y: 5 }], walling);
     block(-2.5, 8, 3, 1, 0.5, 2, wood);
-    pitchedRoof(block, "gable", 5, 4, 9, 4, wood, cottage.slate);
+    pitchedRoof(block, "gable", 5, 4, 9, 4, wood, slate);
   } else if (kind === "store") {
     // A long, low storehouse of rubble stone under a hipped tile roof, with
     // wide double doors for carts.
-    block(-5, -4, -3, 10, 4, 6, ground.stone);
-    range(block, [-5, 5], [-3, 3], 5, [{ pattern: ".DDD...WW.", y: 1 }], [], { wall: ground.stone });
-    pitchedRoof(block, "hip", 6, 4, 5, 3, ground.stone, cottage.tile);
+    block(-5, -4, -3, 10, 4, 6, stone);
+    range(block, [-5, 5], [-3, 3], 5, [{ pattern: ".DDD...WW.", y: 1 }], [], { wall: stone });
+    pitchedRoof(block, "hip", 6, 4, 5, 3, stone, terracotta);
   } else {
     // An open-fronted timber shelter under a lean-to roof of sawn planks,
     // stacked with logs under cover.
-    block(-5, -4, -3, 10, 4, 6, ground.stone);
+    block(-5, -4, -3, 10, 4, 6, stone);
     block(-5, 0, -3, 10, 6, 1, wood);
     for (const x of [-5, 4]) {
       block(x, 0, -2, 1, 5, 4, wood);

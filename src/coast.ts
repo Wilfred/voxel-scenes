@@ -488,13 +488,13 @@ export function buildCoast({
     const beach = !isWet && h <= 1 && coastZ(x) - z < 4 && Math.abs(x - riverX(z)) > riverHalf(z) + 1;
     const color =
       path !== undefined || lofts.onPath(x, z)
-        ? palette.cottage.thatch
+        ? palette.tan
         : isWet
           ? seaward(x, z) <= 0
             ? seabed(h)
-            : palette.ground.riverbed
+            : palette.mud
           : beach
-            ? palette.ground.sand
+            ? palette.sand
             : grassShade((h - lift(z)) / 14 + 0.25 * relief(x - 29, z + 47));
     const top = isWet ? surface(x, z) : h;
     land.cell(x, z, h, color, { water: isWet ? top : undefined });
@@ -504,7 +504,7 @@ export function buildCoast({
         // The weir: a stone sill under a falling sheet of water, broken into
         // whitewater, with a churned pad at its foot.
         river.fall(x, z, 0, 1, top, 0, { reach: [0.6, 0.35] });
-        box(x, top - 0.375, z + 0.375, 1, 0.25, 0.25, palette.ground.stone);
+        box(x, top - 0.375, z + 0.375, 1, 0.25, 0.25, palette.stone);
       }
     }
     if (isWet || h <= 0.5 || beach || !insideBounds(bounds, x, z, 1.5) || clear.covers(x, z)) return;

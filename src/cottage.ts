@@ -33,8 +33,7 @@ type House = {
   top: number;
 };
 
-const { stone } = palette.ground;
-const { plaster, limewash, tile, slate, thatch } = palette.cottage;
+const { stone, slate, beige: plaster, cream: limewash, terracotta: tile, tan: thatch } = palette;
 
 // In designNames order.
 const houses: House[] = [

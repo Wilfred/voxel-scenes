@@ -11,14 +11,14 @@ export function lighthouse(box: Box, glow: Box) {
   const block = voxelBlocks(box);
   const { red: band, iron } = assetColours.mark;
   const { lamp } = assetColours.lights;
-  const wall = p.cottage.limewash;
-  block(-5, -4, -5, 10, 4, 10, p.ground.stone);
+  const wall = p.cream;
+  block(-5, -4, -5, 10, 4, 10, p.stone);
   drum(block, 0, 6, 4, wall, 1, [{ pattern: "..DD..", y: 0 }]);
   drum(block, 6, 4, 3.5, wall, 1, [{ pattern: "..W..", y: 1 }]);
   drum(block, 10, 2, 3.5, band);
   drum(block, 12, 4, 3, wall, 1, [{ pattern: ".WW.", y: 0.5 }]);
   // A stone hood over the door.
-  block(-1.5, 4, 4, 3, 0.5, 0.5, p.ground.stone);
+  block(-1.5, 4, 4, 3, 0.5, 0.5, p.stone);
   // The gallery, with a slim rail on posts round its edge.
   drum(block, 16, 0.5, 4, iron);
   for (const [x, z] of [

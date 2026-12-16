@@ -185,12 +185,8 @@ export function buildWoods({ seed, model, density, designs = designsFor(seed) }:
       const leafPatch = 2 * relief(x + 93, z - 71);
       if (!model || inside(x, z)) {
         const groundColor =
-          h < 0
-            ? palette.ground.riverbed
-            : h < 1
-              ? palette.ground.sand
-              : grassShade(h / 24 + 0.25 * relief(x - 29, z + 47));
-        const tint = yards.onPath(x, z) || pathHeight !== undefined ? palette.cottage.thatch : groundColor;
+          h < 0 ? palette.mud : h < 1 ? palette.sand : grassShade(h / 24 + 0.25 * relief(x - 29, z + 47));
+        const tint = yards.onPath(x, z) || pathHeight !== undefined ? palette.tan : groundColor;
         land.cell(x, z, h, tint, { water: h < 0 ? 0 : undefined, solid: true });
       }
       if (h < 0.5 || clear.covers(x, z)) continue;
