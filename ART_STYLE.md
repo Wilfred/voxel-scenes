@@ -10,6 +10,12 @@ that identifies it from the wallpaper camera, such as a duck's head and bill.
 A walker can read from a head and coat, and a distant cottage from its roof,
 chimney, and doorway. Choose the few features still visible across the valley.
 
+Judge each model by its outline at wallpaper size. Compare the old and new
+versions side by side from the same angle and in the same light, then look
+at them in the landscape. A broader cow muzzle or a single step along a
+sheep's fleece can change the whole shape. If a detail only shows up in the
+asset library, try leaving it out.
+
 ## Vistas and dioramas
 
 A vista looks out across a landscape that continues beyond the frame.
@@ -43,6 +49,10 @@ a summit.
 Plan the image in values before hues. Give the land, the woods, the water and
 the sky distinct values so their broad shapes read clearly across the wallpaper.
 
+- Keep the palette small. Try the main colours first, even for small marks.
+  Ducks and gulls can share the same yellow bill. Let light and shadow
+  separate the faces of a block. Reserve an asset colour for a distinctive
+  feature that the main palette cannot express.
 - Use one grass hue across the scenes. Step its value with height, cooler and
   darker in hollows and warmer on crests, so relief reads before shadows do.
 - Keep conifers darker and bluer than broadleaves, so stands read apart, and
@@ -148,11 +158,15 @@ keep their tiers square and step them in a voxel each side above and below
 the widest, so each reads as a cut gem. Most adult crowns are three to four and a half
 metres across and six to seven metres tall. Taper conifers to a single-voxel
 leader so they read apart from broadleaves in silhouette. Model saplings and
-adults separately, at about half the adult height. Grow trees in stands with
-irregular gaps and room for their crowns, separated by open meadows. Let
-shrubs fill the ground the trees leave, by role: hazel in the woods, bramble
-along their edges and the odd gorse bush out on open ground, sparse enough
-that the meadows stay quiet.
+adults separately, at about half the adult height. Compare species at both
+ages. A tall, narrow spruce should stand apart from a low, broad fir even
+in the same green. If two species still look alike at a distance, consider
+keeping just the stronger silhouette.
+
+Grow trees in stands with irregular gaps and room for their crowns,
+separated by open meadows. Let hazel fill gaps in the woods, bramble
+spread along their edges and the odd gorse bush stand on open ground.
+Keep shrubs sparse enough that the meadows stay quiet.
 
 Give larger landscapes a few working buildings on gentle ground beside a route
 that explains their presence.
@@ -174,13 +188,21 @@ size. Decks, piles, rails and walls use multiples of that unit across scenes.
 Adapt a structure’s span and width to its job while keeping the same thickness
 for comparable members.
 
-The half-voxel is the shared subdivision. Use it for a small functional detail
-such as a signboard, sill or window reveal, in trees and buildings alike.
-Animals and small props such as handcarts can go one step finer, to
-quarter-voxel cells, so their legs and heads read at the established body
-size. Nothing solid is finer than that. Keep a single detail
-scale within each model.
-Water, foam and smoke can depart from the solid grid for surface and air effects.
+Start with whole voxels. Use half-voxels for small functional parts such
+as a signboard, sill or window reveal. Keep the waypost plain and the
+rowing boat flat underneath. A step up at the bow makes it look blunt
+at this scale.
+
+Animals and small props such as handcarts can use a quarter-voxel grid.
+Keep most shapes broad even on that grid. Use quarter-voxel detail sparingly.
+Reserve it for features that identify the subject, such as a swan's bill
+or the slim, connected forks of an antler. A straight neck and a
+single raised tail block describe the swan. Give a flying gull one flat
+span and a dark tip on each side.
+
+Keep a single detail grid within each model. Nothing solid is finer than a
+quarter-voxel. Water, foam and smoke can depart from the solid grid for
+surface and air effects.
 
 Give cottage windows deep reveals. At wallpaper scale one inset pane, or a
 pair with a single mullion, can describe the opening. Let the wall material
