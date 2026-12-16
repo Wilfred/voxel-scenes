@@ -104,8 +104,8 @@ export function groundColumns({ box, terrainLayer }: ReturnType<typeof voxelBatc
     layered(x: number, z: number, h: number, color: number, bedrock = floor) {
       const top = h - 0.5,
         boundary = Math.max(floor, Math.min(top, Math.round(2 * bedrock) / 2));
-      if (boundary > floor) rock(x, (boundary + floor) / 2, z, size, boundary - floor, size, palette.ground.stone);
-      if (top > boundary) soil(x, (boundary + top) / 2, z, size, top - boundary, size, palette.ground.soil);
+      if (boundary > floor) rock(x, (boundary + floor) / 2, z, size, boundary - floor, size, palette.stone);
+      if (top > boundary) soil(x, (boundary + top) / 2, z, size, top - boundary, size, palette.soil);
       surface(x, h - 0.25, z, size, 0.5, size, color);
     },
     // A column of one colour from the floor to the surface.

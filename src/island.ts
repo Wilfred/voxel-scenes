@@ -166,8 +166,8 @@ export function buildIsland(
   // water hides a smooth floor beneath.
   const shelfDepth = 3.5;
   // Rocky shores shelve through stone rather than sand.
-  const wetSand = new THREE.Color(shape.polar ? palette.ground.stone : palette.ground.sand);
-  const silt = new THREE.Color(palette.ground.silt);
+  const wetSand = new THREE.Color(shape.polar ? palette.stone : palette.sand);
+  const silt = new THREE.Color(palette.silt);
   const bedColor = new THREE.Color();
   const patches = (x: number, z: number) => Math.sin(x * 0.8 + shape.phase) * Math.sin(z * 0.64 + x * 0.24);
   const bedDepth = (x: number, z: number, y: number) => THREE.MathUtils.clamp(-y / 7 + patches(x, z) * 0.13, 0, 1);
@@ -249,24 +249,12 @@ export function buildIsland(
       if (shape.polar) {
         // Snow lies on level rock; cliffs and the tideline stay bare.
         const bare = h < unit || isSteep(x, z, h) || relief(3 * x + 71, 3 * z - 19) > 0.4;
-        columns.layered(
-          x,
-          z,
-          top,
-          path ? palette.cottage.thatch : bare ? palette.ground.stone : palette.ground.snow,
-          h,
-        );
+        columns.layered(x, z, top, path ? palette.tan : bare ? palette.stone : palette.snow, h);
         if (h < 1) continue;
       } else if (h >= 1) {
-        columns.layered(
-          x,
-          z,
-          top,
-          path ? palette.cottage.thatch : grassShade(h / 8 + 0.25 * relief(x - 29, z + 47)),
-          h,
-        );
+        columns.layered(x, z, top, path ? palette.tan : grassShade(h / 8 + 0.25 * relief(x - 29, z + 47)), h);
       } else {
-        columns.solid(x, z, top, path ? palette.cottage.thatch : palette.ground.sand);
+        columns.solid(x, z, top, path ? palette.tan : palette.sand);
         if (!(shape.beachTrees && h > 0)) continue;
       }
       const density = shape.density(x, z, h);
@@ -356,7 +344,7 @@ export function buildIsland(
     const size = Math.max(1, Math.round((0.22 + random() * 0.52) / voxel));
     const [w, h, d] = [size, Math.max(1, Math.round(size * 0.7)), Math.max(1, Math.round(size * 0.8))];
     const snap = (v: number, n: number) => (Math.round(v / voxel - n / 2) + n / 2) * voxel;
-    box(snap(x, w), snap(y, h), snap(z, d), w * voxel, h * voxel, d * voxel, palette.ground.stone);
+    box(snap(x, w), snap(y, h), snap(z, d), w * voxel, h * voxel, d * voxel, palette.stone);
   }
   const landing = { x: end.x + pierX, z: end.z + pierZ };
   // Sea ice drifts in floes across the open water, clear of the land and
@@ -397,7 +385,7 @@ export function buildIsland(
       for (const cell of cells) {
         floes.add(cellKey(cell.x, cell.z));
         floeCells.push(cell);
-        ice(cell.x, floeTop - 0.25, cell.z, unit, 0.5, unit, palette.ground.snow);
+        ice(cell.x, floeTop - 0.25, cell.z, unit, 0.5, unit, palette.snow);
       }
     }
   }
@@ -547,7 +535,7 @@ export function buildIsland(
   if (model) {
     // Enclose the bounded seabed and water on the four exposed cut faces.
     const { width, depth } = bounds;
-    box(0, -7.5, 0, width, 1, depth, palette.ground.soil);
+    box(0, -7.5, 0, width, 1, depth, palette.soil);
     for (const side of [-1, 1]) {
       box(side * (width / 2 - 0.01), -3.5, 0, 0.02, 7, depth, palette.water.river);
       box(0, -3.5, side * (depth / 2 - 0.01), width, 7, 0.02, palette.water.river);

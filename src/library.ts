@@ -280,7 +280,8 @@ function paletteSection() {
   type Entry = number | readonly number[];
   const families = new Map<string, [string, Entry][]>();
   for (const [key, value] of Object.entries(palette)) {
-    if (typeof value === "number") families.set("wood", [...(families.get("wood") ?? []), [key, value]]);
+    if (typeof value === "number" || Array.isArray(value))
+      families.set("colours", [...(families.get("colours") ?? []), [key, value as Entry]]);
     else families.set(key, Object.entries(value as Record<string, Entry>));
   }
   for (const [family, entries] of families) {

@@ -14,11 +14,11 @@ import { voxel } from "./scale";
 import { riverDepthMap } from "./water";
 
 const smooth = THREE.MathUtils.smoothstep;
-const { sandstone, red, deep } = palette.desert;
-const crust = palette.ground.sand;
-const oasis = palette.green.palm;
+const { sandstone, rust, darkRust } = palette;
+const crust = palette.sand;
+const oasis = palette.lightGreen;
 // Rock strata repeat up the cliffs in bands a terrain unit and a half deep.
-const bands = [sandstone, red, crust, deep, red];
+const bands = [sandstone, rust, crust, darkRust, rust];
 const stratum = 1.5;
 const fanPalm = designNames.palm.indexOf("Fan palm");
 
@@ -29,7 +29,7 @@ const fanPalm = designNames.palm.indexOf("Fan palm");
 // door, and a beam stands over each opening and pier.
 export function adobe(box: Box) {
   const block = voxelBlocks(box);
-  const { adobe: wall, sandstone } = palette.desert;
+  const { adobe: wall, sandstone } = palette;
   const { wood, sawnWood } = palette;
   const walling = { wall, door: { height: 4, color: wood } };
   block(-7, -3, -5, 14, 3, 10, sandstone);
@@ -81,7 +81,7 @@ export function adobe(box: Box) {
 // A clay water jar on quarter-voxel cells, three quarters of a metre tall.
 function olla(box: Box) {
   const cell = lattice(box, voxel / 4);
-  const clay = palette.desert.red;
+  const clay = palette.rust;
   cell(-1, 0, -1, 1, 1, 1, clay);
   cell(-2, 1, -2, 2, 4, 2, clay);
   cell(-1, 4, -1, 1, 6, 1, clay);
@@ -181,24 +181,24 @@ export function buildDesert({ seed, model, density, designs = designsFor(seed) }
     const h = path ?? cell(x, z);
     if (h > 2) {
       // Cliffs show their strata from the ground up.
-      land.solid(x, z, 0, palette.ground.stone);
+      land.solid(x, z, 0, palette.stone);
       rock(x, z, 0, h, crust);
       return;
     }
     const color =
       h < 0
-        ? palette.ground.riverbed
+        ? palette.mud
         : path !== undefined
-          ? palette.cottage.thatch
+          ? palette.tan
           : inPlot(x, z)
             ? (z - plot.z) % 2
-              ? palette.ground.soil
+              ? palette.soil
               : oasis
             : greenery(x, z)
               ? oasis
               : h > 0.5
                 ? crust
-                : palette.ground.sand;
+                : palette.sand;
     land.cell(x, z, h, color, { water: h < 0 ? 0 : undefined, bedrock: h - 1.5, solid: true });
     // Fan palms crowd the spring and thin out across the green.
     if (h < 0.5 || !greenery(x, z) || clear.covers(x, z) || Math.abs(x) >= radiusX - 1 || Math.abs(z) >= radiusZ - 1)

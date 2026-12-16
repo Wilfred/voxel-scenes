@@ -79,7 +79,7 @@ export function shoreStairs(box: Box, route: Cell[], foundationTop: number, rise
   const tops = route.map((_, i) => foundationTop - unit * Math.floor((i * risers) / (route.length - 1)));
   route.forEach((p, i) => {
     const top = tops[i];
-    box(p.x, (top - voxel - unit) / 2, p.z, unit, top - voxel + unit, unit, palette.ground.stone);
+    box(p.x, (top - voxel - unit) / 2, p.z, unit, top - voxel + unit, unit, palette.stone);
     box(p.x, top - voxel / 2, p.z, unit, voxel, unit, palette.wood);
     if (!i || tops[i - 1] === top) return;
     const previous = route[i - 1];

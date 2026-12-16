@@ -22,8 +22,8 @@ export function christmasTree(box: Box, glow: Box) {
   };
   [6, 5, 4, 3, 2].forEach((width, tier) => {
     // Each tier stands on the snow lying on the one below.
-    layer(base + 0.75 * v, width, 1.5 * v, palette.green.pine);
-    layer(base + 1.75 * v, width, v / 2, palette.ground.snow);
+    layer(base + 0.75 * v, width, 1.5 * v, palette.darkGreen);
+    layer(base + 1.75 * v, width, v / 2, palette.snow);
     // Lights along each face, alternating colours round the tree.
     const reach = (width * v) / 2 + v / 4;
     let i = tier;
@@ -41,7 +41,7 @@ export function christmasTree(box: Box, glow: Box) {
     }
     base += 2 * v;
   });
-  box(0, base + v / 2, 0, v, v, v, palette.green.pine);
+  box(0, base + v / 2, 0, v, v, v, palette.darkGreen);
   const star = base + 2 * v;
   glow(0, star, 0, v / 2, 3 * (v / 2), v / 2, gold);
   glow(0, star, 0, 3 * (v / 2), v / 2, v / 2, gold);
@@ -65,7 +65,7 @@ export function christmasTree(box: Box, glow: Box) {
 // two metres tall on quarter-voxel cells so its face reads from afar.
 export function snowman(box: Box) {
   const cell = lattice(box, voxel / 4);
-  const { snow } = palette.ground;
+  const { snow } = palette;
   const { dark: coal, orange: carrot } = assetColours.mark;
   cell(-4, 0, -4, 4, 6, 4, snow);
   cell(-3, 6, -3, 3, 10, 3, snow);

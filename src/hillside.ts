@@ -189,11 +189,11 @@ export function buildHillside({ seed, model, density, designs = designsFor(seed)
     const exposed = rock >= h;
     const color =
       path !== undefined || yards.onPath(x, z)
-        ? palette.cottage.thatch
+        ? palette.tan
         : exposed
-          ? palette.ground.stone
+          ? palette.stone
           : bank < 0
-            ? palette.ground.riverbed
+            ? palette.mud
             : grassShade(h / 16 + 0.25 * relief(x - 29, z + 47));
     land.cell(x, z, h, color, { bedrock: rock });
     if (bank < 0) {

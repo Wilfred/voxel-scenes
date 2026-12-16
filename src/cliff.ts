@@ -86,7 +86,7 @@ export function buildCliff({ seed, model, density, designs = designsFor(seed) }:
   const { box } = batch;
   const glow = glowBatch();
   const land = landColumns(batch, { model, bounds });
-  const rock = strata(batch, [palette.ground.stone, palette.cliff.dark, palette.cliff.pale], stratum, floor);
+  const rock = strata(batch, [palette.stone, palette.darkStone, palette.paleStone], stratum, floor);
   const soil = batch.terrainLayer(),
     turf = batch.terrainLayer();
   const clear = clearings();
@@ -167,7 +167,7 @@ export function buildCliff({ seed, model, density, designs = designsFor(seed) }:
     const path = trail.height(x, z);
     const h = path ?? elevation(x, z);
     if (wet(x, z)) {
-      land.cell(x, z, h, palette.ground.silt, { water: 0 });
+      land.cell(x, z, h, palette.silt, { water: 0 });
       // Surf breaks white along the foot of the cliffs and the stacks.
       if ([dry(x + 1, z), dry(x - 1, z), dry(x, z + 1), dry(x, z - 1)].some(Boolean)) sea.surf(x, z, 0);
       return;
@@ -177,12 +177,11 @@ export function buildCliff({ seed, model, density, designs = designsFor(seed) }:
     const rockTop = h > 1 ? h - 1 : h;
     rock(x, z, floor, rockTop);
     if (h <= 1) {
-      turf(x, h - 0.25, z, 1, 0.5, 1, h === 0.5 ? palette.cliff.pale : palette.ground.stone);
+      turf(x, h - 0.25, z, 1, 0.5, 1, h === 0.5 ? palette.paleStone : palette.stone);
       return;
     }
-    soil(x, h - 0.75, z, 1, 0.5, 1, palette.ground.soil);
-    const color =
-      path !== undefined ? palette.cottage.thatch : grassShade((h - 4) / 10 + 0.25 * relief(x - 29, z + 47));
+    soil(x, h - 0.75, z, 1, 0.5, 1, palette.soil);
+    const color = path !== undefined ? palette.tan : grassShade((h - 4) / 10 + 0.25 * relief(x - 29, z + 47));
     turf(x, h - 0.25, z, 1, 0.5, 1, color);
     // Woods grow behind the headland, thinning toward the windy edge.
     const exposure = seaward(x, z);

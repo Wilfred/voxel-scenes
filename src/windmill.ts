@@ -14,20 +14,20 @@ export const windmillHub = new THREE.Vector3(0, hub * voxel, 6.5 * voxel);
 // windmillSails, so they can turn.
 export function windmill(box: Box) {
   const block = voxelBlocks(box);
-  block(-6, -4, -6, 12, 4, 12, p.ground.stone);
-  const wall = p.cottage.limewash;
+  block(-6, -4, -6, 12, 4, 12, p.stone);
+  const wall = p.cream;
   drum(block, 0, 10, 5.5, wall, 1, [{ pattern: "...DDD...", y: 0 }]);
   drum(block, 10, 9, 5, wall, 1, [{ pattern: "...WW...", y: 3.5 }]);
   drum(block, 19, 9, 4.5, wall, 1, [{ pattern: "...W...", y: 2.5 }]);
   // The stage the miller walks round to set the sails.
   drum(block, 10, 0.5, 7.5, p.wood, 2);
   // A stone hood over the door.
-  block(-2, 4, 5.5, 4, 0.5, 0.5, p.ground.stone);
+  block(-2, 4, 5.5, 4, 0.5, 0.5, p.stone);
   // A boat-shaped cap of tile.
-  block(-4.5, 28, -4, 9, 1, 8, p.cottage.tile);
-  block(-3.5, 29, -4.5, 7, 1, 9, p.cottage.tile);
-  block(-2.5, 30, -4, 5, 1, 8, p.cottage.tile);
-  block(-1.5, 31, -3, 3, 1, 6, p.cottage.tile);
+  block(-4.5, 28, -4, 9, 1, 8, p.terracotta);
+  block(-3.5, 29, -4.5, 7, 1, 9, p.terracotta);
+  block(-2.5, 30, -4, 5, 1, 8, p.terracotta);
+  block(-1.5, 31, -3, 3, 1, 6, p.terracotta);
   // The windshaft carries the hub out in front of the cap.
   block(-1, hub - 1, 4.5, 2, 2, 2, p.wood);
 }

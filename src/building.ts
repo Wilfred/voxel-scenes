@@ -67,7 +67,7 @@ export function casement(
     block(x, bottom, z, trim, clear, 1, surround);
     block(x + width - trim, bottom, z, trim, clear, 1, surround);
   }
-  block(x + jamb, bottom, z, width - 2 * jamb, clear, trim, palette.cottage.glass);
+  block(x + jamb, bottom, z, width - 2 * jamb, clear, trim, palette.glass);
   if (width >= 4) block(x + Math.floor(width - trim) / 2, bottom, z + trim, trim, clear, trim, surround);
 }
 
@@ -113,7 +113,7 @@ export function elevation(block: Blocks, x0: number, front: number, wallHeight: 
       const run = c === "D" || c === "L" ? c : "W|";
       while (i + w < pattern.length && run.includes(pattern[i + w])) w++;
       if (c === "D") {
-        block(x0 + i, 0, z, w, 0.5, 1, palette.ground.stone);
+        block(x0 + i, 0, z, w, 0.5, 1, palette.stone);
         block(x0 + i, 0.5, z, w, doorHeight - 0.5, 0.5, doorColor);
       } else if (c === "L") block(x0 + i, y, z, w, height, 0.5, doorColor);
       else casement(block, x0 + i, y, z, w, height, base && y < base.height ? base.color : wall);
@@ -169,7 +169,7 @@ export function pitchedRoof(
   eaves: number,
   tiers: number,
   endWall: number,
-  covering: number = palette.cottage.tile,
+  covering: number = palette.terracotta,
 ) {
   for (let i = 0; i < tiers; i++) {
     const inset = shape === "hip" ? i : 0;
@@ -187,12 +187,12 @@ export function pitchedRoof(
 }
 
 // Every roof covering, so a scene can lay snow on any of them.
-const roofCoverings = new Set<number>([palette.cottage.tile, palette.cottage.slate, palette.cottage.thatch]);
+const roofCoverings = new Set<number>([palette.terracotta, palette.slate, palette.tan]);
 
 // Lay deep snow on every roof drawn through `box`, half a voxel deep over each step.
 export function snowOnRoofs(box: Box): Box {
   return (x, y, z, w, h, d, color, yaw) => {
     box(x, y, z, w, h, d, color, yaw);
-    if (roofCoverings.has(color)) box(x, y + h / 2 + voxel / 4, z, w, voxel / 2, d, palette.ground.snow, yaw);
+    if (roofCoverings.has(color)) box(x, y + h / 2 + voxel / 4, z, w, voxel / 2, d, palette.snow, yaw);
   };
 }
