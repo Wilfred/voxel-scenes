@@ -56,13 +56,15 @@ export function casement(
   width: number,
   height: number,
   surround: number,
+  broad = false,
 ) {
   const trim = 0.5;
-  block(x, y, z, width, trim, 1, surround);
+  block(x, y, z, width, trim, broad ? 1.5 : 1, surround);
   block(x, y + height - trim, z, width, trim, 1, surround);
   const bottom = y + trim,
     clear = height - 2 * trim;
-  const jamb = width > 1 ? trim : 0;
+  // Broad openings use the wall itself as the jamb and a projecting sill.
+  const jamb = width > 1 && !broad ? trim : 0;
   if (jamb) {
     block(x, bottom, z, trim, clear, 1, surround);
     block(x + width - trim, bottom, z, trim, clear, 1, surround);
@@ -76,7 +78,7 @@ export function casement(
 // door and . plain wall. `y` and `height` place the row's windows and
 // loading doors. Doors stand on the floor. Every door is recessed half a
 // voxel into the wall.
-export type Row = { pattern: string; y: number; height?: number };
+export type Row = { pattern: string; y: number; height?: number; broad?: boolean };
 
 export type Walling = {
   wall: number;
@@ -94,13 +96,13 @@ export function elevation(block: Blocks, x0: number, front: number, wallHeight: 
   const doorColor = walling.door?.color ?? palette.wood;
   const z = front - 1;
   const length = Math.max(...rows.map(r => r.pattern.length), 0);
-  const fill = (x: number, from: number, to: number, w = 1) => {
+  const fill = (x: number, from: number, to: number, w: number) => {
     const split = base ? Math.min(Math.max(base.height, from), to) : from;
     if (split > from) block(x, from, z, w, split - from, 1, base!.color);
     if (to > split) block(x, split, z, w, to - split, 1, wall);
   };
   const gaps: [number, number][][] = Array.from({ length }, () => []);
-  for (const { pattern, y, height = 3 } of rows) {
+  for (const { pattern, y, height = 3, broad } of rows) {
     for (let i = 0; i < pattern.length; i++) {
       const c = pattern[i];
       if (c === "D") gaps[i].push([0, doorHeight]);
@@ -116,17 +118,22 @@ export function elevation(block: Blocks, x0: number, front: number, wallHeight: 
         block(x0 + i, 0, z, w, 0.5, 1, palette.stone);
         block(x0 + i, 0.5, z, w, doorHeight - 0.5, 0.5, doorColor);
       } else if (c === "L") block(x0 + i, y, z, w, height, 0.5, doorColor);
-      else casement(block, x0 + i, y, z, w, height, base && y < base.height ? base.color : wall);
+      else casement(block, x0 + i, y, z, w, height, base && y < base.height ? base.color : wall, broad);
       i += w - 1;
     }
   }
-  for (let i = 0; i < length; i++) {
+  // Give uninterrupted wall sections a single face. Separate columns
+  // can show fine vertical seams along their shared edges.
+  for (let i = 0; i < length;) {
+    let width = 1;
+    while (i + width < length && rows.every(({ pattern }) => pattern[i] === pattern[i + width])) width++;
     let from = 0;
     for (const [a, b] of gaps[i].sort((p, q) => p[0] - q[0])) {
-      if (a > from) fill(x0 + i, from, a);
+      if (a > from) fill(x0 + i, from, a, width);
       from = Math.max(from, b);
     }
-    if (from < wallHeight) fill(x0 + i, from, wallHeight);
+    if (from < wallHeight) fill(x0 + i, from, wallHeight, width);
+    i += width;
   }
 }
 
@@ -170,20 +177,46 @@ export function pitchedRoof(
   tiers: number,
   endWall: number,
   covering: number = palette.terracotta,
+  options: { joinRight?: boolean; loftWindow?: boolean } = {},
 ) {
+  // A saltbox starts two courses lower at the back. Continue the front
+  // wall until its shorter slope starts, then step both sides in together.
+  const drop = shape === "saltbox" ? 2 : 0;
   for (let i = 0; i < tiers; i++) {
+    const y = eaves + i;
+    const back = -halfDepth + i;
+    const front = halfDepth - Math.max(0, i - drop);
     const inset = shape === "hip" ? i : 0;
-    const back = -halfDepth + (shape === "saltbox" ? Math.floor(i / 2) : i);
-    const length = halfDepth - i - back;
-    const width = 2 * (halfWidth - inset);
-    if (shape === "hip" || length <= 2 || i + 1 === tiers) {
-      block(-halfWidth + inset, eaves + i, back, width, 1, length, covering);
+    const left = -halfWidth + inset;
+    // At a cross gable, follow the other roof's receding slope all the
+    // way to its ridge. Only the free end needs a gable wall setback.
+    const right = halfWidth - inset + (options.joinRight ? i : 0);
+    const width = right - left;
+    if (shape === "hip" || i === tiers - 1) {
+      block(left, y, back, width, 1, front - back, covering);
+      continue;
+    }
+    block(left, y, back, width, 1, 1, covering);
+    if (i >= drop) block(left, y, front - 1, width, 1, 1, covering);
+    // Return each free verge under the next step, closing the notches
+    // that would otherwise leave the tiles touching only at an edge.
+    for (const x of options.joinRight ? [left] : [left, right - 1]) {
+      block(x, y, back + 1, 1, 1, 1, covering);
+      if (i >= drop) block(x, y, front - 2, 1, 1, 1, covering);
+    }
+    const depth = front - back - 2;
+    const wallEnd = options.joinRight ? right : right - 1;
+    if (options.loftWindow && i < 3) {
+      // Leave the outer wall voxel open for the recessed east casement.
+      block(left + 1, y, back + 1, wallEnd - left - 2, 1, depth, endWall);
+      const side = (depth - 3) / 2;
+      block(wallEnd - 1, y, back + 1, 1, 1, side, endWall);
+      block(wallEnd - 1, y, 1.5, 1, 1, side, endWall);
     } else {
-      block(-halfWidth, eaves + i, back, width, 1, 1, covering);
-      block(-halfWidth, eaves + i, back + length - 1, width, 1, 1, covering);
-      block(-halfWidth + 1, eaves + i, back + 1, width - 2, 1, length - 2, endWall);
+      block(left + 1, y, back + 1, wallEnd - left - 1, 1, depth, endWall);
     }
   }
+  if (options.loftWindow) casement(eastward(block), -1.5, eaves, halfWidth - 2, 3, 3, endWall);
 }
 
 // Every roof covering, so a scene can lay snow on any of them. Sawn timber

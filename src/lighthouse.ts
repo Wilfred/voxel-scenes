@@ -19,24 +19,13 @@ export function lighthouse(box: Box, glow: Box) {
   drum(block, 12, 4, 3, wall, 1, [{ pattern: ".WW.", y: 0.5 }]);
   // A stone hood over the door.
   block(-1.5, 4, 4, 3, 0.5, 0.5, p.stone);
-  // The gallery, with a slim rail on posts round its edge.
-  drum(block, 16, 0.5, 4, iron);
-  for (const [x, z] of [
-    [-3.75, -3.75],
-    [3.5, -3.75],
-    [-3.75, 3.5],
-    [3.5, 3.5],
-    [-0.125, 3.5],
-    [3.5, -0.125],
-  ])
-    block(x, 16.5, z, 0.25, 1, 0.25, iron);
-  for (const [x, z, w, d] of [
-    [-3.75, -3.75, 7.5, 0.25],
-    [-3.75, 3.5, 7.5, 0.25],
-    [-3.75, -3.75, 0.25, 7.5],
-    [3.5, -3.75, 0.25, 7.5],
-  ])
-    block(x, 17.25, z, w, 0.25, d, iron);
+  // A square gallery carries the four corner posts of the rail.
+  block(-4, 16, -4, 8, 0.5, 8, iron);
+  for (const x of [-4, 3.5]) {
+    for (const z of [-4, 3.5]) block(x, 16.5, z, 0.5, 1, 0.5, iron);
+    block(x, 17.5, -4, 0.5, 0.5, 8, iron);
+    block(-3.5, 17.5, x, 7, 0.5, 0.5, iron);
+  }
   // The lantern: a lit drum two metres across behind glazing bars.
   drum(voxelBlocks(glow), 16.5, 3, 2, lamp, 0.5);
   for (const [x, z] of [

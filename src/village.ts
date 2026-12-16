@@ -197,7 +197,7 @@ export const mill: Model = box => {
     door: { height: 5, color: p.wood },
   });
   block(-4, 7.5, 5, 1, 0.5, 1, p.wood);
-  pitchedRoof(block, "gable", 9, 6, 8, 6, p.beige);
+  pitchedRoof(block, "gable", 9, 6, 8, 6, p.beige, p.terracotta, { loftWindow: true });
 };
 
 // The axle of the mill's water wheel, on the stream side of the mill, low
