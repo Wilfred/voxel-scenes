@@ -397,7 +397,7 @@ export function buildIsland(
       for (const cell of cells) {
         floes.add(cellKey(cell.x, cell.z));
         floeCells.push(cell);
-        ice(cell.x, floeTop - 0.25, cell.z, unit, 0.5, unit, palette.ground.ice);
+        ice(cell.x, floeTop - 0.25, cell.z, unit, 0.5, unit, palette.ground.snow);
       }
     }
   }
