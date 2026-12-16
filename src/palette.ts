@@ -2,8 +2,6 @@
 // look; the asset library shows them as swatches.
 export const palette = {
   wood: 0x766048,
-  // The pale cut face of sawn and split timber.
-  sawnWood: 0xa3845f,
   // Each foliage takes one green, and light picks out the facets of its
   // crown: pines are dark, broadleaves and glossy tropical trees mid, and
   // palm fronds and oasis greenery light and yellow.
@@ -17,8 +15,6 @@ export const palette = {
   // Sea cliffs and crags show their rock in bands of stone, dark and pale.
   darkStone: 0x7d796f,
   paleStone: 0x9c9584,
-  // Lying snow and sea ice.
-  snow: 0xecefeb,
   soil: 0x886f58,
   // Shallow beds of rivers and seas grade through mud to deep silt.
   mud: 0x8e967b,
@@ -30,10 +26,11 @@ export const palette = {
   adobe: 0xc9a07a,
   // Plaster walls and canvas.
   beige: 0xb9ab92,
-  // Whitewashed walls, the brightest walling in a green landscape, the
-  // pale bark of the royal palm, and chimney smoke.
-  cream: 0xe8e5dc,
-  // Thatch, and the bare earth of paths.
+  // Lying snow and sea ice, whitewashed walls, the pale bark of the royal
+  // palm, and chimney smoke.
+  white: 0xecefeb,
+  // Thatch, the bare earth of paths, and the cut face of sawn and split
+  // timber.
   tan: 0xa88d5c,
   terracotta: 0x9a6a50,
   slate: 0x5e6264,
@@ -78,7 +75,7 @@ export const assetColours = {
   // and decorations. White plumage is snow, and red paint matches the
   // apples.
   mark: {
-    white: palette.snow,
+    white: palette.white,
     dark: 0x2c2f31,
     iron: 0x4d5657,
     red: palette.red,
@@ -88,7 +85,7 @@ export const assetColours = {
   harvest: { blossom: 0xe8cec1, coconut: 0xb7843f },
   // Coats of farm animals.
   animal: {
-    fleece: palette.cream,
+    fleece: palette.white,
     fur: palette.soil,
     dark: palette.wood,
     hide: 0x3b3833,
@@ -96,7 +93,7 @@ export const assetColours = {
     muzzle: 0x8d7f74,
   },
   // A pale hull and a tan sail, light enough to read against the sea.
-  boat: { hull: palette.cream, sail: palette.sand },
+  boat: { hull: palette.white, sail: palette.sand },
   cloth: { canvas: palette.beige, dyed: palette.green },
   // Gulls and ducks share a bill colour.
   bill: 0xb89052,

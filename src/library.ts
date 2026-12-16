@@ -258,7 +258,7 @@ function library(renderer: THREE.WebGLRenderer) {
   ]);
 }
 
-// "sawnWood" becomes "Sawn wood".
+// "darkGreen" becomes "Dark green".
 function label(key: string) {
   const words = key.replace(/[A-Z]/g, c => " " + c.toLowerCase());
   return words[0].toUpperCase() + words.slice(1);

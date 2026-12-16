@@ -33,7 +33,7 @@ type House = {
   top: number;
 };
 
-const { stone, slate, beige: plaster, cream: limewash, terracotta: tile, tan: thatch } = palette;
+const { stone, slate, beige: plaster, white: limewash, terracotta: tile, tan: thatch } = palette;
 
 // In designNames order.
 const houses: House[] = [
@@ -87,7 +87,7 @@ const houses: House[] = [
   // Net mender’s house: tarred timber boarding on a stone sill under a
   // slate saltbox, its long back slope to the weather.
   {
-    walling: { wall: palette.wood, base: { height: 1, color: stone }, door: { height: 4, color: palette.sawnWood } },
+    walling: { wall: palette.wood, base: { height: 1, color: stone }, door: { height: 4, color: palette.tan } },
     covering: slate,
     wings: [
       {

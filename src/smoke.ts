@@ -16,7 +16,7 @@ export function createSmoke() {
     chimneys.forEach((chimney, c) => {
       for (let i = 0; i < puffsPerPlume; i++) {
         const material = new THREE.MeshLambertMaterial({
-          color: palette.cream,
+          color: palette.white,
           transparent: true,
           depthWrite: false,
         });
