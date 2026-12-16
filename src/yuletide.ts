@@ -7,7 +7,7 @@ import { cellKey } from "./cells";
 import type { GenerateOptions, Generated } from "./landscape";
 import { clearings } from "./clearings";
 import { outbuildingsFor, placeOutbuildings } from "./outbuildings";
-import { palette, snowShade } from "./palette";
+import { palette } from "./palette";
 import { cellNoise, seededRandom, wildlifeRandom } from "./random";
 import { findSite, footprintRange, terraceCost, weightedSite } from "./sites";
 import { cachedLattice, eachCell, landColumns, nearestCell, sceneExtent, terrainField } from "./terrain";
@@ -380,10 +380,7 @@ export function buildYuletide({ seed, model, density, designs = designsFor(seed)
     }
     const slope = Math.max(...[-1, 1].flatMap(d => [elevation(x + d, z), elevation(x, z + d)]).map(n => h - n));
     const trodden = path !== undefined || yards.onPath(x, z);
-    const color =
-      trodden || slope > 2.5 || (crag(x, z) > 0 && slope >= 1)
-        ? palette.ground.stone
-        : snowShade(h / 16 + 0.25 * relief(x - 29, z + 47));
+    const color = trodden || slope > 2.5 || (crag(x, z) > 0 && slope >= 1) ? palette.ground.stone : palette.ground.snow;
     // Snow lies a half-unit deep over soil and the rock beneath, which a
     // rectangular model shows on its cut faces. Where the ground drops a
     // whole unit or more, the snow caps bare rock.

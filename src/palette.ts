@@ -19,9 +19,8 @@ export const palette = {
   ground: {
     sand: 0xd9bc8b,
     stone: 0x8a8880,
+    // Lying snow and sea ice.
     snow: 0xecefeb,
-    // Sea ice, and lying snow in hollows, are cooler than open snow.
-    ice: 0xe0ebeb,
     soil: 0x886f58,
     silt: 0x506d60,
     riverbed: 0x8e967b,
@@ -135,9 +134,4 @@ export function seabedShade(t: number, rocky = false) {
   const { sand, riverbed, silt, stone } = palette.ground;
   const shades = rocky ? [stone, silt] : [sand, riverbed, silt];
   return shades[Math.max(0, Math.min(shades.length - 1, Math.round(t * (shades.length - 1))))];
-}
-
-// Pick a snow shade from 0 (low, sheltered) to 1 (high, exposed).
-export function snowShade(t: number) {
-  return t < 0.5 ? palette.ground.ice : palette.ground.snow;
 }
