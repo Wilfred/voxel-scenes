@@ -177,7 +177,7 @@ export function pitchedRoof(
   tiers: number,
   endWall: number,
   covering: number = palette.terracotta,
-  options: { joinRight?: boolean; loftWindow?: boolean } = {},
+  options: { joinRight?: boolean; loftWindow?: boolean; extraEaveDepth?: number } = {},
 ) {
   // A saltbox starts two courses lower at the back. Continue the front
   // wall until its shorter slope starts, then step both sides in together.
@@ -193,7 +193,9 @@ export function pitchedRoof(
     const right = halfWidth - inset + (options.joinRight ? i : 0);
     const width = right - left;
     if (shape === "hip" || i === tiers - 1) {
-      block(left, y, back, width, 1, front - back, covering);
+      // Give deep thatch a single solid edge so snow only settles on top.
+      const extra = i === 0 ? (options.extraEaveDepth ?? 0) : 0;
+      block(left, y - extra, back, width, 1 + extra, front - back, covering);
       continue;
     }
     block(left, y, back, width, 1, 1, covering);
