@@ -14,7 +14,10 @@ type Model = (box: Box, glow?: Box) => void;
 export const sheep: Model = box => {
   const cell = lattice(box, voxel / 4);
   for (const x of [-6, 3]) for (const z of [-2, 1]) cell(x, 0, z, x + 2, 3, z + 1, a.animal.dark);
-  cell(-7, 3, -3, 6, 10, 3, a.animal.fleece);
+  // Step the fleece in at the belly and along the back.
+  cell(-6, 3, -2, 5, 4, 2, a.animal.fleece);
+  cell(-7, 4, -3, 6, 9, 3, a.animal.fleece);
+  cell(-6, 9, -2, 5, 10, 2, a.animal.fleece);
   cell(6, 4, -2, 10, 8, 2, a.animal.dark);
   for (const z of [-3, 2]) cell(6, 7, z, 7, 8, z + 1, a.animal.dark);
 };
@@ -26,9 +29,10 @@ export const cow: Model = box => {
   cell(-9, 5, -3, -3, 11, 3, a.animal.hide);
   cell(-3, 5, -3, 1, 11, 3, a.animal.fleece);
   cell(1, 5, -3, 7, 11, 3, a.animal.hide);
-  cell(7, 7, -1.5, 11, 11, 1.5, a.animal.hide);
-  cell(11, 7, -1.5, 12, 9, 1.5, a.animal.muzzle);
-  for (const z of [-1, 1]) cell(8, 11, z * 2 - 0.5, 9, 12, z * 2 + 0.5, a.animal.hide);
+  cell(7, 7, -2, 10, 11, 2, a.animal.hide);
+  cell(10, 8, -2, 11, 11, 2, a.animal.hide);
+  cell(10, 6, -2, 12, 8, 2, p.stone);
+  for (const z of [-1, 1]) cell(8, 10, z * 3 - 1, 9, 11, z * 3 + 1, a.animal.hide);
   cell(-10, 6, -0.5, -9, 10, 0.5, a.animal.hide);
 };
 // A bay horse a little larger than life on quarter-voxel cells, like the cow,
@@ -47,7 +51,11 @@ export const horse: Model = box => {
       cell(x, 2, z, x + 1, 5, z + 1, a.animal.bay);
       cell(x, 5, z, x + 2, 7, z + 1, a.animal.bay);
     }
-  cell(-7, 7, -2, 6, 13, 2, a.animal.bay);
+  // A rounded haunch above the hind legs and a tucked flank.
+  cell(-6, 7, -2, -3, 13, 2, a.animal.bay);
+  cell(-7, 8, -2, -6, 12, 2, a.animal.bay);
+  cell(-3, 8, -2, 1, 13, 2, a.animal.bay);
+  cell(1, 7, -2, 6, 13, 2, a.animal.bay);
   // The neck climbs in even steps, its crest carrying the mane.
   cell(3, 13, -1, 8, 15, 1, a.animal.bay);
   cell(5, 15, -1, 9, 17, 1, a.animal.bay);
@@ -63,39 +71,35 @@ export const horse: Model = box => {
   cell(11, 15, -1, 13, 17, 1, a.animal.bay);
   cell(13, 15, -1, 14, 17, 1, a.animal.hide);
   cell(7, 21, -1, 8, 23, 1, a.animal.bay);
-  cell(-8, 7, -0.5, -7, 12, 0.5, a.animal.hide);
+  cell(-8, 8, -1, -7, 12, 1, a.animal.hide);
+  cell(-8, 4, -1, -6, 8, 1, a.animal.hide);
 };
 // A red deer stag a little larger than life, keeping its order of size above
 // the sheep. Its body is built on half-voxel cells, so its
 // blocks stay chunky at the wallpaper camera. Its legs are half a block
 // wide, at the outer edges of the body, so each pair stands apart as the
-// sheep's and cow's do. It has plain fur with no more than a stub of a tail,
-// and branching antlers on quarter-voxel cells, like the cow's head.
-export const deer: Model = box => {
+// sheep's and cow's do.
+function stag(box: Box, winter: boolean) {
   const cell = lattice(box, voxel / 2);
   for (const x of [-3, 1]) for (const z of [-1, 0.5]) cell(x, 0, z, x + 1, 3, z + 0.5, a.animal.dark);
-  cell(-4, 3, -1, 2, 5, 1, a.animal.fur);
-  cell(1, 5, -1, 2, 7, 1, a.animal.fur);
+  cell(-4, 3, -1, 2, 5, 1, winter ? a.animal.dark : a.animal.fur);
+  cell(1, 5, -1, 2, 7, 1, winter ? p.beige : a.animal.fur);
   cell(1, 7, -1, 3, 8, 1, a.animal.fur);
-  // Each beam rises from the crown of the head and sweeps back and out, with
-  // a brow tine and a middle tine reaching forward and a forked crown.
-  const fine = lattice(box, voxel / 4);
+  // Keep the antlers one quarter-voxel thick, with a single open fork.
+  const antler = lattice(box, voxel / 4);
   for (const side of [-1, 1]) {
-    const tine = (x0: number, y0: number, x1: number, y1: number, z0: number, z1: number) =>
-      side > 0 ? fine(x0, y0, z0, x1, y1, z1, a.animal.dark) : fine(x0, y0, -z1, x1, y1, -z0, a.animal.dark);
-    tine(2, 16, 3, 18, 1, 2);
-    tine(1, 18, 2, 21, 2, 3);
-    tine(0, 21, 1, 23, 3, 4);
-    tine(3, 17, 5, 18, 1, 2);
-    tine(2, 20, 4, 21, 2, 3);
-    tine(1, 23, 2, 25, 3, 4);
-    tine(-1, 23, 0, 25, 3, 4);
+    const z = side > 0 ? 1 : -2;
+    antler(2, 16, z, 3, 20, z + 1, a.animal.dark);
+    const outer = z + side;
+    antler(-1, 19, outer, 3, 20, outer + 1, a.animal.dark);
+    antler(-1, 20, outer, 0, 23, outer + 1, a.animal.dark);
+    antler(2, 20, outer, 3, 22, outer + 1, a.animal.dark);
   }
-};
-// A reindeer for Christmas: the stag with a red nose that shines unlit,
-// drawn to `glow`, so it reads at dusk.
+}
+export const deer: Model = box => stag(box, false);
+// A dark winter coat with a pale neck and a red nose that glows at dusk.
 export const reindeer: Model = (box, glow = box) => {
-  deer(box);
+  stag(box, true);
   lattice(glow, voxel / 4)(6, 14, -1, 8, 16, 1, a.mark.red);
 };
 // A three-metre handcart on quarter-voxel cells, its bed a metre and a
@@ -154,6 +158,9 @@ export const stall: Model = box => {
   const cell = lattice(box, voxel / 2);
   for (const x of [-7, 7]) for (const z of [-4, 3]) cell(x, 0, z, x + 1, 11, z + 1, p.wood);
   cell(-7, 4, -4, 8, 5, 4, p.wood);
+  // Two broad blocks of produce under the awning.
+  cell(-4, 5, -1, 0, 7, 3, p.red);
+  cell(1, 5, -1, 5, 7, 3, p.yellow);
   for (let i = 0; i < 5; i++) cell(3 * i - 7, 11, -5, 3 * i - 4, 12, 5, i % 2 ? a.cloth.canvas : a.cloth.dyed);
 };
 

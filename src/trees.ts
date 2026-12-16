@@ -23,10 +23,10 @@ const profiles: Record<"pine" | "broadleaf", [Profile, Profile][]> = {
     [[[1,7,1],[5,1,5],[7,1,7],[9,1,9],[7,1,7],[3,1,3]], [[1,3,1],[5,1,5],[3,1,3]]],
     // Norway spruce: a narrow spire, widest a third of the way up, tapering
     // to a leader.
-    [[[1,2,1],[3,1,3],[5,1,5],[7,2,7],[5,2,5],[3,3,3],[1,2,1]], [[1,1,1],[3,1,3],[5,1,5],[3,2,3],[1,1,1]]],
+    [[[1,3,1],[3,1,3],[5,1,5],[7,2,7],[5,3,5],[3,4,3],[1,2,1]], [[1,2,1],[3,1,3],[5,1,5],[3,3,3],[1,1,1]]],
     // Highland fir: a broad cone, widest near the ground, in even steps to
     // a pointed leader.
-    [[[1,2,1],[5,1,5],[9,1,9],[7,2,7],[5,2,5],[3,2,3],[1,2,1]], [[1,1,1],[5,1,5],[3,2,3],[1,2,1]]],
+    [[[1,2,1],[7,1,7],[9,2,9],[7,2,7],[5,2,5],[3,1,3],[1,1,1]], [[1,1,1],[5,2,5],[3,1,3],[1,1,1]]],
     // Cedar: two flat layers of foliage on one limb, the lower one wider,
     // under a flat top.
     [[[1,3,1],[5,1,5],[9,1,9],[7,1,7],[1,2,1],[7,1,7],[5,1,5],[3,1,3]], [[1,2,1],[5,1,5],[1,1,1],[5,1,5],[3,1,3]]],
@@ -39,7 +39,7 @@ const profiles: Record<"pine" | "broadleaf", [Profile, Profile][]> = {
     // Hornbeam: a dense crown, widest below its middle.
     [[[1,3,1],[3,1,3],[5,1,5],[7,1,7],[9,3,9],[7,1,7],[5,1,5],[3,1,3]], [[1,1,1],[3,1,3],[5,1,5],[7,1,7],[5,1,5],[3,1,3]]],
     // Alder: an upright block with bevelled ends on a straight trunk.
-    [[[1,3,1],[5,1,5],[7,5,7],[5,1,5],[3,1,3]], [[1,2,1],[3,1,3],[5,2,5],[3,1,3]]],
+    [[[1,3,1],[5,1,5],[7,5,7],[5,1,5],[3,1,3]], [[1,2,1],[3,1,3],[5,3,5],[3,1,3]]],
   ],
 };
 
@@ -244,10 +244,17 @@ const freeForms: Record<"palm" | "tropical" | "shrub", (Builder | [Profile, Prof
         }
       return parts;
     },
-    // Bramble: a low, spreading thicket.
+    // Bramble: two uneven tangles spreading from a low mat.
     sapling => {
-      const tiers: Tier[] = sapling ? [[5,1,3],[3,1,1]] : [[7,1,5],[5,1,3]];
-      return stack(tiers, false).map(p => ({ ...p, part: p.part === "trunk" ? "leaf" as const : p.part }));
+      if (sapling) return [
+        { x: 0, y: 0.5, z: 0, width: 5, height: 1, depth: 3, part: "leaf" },
+        { x: -1, y: 1.5, z: 0, width: 3, height: 1, depth: 3, part: "leaf" },
+      ];
+      return [
+        { x: 0, y: 0.5, z: 0, width: 7, height: 1, depth: 5, part: "leaf", round: true },
+        { x: -2, y: 2, z: 0, width: 3, height: 2, depth: 3, part: "leaf" },
+        { x: 1, y: 1.5, z: -1, width: 3, height: 1, depth: 3, part: "leaf" },
+      ];
     },
   ],
 };

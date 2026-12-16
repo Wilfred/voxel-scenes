@@ -1,6 +1,6 @@
 import { voxel } from "./scale";
 import { weightedSite, type Field } from "./sites";
-import { assetColours } from "./palette";
+import { assetColours, palette } from "./palette";
 import { lattice, turned, type Box } from "./voxels";
 
 export function addBird(
@@ -18,14 +18,13 @@ export function addBird(
     bird(scale * forward, scale * y, scale * side, length * scale, height * scale, width * scale, color);
   }
   if (species === "flying gull") {
-    // Long, narrow wings held flat, with dark tips.
+    // Each wing is a single flat span with a dark tip.
     part(0, 0, 0.75, 0.25, 0.25, assetColours.mark.white);
     part(0.3125, 0.125, 0.25, 0.25, 0.25, assetColours.mark.white);
-    part(0.5, 0.125, 0.125, 0.125, 0.125, assetColours.bill);
+    part(0.5, 0.125, 0.125, 0.125, 0.125, palette.yellow);
     for (const side of [-1, 1]) {
-      part(0, 0.0625, 0.375, 0.125, 0.5, assetColours.gull.wing, side * 0.375);
-      part(-0.0625, 0.0625, 0.25, 0.125, 0.25, assetColours.gull.wing, side * 0.75);
-      part(-0.0625, 0.0625, 0.25, 0.125, 0.125, assetColours.mark.iron, side * 0.9375);
+      part(0, 0.0625, 0.375, 0.125, 0.625, assetColours.gull.wing, side * 0.4375);
+      part(-0.0625, 0.0625, 0.25, 0.125, 0.25, assetColours.mark.iron, side * 0.875);
     }
     return;
   }
@@ -34,14 +33,17 @@ export function addBird(
     part(-0.0625, 0.1875, 0.375, 0.125, 0.375, assetColours.gull.wing);
     part(-0.3125, 0.1875, 0.125, 0.125, 0.25, assetColours.mark.iron);
     part(0.25, 0.3125, 0.25, 0.25, 0.25, assetColours.mark.white);
-    part(0.4375, 0.3125, 0.125, 0.125, 0.125, assetColours.bill);
+    part(0.4375, 0.3125, 0.125, 0.125, 0.125, palette.yellow);
     return;
   }
   const drake = species === "drake";
-  part(0, 0.0625, 0.75, 0.25, 0.375, drake ? assetColours.duck.breast : assetColours.duck.hen);
-  part(-0.125, 0.1875, 0.5, 0.125, 0.375, drake ? assetColours.duck.wing : assetColours.duck.henWing);
-  part(0.25, 0.3125, 0.25, 0.25, 0.25, drake ? assetColours.duck.head : assetColours.duck.henHead);
-  part(0.4375, 0.25, 0.125, 0.125, 0.25, assetColours.bill);
+  const cell = lattice(bird, voxel / 4);
+  cell(-3, -0.5, -1.5, 3, 1.5, 1.5, drake ? palette.beige : palette.tan);
+  cell(-3, 1.5, -1.5, 1, 2.5, 1.5, palette.wood);
+  // Lift the head one cell above the folded wings. Only the drake has a white collar.
+  cell(1, 1.5, -1, 3, 2.5, 1, drake ? palette.white : palette.soil);
+  cell(1, 2.5, -1, 3, 4.5, 1, drake ? palette.darkGreen : palette.soil);
+  cell(3, 2.5, -1, 4, 3.5, 1, palette.yellow);
 }
 
 export function waterfowl(
@@ -102,18 +104,16 @@ export function waterfowl(
   return placed;
 }
 
-// A mute swan afloat, facing +x, a little larger than life on quarter-voxel
-// cells: its neck held in an upright curve, an orange bill with a dark knob,
-// and its wings raised a little over its back.
+// A straight neck and a single raised tail step. Only the bill and
+// its dark knob need quarter-voxel detail.
 export const swan = (box: Box) => {
   const cell = lattice(box, voxel / 4);
-  cell(-6, -1, -3, 4, 3, 3, assetColours.mark.white);
-  cell(-7, 2, -2, -3, 4, 2, assetColours.mark.white);
-  cell(-8, 3, -1, -6, 5, 1, assetColours.mark.white);
-  cell(3, 3, -1, 5, 9, 1, assetColours.mark.white);
-  cell(4, 9, -1, 7, 11, 1, assetColours.mark.white);
-  cell(7, 9, -1, 9, 10, 1, assetColours.mark.orange);
-  cell(7, 10, -1, 8, 11, 1, assetColours.mark.dark);
+  cell(-6, -1, -3, 4, 3, 3, palette.white);
+  cell(-8, 3, -2, -4, 5, 2, palette.white);
+  cell(2, 3, -1, 4, 9, 1, palette.white);
+  cell(2, 9, -1, 6, 11, 1, palette.white);
+  cell(6, 9, -1, 8, 10, 1, assetColours.mark.orange);
+  cell(6, 10, -1, 7, 11, 1, assetColours.mark.dark);
 };
 
 // A pair of swans on open water within `radius` of a point, side

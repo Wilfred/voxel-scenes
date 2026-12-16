@@ -90,23 +90,12 @@ export const assetColours = {
     dark: palette.wood,
     hide: 0x3b3833,
     bay: 0x83573b,
-    muzzle: 0x8d7f74,
   },
   // A pale hull and a tan sail, light enough to read against the sea.
   boat: { hull: palette.white, sail: palette.sand },
   cloth: { canvas: palette.beige, dyed: palette.green },
-  // Gulls and ducks share a bill colour.
-  bill: 0xb89052,
   gull: { wing: 0xabb6b8 },
   penguin: { bib: 0xf1dfa6, ear: 0xe2a338 },
-  duck: {
-    breast: palette.beige,
-    wing: palette.wood,
-    head: palette.darkGreen,
-    hen: 0x957452,
-    henWing: palette.wood,
-    henHead: 0x886646,
-  },
   // Christmas lights and the lighthouse lamp, which shine unlit.
   lights: { lamp: 0xfff1c9, string: [0xffd27a, 0xff7a5c, 0xfff1c9, 0xffb347] },
 } as const;
