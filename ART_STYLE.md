@@ -176,7 +176,7 @@ for comparable members.
 
 The half-voxel is the shared subdivision. Use it for a small functional detail
 such as a signboard, sill or window reveal, in trees and buildings alike.
-Animals and hand-sized props such as creels can go one step finer, to
+Animals and small props such as handcarts can go one step finer, to
 quarter-voxel cells, so their legs and heads read at the established body
 size. Nothing solid is finer than that. Keep a single detail
 scale within each model.

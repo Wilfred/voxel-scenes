@@ -98,16 +98,6 @@ export const reindeer: Model = (box, glow = box) => {
   deer(box);
   lattice(glow, voxel / 4)(6, 14, -1, 8, 16, 1, a.mark.red);
 };
-// A slatted creel about 75 centimetres long with a rope handle, on the
-// animals' quarter-voxel cells.
-export const creel: Model = box => {
-  const cell = lattice(box, voxel / 4);
-  cell(-3, 0, -2, 3, 1, 2, p.wood);
-  for (const x of [-3, 2]) cell(x, 1, -2, x + 1, 3, 2, p.wood);
-  for (const z of [-2, 1]) cell(-2, 1, z, 2, 3, z + 1, p.wood);
-  cell(-1, 3, -2, 1, 4, 2, a.cloth.canvas);
-};
-
 // A three-metre handcart on quarter-voxel cells, its bed a metre and a
 // quarter wide, on wheels as tall as its bed is wide, set out on stub axles.
 // It carries three sacks of grain.
