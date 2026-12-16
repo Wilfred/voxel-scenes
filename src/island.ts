@@ -16,7 +16,6 @@ import { findSite, reservoir } from "./sites";
 import { cachedLattice, groundColumns, terrainField } from "./terrain";
 import { pier, shoreStairs } from "./trail-details";
 import { treePlanter } from "./trees";
-import { creel, villageYard } from "./village";
 import { voxel } from "./scale";
 import { facing, voxelBatch } from "./voxels";
 import { depthTexture } from "./water";
@@ -214,12 +213,6 @@ export function buildIsland(
   );
   const snap = (v: number) => Math.round(v * 2) / 2;
   const floeTop = 0.25;
-  const yard = villageYard(
-    box,
-    (x, z) => height(snap(x), snap(z)) + unit,
-    (x, z) => Math.hypot(x - centreX, z - centreZ) > 2.5 && !onStairs(snap(x), snap(z)) && !yards.near(x, z),
-  );
-  yard.place(creel, shore.x, shore.z, 0.32);
   const isSteep = (x: number, z: number, h: number) =>
     besideAny(x, z, (nx, nz) => Math.abs(height(nx, nz) - h) > unit, unit);
   const landX = Math.ceil(42 * density),
@@ -258,13 +251,7 @@ export function buildIsland(
         if (!(shape.beachTrees && h > 0)) continue;
       }
       const density = shape.density(x, z, h);
-      if (
-        yard.near(x, z, 1.25) ||
-        yards.near(x, z) ||
-        yards.onPath(x, z) ||
-        Math.hypot(x - centreX, z - centreZ) < 3.5 ||
-        random() > density
-      )
+      if (yards.near(x, z) || yards.onPath(x, z) || Math.hypot(x - centreX, z - centreZ) < 3.5 || random() > density)
         continue;
       const { species, design } = shape.tree(x, z, h, Math.hypot(x - centreX, z - centreZ));
       plantTree(x, top, z, species, random() < 0.25, design);
@@ -494,7 +481,7 @@ export function buildIsland(
         cz = snap(z),
         h = height(cx, cz);
       if (h < unit || h > 1 || isSteep(cx, cz, h) || onStairs(cx, cz) || yards.onPath(cx, cz)) return 0;
-      if (yard.near(x, z, 1.25) || yards.near(x, z)) return 0;
+      if (yards.near(x, z)) return 0;
       // Stay within a short waddle of the water.
       let wet = false;
       for (let k = 0; k < 8 && !wet; k++) {

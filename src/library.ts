@@ -1,6 +1,6 @@
 import { fenceBuilder } from "./fences";
 import { contactRays } from "./contact-rays";
-import { animals, appleTree, cart, creel, millAtRest, stall } from "./village";
+import { animals, appleTree, cart, millAtRest, stall } from "./village";
 import { christmasTree, snowman } from "./christmas";
 import { buildOutbuilding, buildingNames } from "./outbuildings";
 import { windmillAtRest } from "./windmill";
@@ -227,7 +227,6 @@ function library(renderer: THREE.WebGLRenderer) {
     ...boats,
     { name: "Handcart", draw: cart },
     { name: "Produce stall", draw: stall },
-    { name: "Fishing creel", draw: creel },
     { name: "Stacked firewood", draw: (box: Box) => firewood(box, 0, 0, 0) },
     { name: "Christmas tree", draw: (box: Box) => christmasTree(box, box) },
     { name: "Snowman", draw: snowman },
