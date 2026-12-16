@@ -1,6 +1,6 @@
 import { voxel } from "./scale";
 import { weightedSite, type Field } from "./sites";
-import { assetColours, palette } from "./palette";
+import { assetColours } from "./palette";
 import type { Box } from "./voxels";
 
 // An emperor penguin standing upright, facing `heading` from +x, on
