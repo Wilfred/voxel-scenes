@@ -51,7 +51,10 @@ export function adobe(box: Box) {
   for (const z of [1, 3]) block(4, 0, z, 0.5, 9, 0.5, wood);
   for (let y = 1; y < 9; y += 2) block(4, y, 1.5, 0.5, 0.5, 1.5, wood);
   // The ramada: four posts carrying a roof of poles.
-  for (const x of [4.5, 8.5]) for (const z of [0.5, 4.5]) block(x, 0, z, 0.5, 5.5, 0.5, wood);
+  for (const x of [4.5, 8.5]) {
+    for (const z of [0.5, 4.5]) block(x, 0, z, 0.5, 5, 0.5, wood);
+    block(x, 5, 0.5, 0.5, 0.5, 4.5, wood);
+  }
   for (let z = 0.5; z <= 5; z += 1) block(4.5, 5.5, z, 5, 0.5, 0.5, sawnWood);
   // The oven: a domed hearth on a low base, its mouth closed by a recessed
   // timber door.

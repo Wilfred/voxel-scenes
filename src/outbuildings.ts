@@ -1,5 +1,5 @@
 import { palette } from "./palette";
-import { pitchedRoof, range, voxelBlocks } from "./building";
+import { pitchedRoof, range, swapped, voxelBlocks } from "./building";
 import type { Field } from "./sites";
 import { cardinal, cellKey, type Cell } from "./cells";
 import { facing, type Box } from "./voxels";
@@ -23,30 +23,32 @@ export function buildOutbuilding(box: Box, kind: Kind) {
     block(-4, -4, -3, 8, 4, 6, stone);
     const walling = { wall: wood, base: { height: 1, color: stone }, door: { height: 4, color: sawnWood } };
     const front = [
-      { pattern: ".DD..WW.", y: 1 },
-      { pattern: ".LL.....", y: 5 },
+      { pattern: "...DD...", y: 1 },
+      { pattern: "...LL...", y: 5 },
     ];
     range(block, [-4, 4], [-3, 3], 9, front, [{ pattern: "..WW.", y: 5 }], walling);
-    block(-2.5, 8, 3, 1, 0.5, 2, wood);
-    pitchedRoof(block, "gable", 5, 4, 9, 4, wood, slate);
+    block(-0.5, 8, 3, 1, 1, 3, wood);
+    pitchedRoof(swapped(block, 0, 0), "gable", 4, 5, 9, 5, wood, slate);
   } else if (kind === "store") {
     // A long, low storehouse of rubble stone under a hipped tile roof, with
     // wide double doors for carts.
     block(-5, -4, -3, 10, 4, 6, stone);
-    range(block, [-5, 5], [-3, 3], 5, [{ pattern: ".DDD...WW.", y: 1 }], [], { wall: stone });
+    range(block, [-5, 5], [-3, 3], 5, [{ pattern: ".DDDD..WW.", y: 1 }], [], { wall: stone });
+    block(-5, 4, 3, 6, 1, 0.5, stone);
     pitchedRoof(block, "hip", 6, 4, 5, 3, stone, terracotta);
   } else {
     // An open-fronted timber shelter under a lean-to roof of sawn planks,
     // stacked with logs under cover.
     block(-5, -4, -3, 10, 4, 6, stone);
-    block(-5, 0, -3, 10, 6, 1, wood);
+    block(-5, 0, -3, 10, 7, 1, wood);
     for (const x of [-5, 4]) {
-      block(x, 0, -2, 1, 5, 4, wood);
+      block(x, 0, -2, 1, 6, 2, wood);
+      block(x, 0, 0, 1, 5, 2, wood);
       block(x, 0, 2, 1, 4, 1, wood);
     }
     for (let x = -4; x < 4; x += 2) block(x, 0, -2, 2, 2 - (x & 2 ? 0.5 : 0), 3, sawnWood);
-    for (let i = 0; i < 3; i++) block(-6, 4 + i, 3 - 2 * i - 1, 12, 1, 2, sawnWood);
-    block(-6, 7, -4, 12, 1, 2, sawnWood);
+    // Lap the boards by a voxel so each course bears on the one below.
+    for (let i = 0; i < 4; i++) block(-6, 4 + i, 2 - 2 * i, 12, 1, i === 0 ? 2 : 3, sawnWood);
   }
 }
 

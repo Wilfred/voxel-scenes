@@ -21,16 +21,15 @@ type Wing = {
   tiers: number;
   // Runs the ridge front to back, so the wing shows its gable to the front.
   gableFront?: boolean;
-  // Trims the roof's overhang where it meets another wing.
-  roofX?: [number, number];
+  // Meet the perpendicular gable on the right.
+  joinRight?: boolean;
 };
 type House = {
   walling: Walling;
   covering: number;
   wings: Wing[];
-  // Chimneys as x and z of their south-west corner, rising to `top`.
+  // Chimneys sit on the first wing’s ridge, located by their lower x and z.
   chimneys: [number, number][];
-  top: number;
 };
 
 const { stone, slate, beige: plaster, white: limewash, terracotta: tile, tan: thatch } = palette;
@@ -47,14 +46,13 @@ const houses: House[] = [
         x: [-5, 5],
         z: [-3, 5],
         walls: 5,
-        front: [{ pattern: ".WW.DD.WW.", y: 1 }],
+        front: [{ pattern: ".WW.DD.WW.", y: 1, broad: true }],
         east: [{ pattern: "..WW...", y: 1 }],
         roof: "gable",
-        tiers: 4,
+        tiers: 5,
       },
     ],
     chimneys: [[-5, 0]],
-    top: 11,
   },
   // Orchard house: a tall, square house of two storeys in warm plaster
   // under a hipped tile roof.
@@ -67,7 +65,7 @@ const houses: House[] = [
         z: [-3, 5],
         walls: 10,
         front: [
-          { pattern: ".WW..DD..WW.", y: 1 },
+          { pattern: ".WW..DD..WW.", y: 1, broad: true },
           { pattern: ".WW..WW..WW.", y: 6 },
         ],
         east: [
@@ -75,14 +73,13 @@ const houses: House[] = [
           { pattern: "..WW...", y: 6 },
         ],
         roof: "hip",
-        tiers: 4,
+        tiers: 5,
       },
     ],
     chimneys: [
-      [-4, 0],
-      [2, 0],
+      [-3, 0],
+      [1, 0],
     ],
-    top: 16,
   },
   // Net mender’s house: tarred timber boarding on a stone sill under a
   // slate saltbox, its long back slope to the weather.
@@ -93,15 +90,14 @@ const houses: House[] = [
       {
         x: [-6, 6],
         z: [-5, 5],
-        walls: 6,
+        walls: 5,
         front: [{ pattern: ".WW|WW..DD..", y: 2 }],
         east: [{ pattern: ".WW...WW.", y: 2 }],
         roof: "saltbox",
-        tiers: 6,
+        tiers: 7,
       },
     ],
-    chimneys: [[3, -2]],
-    top: 14,
+    chimneys: [[3, 0]],
   },
   // Crofter’s cottage: a long, low limewashed cottage under deep thatch,
   // with a chimney at each end of the ridge.
@@ -120,10 +116,9 @@ const houses: House[] = [
       },
     ],
     chimneys: [
-      [-6, 1],
-      [4, 1],
+      [-5, 1],
+      [3, 1],
     ],
-    top: 11,
   },
   // Farmhouse: an L of stone and tile, with a gabled wing standing forward
   // of the main range and the door in its gable.
@@ -138,7 +133,7 @@ const houses: House[] = [
         front: [{ pattern: ".WW..WW.", y: 2 }],
         roof: "gable",
         tiers: 4,
-        roofX: [-8, 0],
+        joinRight: true,
       },
       {
         x: [1, 7],
@@ -152,7 +147,6 @@ const houses: House[] = [
       },
     ],
     chimneys: [[-6, -3]],
-    top: 13,
   },
 ];
 
@@ -168,12 +162,14 @@ export function buildCottage(box: Box, design = 0) {
   const house = houses[design];
   const { walling, covering } = house;
   const block = voxelBlocks(box);
+  const extraCourse = covering === thatch ? 1 : 0;
   for (const wing of house.wings) {
     const { x, z, walls, tiers } = wing;
     block(x[0], -3, z[0], x[1] - x[0], 3, z[1] - z[0], stone);
     range(block, x, z, walls, wing.front, wing.east ?? [], walling);
     // Gable ends show the upper wall material.
-    const [roofX0, roofX1] = wing.roofX ?? [x[0] - 1, x[1] + 1];
+    const roofX0 = x[0] - 1,
+      roofX1 = wing.joinRight ? x[1] - 1 : x[1] + 1;
     const cx = (roofX0 + roofX1) / 2,
       cz = (z[0] + z[1]) / 2;
     if (wing.gableFront) {
@@ -181,21 +177,26 @@ export function buildCottage(box: Box, design = 0) {
       pitchedRoof(ridge, wing.roof, (z[1] - z[0]) / 2 + 1, (x[1] - x[0]) / 2 + 1, walls, tiers, walling.wall, covering);
     } else {
       const halfDepth = (z[1] - z[0]) / 2 + 1;
+      // A double course at the eaves gives the thatch a deep edge.
+      if (extraCourse) block(roofX0, walls, z[0] - 1, roofX1 - roofX0, extraCourse, 2 * halfDepth, covering);
       pitchedRoof(
         shifted(block, cx, cz),
         wing.roof,
         (roofX1 - roofX0) / 2,
         halfDepth,
-        walls,
+        walls + extraCourse,
         tiers,
         walling.wall,
         covering,
+        { joinRight: wing.joinRight },
       );
     }
   }
-  for (const [x, z] of house.chimneys) block(x, 4, z, 2, house.top - 4, 2, stone);
+  const main = house.wings[0];
+  const ridgeTop = main.walls + extraCourse + main.tiers;
+  for (const [x, z] of house.chimneys) block(x, ridgeTop, z, 2, 2, 2, stone);
   const [x, z] = house.chimneys[0];
-  return new Vector3((x + 1) * voxel, house.top * voxel, (z + 1) * voxel);
+  return new Vector3((x + 1) * voxel, (ridgeTop + 2) * voxel, (z + 1) * voxel);
 }
 
 type Clearings = ReturnType<typeof clearings>;
