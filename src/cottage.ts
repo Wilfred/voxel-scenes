@@ -162,7 +162,7 @@ export function buildCottage(box: Box, design = 0) {
   const house = houses[design];
   const { walling, covering } = house;
   const block = voxelBlocks(box);
-  const extraCourse = covering === thatch ? 1 : 0;
+  const extraEaveDepth = covering === thatch ? 1 : 0;
   for (const wing of house.wings) {
     const { x, z, walls, tiers } = wing;
     block(x[0], -3, z[0], x[1] - x[0], 3, z[1] - z[0], stone);
@@ -177,23 +177,21 @@ export function buildCottage(box: Box, design = 0) {
       pitchedRoof(ridge, wing.roof, (z[1] - z[0]) / 2 + 1, (x[1] - x[0]) / 2 + 1, walls, tiers, walling.wall, covering);
     } else {
       const halfDepth = (z[1] - z[0]) / 2 + 1;
-      // A double course at the eaves gives the thatch a deep edge.
-      if (extraCourse) block(roofX0, walls, z[0] - 1, roofX1 - roofX0, extraCourse, 2 * halfDepth, covering);
       pitchedRoof(
         shifted(block, cx, cz),
         wing.roof,
         (roofX1 - roofX0) / 2,
         halfDepth,
-        walls + extraCourse,
+        walls + extraEaveDepth,
         tiers,
         walling.wall,
         covering,
-        { joinRight: wing.joinRight },
+        { joinRight: wing.joinRight, extraEaveDepth },
       );
     }
   }
   const main = house.wings[0];
-  const ridgeTop = main.walls + extraCourse + main.tiers;
+  const ridgeTop = main.walls + extraEaveDepth + main.tiers;
   for (const [x, z] of house.chimneys) block(x, ridgeTop, z, 2, 2, 2, stone);
   const [x, z] = house.chimneys[0];
   return new Vector3((x + 1) * voxel, (ridgeTop + 2) * voxel, (z + 1) * voxel);
