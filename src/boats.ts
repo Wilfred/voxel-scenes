@@ -44,7 +44,7 @@ export function rowingBoat(box: Box, x: number, y: number, z: number, heading = 
   hull(cell, [2, 3, 3, 3, 3, 3, 3, 3, 3, 2, 2, 1], { hull: palette.wood, trim: palette.tan });
   cell(0, 1, -2, 2, 2, 2, palette.tan);
   cell(-5, 1, -2, -3, 2, 2, palette.tan);
-  for (const side of [-1, 1]) cell(-3, 2, side * 2 - 1, 3, 2.5, side * 2, palette.tan);
+  for (const z of [-2, 1]) cell(-4, 2, z, 2, 2.5, z + 1, palette.tan);
 }
 
 // A small sailing dinghy with a single tan sail sheeted along its boom.
