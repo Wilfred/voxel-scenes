@@ -249,12 +249,24 @@ export function buildIsland(
       if (shape.polar) {
         // Snow lies on level rock; cliffs and the tideline stay bare.
         const bare = h < unit || isSteep(x, z, h) || relief(3 * x + 71, 3 * z - 19) > 0.4;
-        columns.layered(x, z, top, path ? palette.ground.path : bare ? palette.ground.stone : palette.ground.snow, h);
+        columns.layered(
+          x,
+          z,
+          top,
+          path ? palette.cottage.thatch : bare ? palette.ground.stone : palette.ground.snow,
+          h,
+        );
         if (h < 1) continue;
       } else if (h >= 1) {
-        columns.layered(x, z, top, path ? palette.ground.path : grassShade(h / 8 + 0.25 * relief(x - 29, z + 47)), h);
+        columns.layered(
+          x,
+          z,
+          top,
+          path ? palette.cottage.thatch : grassShade(h / 8 + 0.25 * relief(x - 29, z + 47)),
+          h,
+        );
       } else {
-        columns.solid(x, z, top, path ? palette.ground.path : palette.ground.sand);
+        columns.solid(x, z, top, path ? palette.cottage.thatch : palette.ground.sand);
         if (!(shape.beachTrees && h > 0)) continue;
       }
       const density = shape.density(x, z, h);

@@ -189,7 +189,7 @@ export function buildDesert({ seed, model, density, designs = designsFor(seed) }
       h < 0
         ? palette.ground.riverbed
         : path !== undefined
-          ? palette.ground.path
+          ? palette.cottage.thatch
           : inPlot(x, z)
             ? (z - plot.z) % 2
               ? palette.ground.soil

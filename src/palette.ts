@@ -23,7 +23,6 @@ export const palette = {
     // Sea ice, and lying snow in hollows, are cooler than open snow.
     ice: 0xe0ebeb,
     soil: 0x886f58,
-    path: 0xad906a,
     silt: 0x506d60,
     riverbed: 0x8e967b,
   },
@@ -34,6 +33,7 @@ export const palette = {
     limewash: 0xe8e5dc,
     tile: 0x9a6a50,
     slate: 0x5e6264,
+    // Thatch, and the bare earth of paths.
     thatch: 0xa88d5c,
     glass: 0x778e89,
   },
