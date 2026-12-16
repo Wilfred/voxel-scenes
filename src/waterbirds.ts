@@ -1,6 +1,6 @@
 import { voxel } from "./scale";
 import { weightedSite, type Field } from "./sites";
-import { assetColours, palette } from "./palette";
+import { assetColours } from "./palette";
 import { lattice, turned, type Box } from "./voxels";
 
 export function addBird(
