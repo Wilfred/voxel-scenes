@@ -353,7 +353,10 @@ export function createWater(skyMap: THREE.CubeTexture, receiveCloudShadows: (mat
       float depthFraction = texture2D(seabed, p / depthExtent + 0.5).r;
       vec2 wind = coastal ? swellDirection : vec2(0.92, 0.392);
       vec2 across = vec2(-wind.y, wind.x);
-      vec2 uv = vec2(dot(p, wind), dot(p, across));
+      // Keep wind glints in world space. Bent wave fronts can stretch a
+      // single bright facet into a long ribbon behind an island.
+      vec2 windUv = vec2(dot(p, wind), dot(p, across)) + wavePhase - vec2(waveDrift, 0.0);
+      vec2 uv = windUv;
       // Coastal waves follow fronts bent by the shore, gathering where they
       // converge and calming where they spread.
       float spreading = 1.0;
@@ -370,7 +373,6 @@ export function createWater(skyMap: THREE.CubeTexture, receiveCloudShadows: (mat
         wind *= min(1.0, 1.6 / length(wind));
         across *= min(1.0, 1.6 / length(across));
       }
-      uv += wavePhase - vec2(waveDrift, 0.0);
       // Fade each octave before its wavelength approaches two pixels.
       vec2 footprint = fwidth(uv);
       vec2 slope = 0.006 * waveOctave(uv - 7.2, vec2(3.7, 8.8), footprint);
@@ -434,11 +436,11 @@ export function createWater(skyMap: THREE.CubeTexture, receiveCloudShadows: (mat
         float reach = 0.16 * ripple;
         float scattered = smoothstep(0.0, 2.0 * reach, rise);
         // Distant facets smaller than a pixel blend into an even shimmer.
-        vec2 facets = uv * vec2(1.5, 3.0);
+        vec2 facets = windUv * vec2(1.5, 3.0);
         float resolved = 1.0 - smoothstep(0.4, 1.0, max(fwidth(facets).x, fwidth(facets).y));
         float threshold = mix(0.35, 0.9, scattered);
         float lit = mix(1.0 - threshold, step(threshold, hashWave(floor(facets))), resolved);
-        float edge = bearing + 0.012 * resolved * (hashWave(floor(uv * vec2(0.7, 1.4)) + 5.3) - 0.5);
+        float edge = bearing + 0.012 * resolved * (hashWave(floor(windUv * vec2(0.7, 1.4)) + 5.3) - 0.5);
         // The column fades into the haze just below the sun.
         float fade = smoothstep(0.0, 0.035, rise);
         // Water beyond the depth map continues its edge: open sea, or the
