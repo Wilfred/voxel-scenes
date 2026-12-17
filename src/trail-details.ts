@@ -3,18 +3,23 @@ import { findSite, type Field } from "./sites";
 import { palette } from "./palette";
 import type { Box } from "./voxels";
 
-// Metre-long split logs, stacked in tiers across the two cells beside the
-// cottage. Alternate logs show pale sawn ends, so the pile reads as logs.
+// Stagger successive rows so each log rests between the two below it.
+// Wrap the pale core in bark of the same length for flush cuts at both ends.
 export function firewood(box: Box, x: number, h: number, z: number) {
-  for (const [tier, count] of [
-    [0, 7],
-    [1, 7],
-    [2, 5],
-  ]) {
+  const bark = voxel / 4;
+  const length = 2 * voxel;
+  for (let tier = 0; tier < 3; tier++) {
+    const count = 6 - tier;
     for (let i = 0; i < count; i++) {
-      const logX = x + (i - (count - 1) / 2) * voxel;
-      const color = (i + tier) % 2 ? palette.tan : palette.wood;
-      box(logX, h + (tier + 0.5) * voxel, z, voxel, voxel, 2 * voxel, color);
+      const cx = x + (i - (count - 1) / 2) * voxel;
+      const cy = h + (tier + 0.5) * voxel;
+      // Let a few logs sit further back to break up the flat face.
+      const cz = z + ((i + tier) % 3 === 0 ? -bark : 0);
+      box(cx, cy, cz, voxel / 2, voxel / 2, length, palette.sand);
+      for (const offset of [-1.5 * bark, 1.5 * bark]) {
+        box(cx, cy + offset, cz, voxel, bark, length, palette.wood);
+        box(cx + offset, cy, cz, bark, voxel / 2, length, palette.wood);
+      }
     }
   }
 }
