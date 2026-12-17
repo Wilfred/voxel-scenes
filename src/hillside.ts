@@ -151,6 +151,7 @@ export function buildHillside({ seed, model, density, designs = designsFor(seed)
     x < channel(z) && bankDistance(x, z) > 2 && bedrockHeight(x, z) < elevation(x, z) && !yards.onPath(x, z)
       ? Math.max(0, 0.3 - cover(x, z))
       : 0;
+  const grazing = wildlifeRandom(seed ^ 0x1b873593);
   const pasture = gatheringSite(
     { left: -radiusX + 2, right: radiusX - 2, back: -radiusZ + 2, front: radiusZ - 2 },
     cottage,
@@ -163,10 +164,10 @@ export function buildHillside({ seed, model, density, designs = designsFor(seed)
     wildlife,
   );
   if (pasture) {
-    // Graze together on the same grassy shelf, away from bare rock and
-    // the far side of the stream.
-    for (const turn of [0, 2])
-      yard.place(sheep, pasture.x, pasture.z, 0.6, turn, { random: wildlife, habitat, spread: 3 });
+    // Graze together on the cottage bank, away from bare rock and
+    // the water’s edge.
+    for (let i = 0; i < 6; i++)
+      yard.place(sheep, pasture.x, pasture.z, 0.6, Math.floor(4 * grazing()), { random: grazing, habitat, spread: 4 });
   }
   const poolDepth = (x: number, z: number) => {
     const cx = Math.round(x),

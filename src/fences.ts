@@ -48,8 +48,9 @@ export function fenceBuilder(box: Box, elevation: Field) {
 
 // Fence a square field reaching `half` cells either side of its centre in
 // two-cell bays, and hang the gate in the bay nearest the track.
-export function fencedField(
+function fencedField(
   box: Box,
+  floor: number,
   elevation: Field,
   centre: { x: number; z: number },
   half: number,
@@ -63,31 +64,37 @@ export function fencedField(
   for (let i = half; i > -half; i -= 2) corners.push([-half, i]);
   const distances = corners.map(([a, b], i) => {
     const [c, d] = corners[(i + 1) % corners.length];
-    return Math.min(...track.map(p => Math.hypot(p.x - x - (a + c) / 2, p.z - z - (b + d) / 2)));
+    const gx = x + (a + c) / 2,
+      gz = z + (b + d) / 2;
+    const outside = elevation(gx + Math.sign(d - b), gz - Math.sign(c - a));
+    if (outside <= 0 || Math.abs(outside - floor) > 0.5) return Infinity;
+    return Math.min(...track.map(p => Math.hypot(p.x - gx, p.z - gz)));
   });
   const gate = distances.indexOf(Math.min(...distances));
-  const fence = fenceBuilder(box, elevation);
+  if (!Number.isFinite(distances[gate])) return false;
+  const fence = fenceBuilder(box, () => floor);
   corners.forEach(([a, b], i) => {
     const [c, d] = corners[(i + 1) % corners.length];
     fence.bay(x + a, z + b, x + c, z + d, i === gate);
   });
   fence.finish();
+  return true;
 }
 
 // Each kind of stock grazes from its own seeded stream.
-export type Stock = { draw: (box: Box) => void; count: number; radius: number; stream: number };
+export type Stock = { draw: (box: Box) => void; count: number; minimum?: number; radius: number; stream: number };
 export const livestock = {
   horses: (count: number): Stock => ({ draw: horse, count, radius: 0.9, stream: 0x7f4a7c15 }),
   cattle: (count: number): Stock => ({ draw: cow, count, radius: 0.8, stream: 0x2545f491 }),
-  sheep: (count: number): Stock => ({ draw: sheep, count, radius: 0.65, stream: 0x1b873593 }),
+  sheep: (count: number): Stock => ({ draw: sheep, count, minimum: 4, radius: 0.5, stream: 0x1b873593 }),
 };
 
-// Fence a field and graze its stock in it, but only where at least one
-// animal fits, so no fence encloses an empty field. A dry run places the
-// animals first; the drawing run replays the same seeded stream, so they
-// stand in the same places. Returns whether the field was built.
-export function stockedField(
+// Fence a field and graze its stock in it, only where enough animals
+// fit to form a group. Replay the dry run with the same seed so the
+// animals stand in the same places.
+function stockedField(
   box: Box,
+  floor: number,
   elevation: Field,
   centre: { x: number; z: number },
   half: number,
@@ -97,22 +104,23 @@ export function stockedField(
 ) {
   const inside = (x: number, z: number) => Math.abs(x - centre.x) < half - 0.1 && Math.abs(z - centre.z) < half - 0.1;
   function graze(target: Box) {
-    const herd = villageYard(target, elevation, inside);
+    const herd = villageYard(target, () => floor, inside);
     const random = seededRandom(seed);
     let placed = 0;
     for (let i = 0; i < stock.count; i++) {
-      const dx = (i - (stock.count - 1) / 2) * 1.5;
-      if (herd.place(stock.draw, centre.x + dx, centre.z + (i % 2), stock.radius, random() < 0.5, { random })) placed++;
+      const dx = (i - (stock.count - 1) / 2) * Math.min(1.5, (2 * half) / stock.count);
+      const turn = stock.draw === sheep ? Math.floor(random() * 4) : random() < 0.5;
+      if (herd.place(stock.draw, centre.x + dx, centre.z + (i % 2), stock.radius, turn, { random })) placed++;
     }
     return placed;
   }
-  if (graze(() => {}) === 0) return false;
-  fencedField(box, elevation, centre, half, track);
+  if (graze(() => {}) < (stock.minimum ?? 1)) return false;
+  if (!fencedField(box, floor, elevation, centre, half, track)) return false;
   graze(box);
   return true;
 }
 
-type Enclosure = { x: number; z: number; half: number };
+type Enclosure = { x: number; z: number; half: number; floor: number };
 
 // Lay out fenced fields of stock on gentle ground beside a track. Each field
 // takes the cheapest square site in its search area: its whole enclosure
@@ -133,6 +141,9 @@ export function farmland(
   const fields: Enclosure[] = [];
   const inField = (x: number, z: number, margin: number) =>
     fields.some(f => Math.abs(x - f.x) <= f.half + margin && Math.abs(z - f.z) <= f.half + margin);
+  // The turf, fence posts and livestock all stand on the same terrace.
+  const height = (x: number, z: number) =>
+    fields.find(f => Math.abs(x - f.x) <= f.half && Math.abs(z - f.z) <= f.half)?.floor;
   function field(search: Search, half: number, target: { x: number; z: number }, stock: Stock) {
     const rejected: { x: number; z: number }[] = [];
     for (let attempt = 0; attempt < 4; attempt++) {
@@ -163,12 +174,16 @@ export function farmland(
         );
       });
       if (!site) return;
-      if (stockedField(box, elevation, site, half, track, stock, seed ^ stock.stream)) {
-        fields.push({ ...site, half });
+      // Follow the centre cell on gentle slopes. Where the field spans
+      // two layers, meet halfway so no cell moves more than one layer.
+      const { low, high } = footprintRange(elevation, site.x, site.z, [-half, half], [-half, half])!;
+      const floor = high - low > 0.5 ? low + 0.5 : elevation(site.x, site.z);
+      if (stockedField(box, floor, elevation, site, half, track, stock, seed ^ stock.stream)) {
+        fields.push({ ...site, half, floor });
         return site;
       }
       rejected.push(site);
     }
   }
-  return { field, inField };
+  return { field, inField, height };
 }

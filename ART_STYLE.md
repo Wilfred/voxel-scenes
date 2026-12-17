@@ -99,8 +99,9 @@ rather than gathering them by the cottage. Make suitable sites more likely
 while leaving room for variation. Keep flocks loose and give pairs enough space
 for their silhouettes to separate.
 
-Let fences explain land use. At the mill, the paddock gate faces the cart
-track. Fence a field only where its animals stand in it, and gather fields near
+Keep the enclosed pasture level so both rails run straight through every
+corner. Face the gate toward a track with a walkable step outside. Let sheep
+graze in loose flocks of five or six. Gather fields near
 the buildings and each other, with horses kept close to the house or mill. On
 steep paths a short guardrail marks the drop. A kitchen-garden fence is another
 direction to explore when a cottage has a cultivated patch to enclose.
