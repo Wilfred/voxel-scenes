@@ -144,6 +144,8 @@ export function buildIsland(
   }
   const stairs = new Set(route.map(p => cellKey(p.x, p.z)));
   const onStairs = (x: number, z: number) => stairs.has(cellKey(x, z));
+  const nearSteps = (x: number, z: number, margin: number) =>
+    route.some(p => Math.abs(x - p.x) <= margin && Math.abs(z - p.z) <= margin);
   const facadeAngle = Math.atan2(forwardX, forwardZ);
   const doorOffset = cottageDoor(designs.cottage);
   const centreX = cottageX - sideX * doorOffset;
@@ -254,7 +256,28 @@ export function buildIsland(
       if (yards.near(x, z) || yards.onPath(x, z) || Math.hypot(x - centreX, z - centreZ) < 3.5 || random() > density)
         continue;
       const { species, design } = shape.tree(x, z, h, Math.hypot(x - centreX, z - centreZ));
-      plantTree(x, top, z, species, random() < 0.25, design);
+      // Leave a verge on the shore stairs without shifting the random
+      // sequence for the rest of the woodland.
+      const young = random() < 0.25;
+      if (!nearSteps(x, z, species === "palm" ? 2 : 1)) {
+        plantTree(x, top, z, species, young, design);
+        continue;
+      }
+      // Keep beach palms framing the stairs by moving them along the
+      // same contour, only where the crown and trunk have room.
+      if (species !== "palm") continue;
+      const site = findSite(x - 3, x + 3, z - 3, z + 3, unit, (px, pz) =>
+        Math.abs(px) <= landX &&
+        Math.abs(pz) <= landZ &&
+        height(px, pz) === h &&
+        !nearSteps(px, pz, 2) &&
+        Math.hypot(px - centreX, pz - centreZ) >= 3.5 &&
+        !yards.near(px, pz) &&
+        !yards.onPath(px, pz)
+          ? Math.hypot(px - x, pz - z)
+          : Infinity,
+      );
+      if (site) plantTree(site.x, top, site.z, species, young, design);
     }
   }
 
