@@ -39,7 +39,7 @@ const profiles: Record<"pine" | "broadleaf", [Profile, Profile][]> = {
     // Hornbeam: a dense crown, widest below its middle.
     [[[1,3,1],[3,1,3],[5,1,5],[7,1,7],[9,3,9],[7,1,7],[5,1,5],[3,1,3]], [[1,1,1],[3,1,3],[5,1,5],[7,1,7],[5,1,5],[3,1,3]]],
     // Alder: an upright block with bevelled ends on a straight trunk.
-    [[[1,3,1],[5,1,5],[7,5,7],[5,1,5],[3,1,3]], [[1,2,1],[3,1,3],[5,3,5],[3,1,3]]],
+    [[[1,3,1],[5,1,5],[7,5,7],[5,1,5],[3,1,3]], [[1,2,1],[3,1,3],[5,2,5],[3,1,3]]],
   ],
 };
 
@@ -181,7 +181,7 @@ const freeForms: Record<"palm" | "tropical" | "shrub", (Builder | [Profile, Prof
     // pale skirt of dead fronds hanging against the trunk.
     sapling => {
       const parts: Part[] = [];
-      const height = sapling ? 1 : 10;
+      const height = sapling ? 3 : 10;
       parts.push({ x: 0, y: height / 2, z: 0, width: 1, height, depth: 1, part: "trunk" });
       if (!sapling) parts.push({ x: 0, y: height - 2, z: 0, width: 3, height: 4, depth: 3, part: "dead" });
       parts.push({ x: 0, y: height + 1, z: 0, width: 3, height: 2, depth: 3, part: "leaf" });
@@ -244,16 +244,16 @@ const freeForms: Record<"palm" | "tropical" | "shrub", (Builder | [Profile, Prof
         }
       return parts;
     },
-    // Bramble: two uneven tangles spreading from a low mat.
+    // Bramble: low tangles spreading from a mat.
     sapling => {
       if (sapling) return [
         { x: 0, y: 0.5, z: 0, width: 5, height: 1, depth: 3, part: "leaf" },
-        { x: -1, y: 1.5, z: 0, width: 3, height: 1, depth: 3, part: "leaf" },
+        { x: -1, y: 1.25, z: 0, width: 3, height: 0.5, depth: 3, part: "leaf" },
       ];
       return [
         { x: 0, y: 0.5, z: 0, width: 7, height: 1, depth: 5, part: "leaf", round: true },
-        { x: -2, y: 2, z: 0, width: 3, height: 2, depth: 3, part: "leaf" },
-        { x: 1, y: 1.5, z: -1, width: 3, height: 1, depth: 3, part: "leaf" },
+        { x: -2, y: 1.5, z: 0, width: 3, height: 1, depth: 3, part: "leaf" },
+        { x: 2, y: 1.5, z: -1, width: 1, height: 1, depth: 3, part: "leaf" },
       ];
     },
   ],

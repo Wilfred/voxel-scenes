@@ -9,6 +9,7 @@ import type { Box } from "./voxels";
 // Each post is shared by the bays that meet there. Step the rails at a post
 // when neighbouring bays sit on different terrain layers.
 export function fenceBuilder(box: Box, elevation: Field) {
+  const thickness = voxel / 2;
   const posts = new Map<string, { x: number; z: number; bottom: number; top: number }>();
   function bay(x: number, z: number, endX: number, endZ: number, gate = false) {
     const floor = Math.max(elevation(x, z), elevation(endX, endZ));
@@ -22,28 +23,25 @@ export function fenceBuilder(box: Box, elevation: Field) {
       posts.set(key, { x: px, z: pz, bottom: elevation(px, pz), top: Math.max(existing?.top ?? top, top) });
     }
     const alongX = x !== endX;
-    const span = Math.abs(endX - x) + Math.abs(endZ - z) - voxel;
+    const span = Math.abs(endX - x) + Math.abs(endZ - z) - thickness;
     const cx = (x + endX) / 2,
       cz = (z + endZ) / 2;
-    // A gate's rails are half as thick, flush with one face of the posts.
-    const thickness = gate ? voxel / 2 : voxel;
-    const shift = gate ? voxel / 4 : 0;
     for (const offset of [voxel, 2.5 * voxel]) {
       box(
-        alongX ? cx : cx + shift,
-        floor + offset + voxel / 4,
-        alongX ? cz + shift : cz,
+        cx,
+        floor + offset + thickness / 2,
+        cz,
         alongX ? span : thickness,
-        voxel / 2,
+        thickness,
         alongX ? thickness : span,
         palette.wood,
       );
     }
-    if (gate) box(cx, floor + 2 * voxel, cz, voxel, voxel, voxel, palette.wood);
+    if (gate) box(cx, floor + 2 * voxel, cz, thickness, voxel, thickness, palette.wood);
   }
   function finish() {
     for (const { x, z, bottom, top } of posts.values())
-      box(x, (bottom + top) / 2, z, voxel, top - bottom, voxel, palette.wood);
+      box(x, (bottom + top) / 2, z, thickness, top - bottom, thickness, palette.wood);
   }
   return { bay, finish };
 }
