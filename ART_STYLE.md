@@ -129,14 +129,15 @@ natural scale.
 ## Model proportions
 
 Use two metres per world unit. A voxel is half a metre, 0.25 world units.
-Cottage walls occupy 14 × 10 voxels (7 × 5 metres), and a doorway is
-two voxels wide and four high. Trees use the same voxel. These dimensions describe the depicted landscape. The camera and screen
-size determine its apparent miniature scale.
+Keep buildings, trees, boats and props at the same physical scale. Cottage
+walls fit within 14 × 10 voxels (7 × 5 metres). Use a two-by-four-voxel
+doorway as a one-by-two-metre reference. Compare models side by side on
+the same ground line and at the same zoom. Check a cart against the gate,
+a boat against the pier and the height of a tree against the roof.
 
-Treat the scale as a guideline. These are decorative images, not accurate
-simulations, so draw small animals larger than life until the shapes that
-identify them read from the wallpaper camera: a sheep's dark face, a duck's
-head and bill. Keep their order of size, so a sheep stays smaller than a
+Animals can be larger than life so their identifying shapes read from
+the wallpaper camera, such as a sheep's dark face or a duck's head and bill.
+Keep their order of size, so a sheep stays smaller than a
 deer. As a starting point, sheep are two fifths larger than life, and
 swimming ducks and gulls about 0.9 metres from tail to bill. Leave out
 animals and props that would still be dots at that scale, such as hens,
@@ -145,10 +146,34 @@ Emperor penguins are half as tall again as life, at 1.75 metres, so their
 golden ear patches read. The horse and red deer are a little larger than life.
 The cows, boats, cottage and trees stay at their true scale.
 
+## Buildings
+
 Use the Stone bothy and Orchard house as cottage references. Keep the roof
 silhouette clear and align projections such as porches and bays to the brick
 grid. Give the cottage a legible entrance, softly contrasting windows, and its
 familiar chimney smoke.
+
+Give each building a roof that suits its plan and purpose. Turn the net
+loft’s gable towards the loading doors so the hoist can reach beyond the
+eaves. Carry a saltbox’s long slope down to a lower back wall. Look from
+above to check that intersecting ridges meet and the roof courses fill
+the valley between them. Check the rear view for unsupported edges.
+
+Build from substantial blocks, as on the shore stairs where a stone base
+carries a timber tread. Rest porch beams on posts and gallery posts on
+the deck. Make deep thatch a single thick course at the eaves so snow
+settles only on top.
+
+Cut openings into the wall. Set glass back half a voxel so the jambs cast
+shadows. For a broad window, let the wall form the jambs and project the
+sill half a voxel to catch the light. One pane or a pair with a single
+mullion usually reads clearly across the valley.
+
+Keep a cottage door visible from the wallpaper camera and connect it to its
+approach. Give the entrance depth with a recessed door and low stone sill.
+Let open-sided working buildings reveal the space where their work happens.
+
+## Woodland and terrain
 
 Give woodland trees a trunk one voxel across, with one to one and a half
 metres of it visible below simple, full crowns, except where a long bare trunk
@@ -170,10 +195,6 @@ Keep shrubs sparse enough that the meadows stay quiet.
 
 Give larger landscapes a few working buildings on gentle ground beside a route
 that explains their presence.
-
-Keep a cottage door visible from the wallpaper camera and connect it to its
-approach. Give the entrance depth with a recessed door and low stone sill.
-Let open-sided working buildings reveal the space where their work happens.
 
 Around waterfalls, establish the grassy valley, bedrock and soil cover before
 carving the channel. Exposed stone should continue naturally from an outcrop
@@ -203,7 +224,3 @@ span and a dark tip on each side.
 Keep a single detail grid within each model. Nothing solid is finer than a
 quarter-voxel. Water, foam and smoke can depart from the solid grid for
 surface and air effects.
-
-Give cottage windows deep reveals. At wallpaper scale one inset pane, or a
-pair with a single mullion, can describe the opening. Let the wall material
-form the sill and jambs.
