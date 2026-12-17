@@ -143,7 +143,7 @@ if (!context) {
     frame = 0;
     const elapsed = Math.max(0, now - started) / 1000;
     const coastal = landscape?.scene.coastal ?? false;
-    surface.drift.value = coastal ? elapsed * 0.24 : 0;
+    surface.drift.value = coastal ? elapsed * 0.16 : 0;
     if (smoke.plume.visible) smoke.update(elapsed);
     const turning = landscape?.generated.turning ?? [];
     for (const { part, axis, perMinute } of turning)

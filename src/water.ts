@@ -367,39 +367,45 @@ export function createWater(skyMap: THREE.CubeTexture, receiveCloudShadows: (mat
         across += vec2(changeX.y, changeZ.y);
         wind += vec2(changeX.x, changeZ.x);
         spreading = clamp(sqrt(length(across)), 0.15, 1.3);
-        wind *= min(1.0, 6.0 / length(wind));
-        across *= min(1.0, 6.0 / length(across));
+        wind *= min(1.0, 1.6 / length(wind));
+        across *= min(1.0, 1.6 / length(across));
       }
       uv += wavePhase - vec2(waveDrift, 0.0);
       // Fade each octave before its wavelength approaches two pixels.
       vec2 footprint = fwidth(uv);
-      vec2 slope = 0.014 * waveOctave(uv - 7.2, vec2(3.7, 8.8), footprint);
+      vec2 slope = 0.006 * waveOctave(uv - 7.2, vec2(3.7, 8.8), footprint);
       if (coastal) {
-        // Short-crested chop, as wind waves interfere: wavelets from a spread
-        // of directions around the local direction of travel, each with a
-        // sharp crest and a broad trough. Calmer slicks drift across it.
-        float slick = mix(0.45, 1.0, smoothstep(0.25, 0.75, valueNoise(p / 23.0 + wavePhase)));
-        float open = mix(0.4, 1.0, smoothstep(0.05, 0.4, depthFraction));
-        // Wander the wavelets so their crests stay short.
-        vec2 wander = uv + 3.0 * vec2(valueNoise(uv / 7.0), valueNoise(uv / 7.0 + 9.1));
-        vec2 chop = vec2(0.0);
+        // Broad patches of quiet water separate occasional groups of
+        // waves. Let the groups drift more slowly than individual crests.
+        vec2 drift = p - swellDirection * waveDrift * 0.5;
+        float group = smoothstep(0.48, 0.82, valueNoise(drift / 15.0 + wavePhase));
+        float exposure = mix(0.25, 1.0, smoothstep(0.05, 0.45, depthFraction));
+        // Keep the crests irregular as they bend around headlands.
+        // Vary the phase in world space so converging fronts do not
+        // turn into concentric rings along a reef.
+        vec2 wander = uv + 2.8 * vec2(valueNoise(drift / 5.0), valueNoise(drift / 5.0 + 9.1));
+        vec2 waves = vec2(0.0);
         float total = 0.0;
-        for (int i = 0; i < 9; i++) {
+        for (int i = 0; i < 6; i++) {
           float n = float(i);
-          float angle = 1.1 * (fract(n * 0.618 + 0.31) - 0.5) * 2.0;
-          float wavelength = 1.3 + 3.2 * fract(n * 0.382 + 0.17);
+          float angle = 0.95 * (fract(n * 0.618 + 0.31) - 0.5) * 2.0;
+          float wavelength = 3.5 + 4.5 * fract(n * 0.382 + 0.17);
           vec2 heading = vec2(cos(angle), sin(angle)) * (6.2832 / wavelength);
           float phase = dot(wander, heading) + 6.2832 * hashWave(vec2(n, 3.7));
           float weight = wavelength * (1.0 - smoothstep(0.15, 0.4, length(footprint) / wavelength));
-          chop += weight * 2.5 * cos(phase) * exp(2.5 * (sin(phase) - 1.0)) * heading;
+          waves += weight * cos(phase) * (1.0 + 0.35 * sin(phase)) * heading;
           total += wavelength;
         }
-        slope += chop * (0.8 * slick * open * spreading / total);
+        slope += waves * (mix(0.035, 0.17, group) * exposure * spreading / total);
       } else {
-        slope += 0.16 * waveOctave(uv, vec2(0.35, 0.6), footprint)
-               + 0.049 * waveOctave(uv + 12.1, vec2(1.1, 2.0), footprint);
+        slope += 0.12 * waveOctave(uv, vec2(0.35, 0.6), footprint)
+               + 0.025 * waveOctave(uv + 12.1, vec2(1.1, 2.0), footprint);
       }
       vec2 tilt = (slope.x * wind + slope.y * across) * mix(0.10, 0.30, depthFraction);
+      // Small wind ripples cross the swell independently of the shoreline.
+      if (coastal) tilt += 0.009 * waveOctave(p - swellDirection * waveDrift, vec2(1.0, 1.7), fwidth(p));
+      // Ease the steepest facets back where several crests meet.
+      tilt *= inversesqrt(1.0 + 100.0 * dot(tilt, tilt));
       // Perspective views see the surface along a different ray at every point.
       vec3 eye = isOrthographic ? viewDirection : normalize(cameraPosition - waterPoint);
       vec3 n = faceforward(normalize(waterNormal), -eye, normalize(waterNormal));

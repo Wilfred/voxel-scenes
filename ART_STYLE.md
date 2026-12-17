@@ -3,7 +3,8 @@
 Voxel Scenes generates a fresh landscape for a desktop wallpaper each day.
 Aim for chunky voxel shapes, tactile surfaces, and a clear terrain silhouette.
 Use the whole viewport to compose a calm landscape. Let broad shapes, a
-restrained palette, and sparing detail set the mood.
+restrained palette, and sparing detail set the mood. Keep the scene calming
+in motion as well as in the saved wallpaper.
 
 Build woodland props from a few large blocks. Give wildlife a simple shape
 that identifies it from the wallpaper camera, such as a duck's head and bill.
@@ -72,8 +73,10 @@ the sky distinct values so their broad shapes read clearly across the wallpaper.
   the depicted sun.
 - Give skies and water natural depth. A sky grades from the haze colour at
   the horizon to a deeper zenith. Shallow water shows the bed through actual
-  transparency, and calm water reflects the nearby banks. Keep ripples broad
-  and calm at wallpaper scale.
+  transparency, and calm water reflects the nearby banks. Leave long stretches
+  of quiet sea between occasional groups of low, rounded waves. Let them
+  bend around headlands and soften in the shallows. Keep the reflections
+  of boats and banks legible, especially in sheltered water.
 - At sunrise and sunset, set the sun on the vista's skyline beside the focus,
   with a glitter path below it on open water. Light the land from where it
   sits.
