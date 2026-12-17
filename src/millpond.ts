@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { cardinal } from "./cells";
+import { footprintRange } from "./sites";
 import { clearings } from "./clearings";
 import { designsFor } from "./designs";
 import { swanPair, waterfowl } from "./waterbirds";
@@ -11,7 +13,7 @@ import { terrainTrail } from "./trails";
 import { coverShare, plantStand, treePlanter } from "./trees";
 import { cart, stall, villageYard } from "./village";
 import { orchard, orchardCells, watermill } from "./watermill";
-import { voxelBatch } from "./voxels";
+import { facing, voxelBatch } from "./voxels";
 import { riverDepthMap } from "./water";
 
 export function buildMillpond({
@@ -49,7 +51,6 @@ export function buildMillpond({
     const rise = (7 + 7 * relief(x, z)) * (1 - Math.exp(-Math.max(0, bank - 3) / 16));
     return 0.5 + Math.round(rise * 2) / 2;
   }, radius + 1);
-  const level = nearestCell(elevation);
 
   const batch = voxelBatch();
   const { box, buildMesh } = batch;
@@ -68,6 +69,39 @@ export function buildMillpond({
   ]);
   clear.add(trail.near);
   const millFootprint = watermillSite.footprint;
+  // Set the stall back one pace from the orchard track with its counter
+  // facing the lane. Only level a pad if it needs at most one layer of cut.
+  const track = trail.cells();
+  let market: { x: number; z: number; dx: number; dz: number; floor: number; score: number } | undefined;
+  for (const p of track) {
+    for (const [dx, dz] of cardinal) {
+      const x = p.x - 2 * dx,
+        z = p.z - 2 * dz;
+      const floor = trail.height(p.x, p.z)!;
+      const range = footprintRange(
+        elevation,
+        x,
+        z,
+        [-1, 1],
+        [-1, 1],
+        (px, pz, h) =>
+          h < floor ||
+          h > floor + 0.5 ||
+          millFootprint(px, pz) ||
+          trail.has(px, pz) ||
+          !insideBounds(bounds, px, pz, 1),
+      );
+      if (!range) continue;
+      const score = Math.hypot(x - orchardX, z - orchardZ) + 4 * (range.high - floor);
+      if (!market || score < market.score) market = { x, z, dx, dz, floor, score };
+    }
+  }
+  if (market) {
+    stall(facing(box, market.x, market.floor, market.z, market.dx, market.dz));
+    clear.circle(market, 3);
+  }
+  const onMarket = (x: number, z: number) => !!market && Math.abs(x - market.x) <= 1 && Math.abs(z - market.z) <= 1;
+  const level = nearestCell((x, z) => (market && onMarket(x, z) ? market.floor : elevation(x, z)));
   const yard = villageYard(
     box,
     level,
@@ -75,11 +109,11 @@ export function buildMillpond({
       Math.abs(x) <= radiusX &&
       Math.abs(z) <= radiusZ &&
       !millFootprint(x, z) &&
+      !onMarket(Math.round(x), Math.round(z)) &&
       !trail.has(Math.round(x), Math.round(z)),
   );
   clear.add((x, z) => yard.near(x, z, 1.5));
   yard.place(cart, doorX - 1, door.z + 1, 1.2, true);
-  yard.place(stall, orchardX, orchardZ + 2, 1.1);
   // Reserve grazing fields beside the cart track: a paddock for horses by
   // the mill, a small one for sheep and a larger one for cattle. Each gate
   // occupies the bay nearest the track, the whole enclosure must fit on dry,
@@ -88,7 +122,7 @@ export function buildMillpond({
   const fields = farmland(
     box,
     level,
-    trail.cells(),
+    track,
     seed,
     [{ x: millX, z: wheelZ }],
     (x, z, h) =>
@@ -96,6 +130,7 @@ export function buildMillpond({
       Math.abs(x) >= radiusX ||
       Math.abs(z) >= radiusZ ||
       millFootprint(x, z) ||
+      onMarket(x, z) ||
       trail.has(x, z) ||
       yard.near(x, z, 0.75),
     1,
@@ -130,6 +165,7 @@ export function buildMillpond({
       Math.abs(x) + 2 < radiusX &&
       Math.abs(z) + 2 < radiusZ &&
       !fields.inField(x, z, 2.5) &&
+      (!market || Math.hypot(x - market.x, z - market.z) > 2.5) &&
       !trail.near(x, z) &&
       !yard.near(x, z, 1.2) &&
       elevation(x, z) >= 0,
@@ -149,7 +185,7 @@ export function buildMillpond({
   );
   eachCell(extent, random, (x, z, chance, sapling) => {
     const path = trail.height(x, z),
-      h = path ?? elevation(x, z);
+      h = path ?? level(x, z);
     const bank = h < 0 ? palette.mud : grassShade(h / 12 + 0.25 * relief(x - 29, z + 47));
     land.cell(x, z, h, path === undefined ? bank : palette.tan, { water: h < 0 ? 0 : undefined });
     if (h <= 0 || !insideBounds(bounds, x, z, 1.5) || clear.covers(x, z)) return;

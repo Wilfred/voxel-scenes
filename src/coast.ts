@@ -248,7 +248,6 @@ export function buildCoast({
       !millYard(x, z) &&
       !cabinFootprint(x, z) &&
       !farmFootprint(x, z) &&
-      !windmillFootprint(x, z) &&
       !windmillFootprint(x, z),
   );
   trail.route([
@@ -288,14 +287,23 @@ export function buildCoast({
   const track = trail.cells();
   footbridge(box, west, east, bridgeZ, elevation);
 
-  // A net loft stands beside the track down to the landing.
+  // Keep the entire outbuilding and its approach off existing tracks
+  // and building sites. The loft serves the landing, the store the farm.
+  const openGround = (x: number, z: number) =>
+    dry(x, z) &&
+    inBounds(x, z) &&
+    !millYard(x, z) &&
+    !cabinFootprint(x, z) &&
+    !farmFootprint(x, z) &&
+    !windmillFootprint(x, z) &&
+    !trail.has(Math.round(x), Math.round(z));
   const lofts = placeOutbuildings(
     box,
     ["nets"],
-    track.filter(p => p.z > cabinZ + 2),
+    track.filter(p => p.z > cabinZ + 2 && Math.abs(p.x - end.x) <= 3),
     1,
     elevation,
-    (x, z) => dry(x, z) && inBounds(x, z) && !cabinFootprint(x, z) && Math.hypot(x - cabinX, z - cabinZ) > 4,
+    (x, z) => openGround(x, z) && Math.hypot(x - cabinX, z - cabinZ) > 4,
   );
   // The farm keeps a stone storehouse beside its track.
   const barns = placeOutbuildings(
@@ -304,20 +312,19 @@ export function buildCoast({
     farm ? track.filter(p => Math.hypot(p.x - farm.x, p.z - farm.z) < 8) : [],
     1,
     elevation,
-    (x, z) => dry(x, z) && inBounds(x, z) && !farmFootprint(x, z) && !!farm && Math.hypot(x - farm.x, z - farm.z) > 4,
+    (x, z) =>
+      openGround(x, z) &&
+      !!farm &&
+      Math.hypot(x - farm.x, z - farm.z) > 4 &&
+      !lofts.near(x, z) &&
+      !lofts.onPath(Math.round(x), Math.round(z)),
   );
   for (const b of [lofts, barns]) {
     clear.add(b.near);
     clear.add(b.onPath);
   }
   const free = (x: number, z: number) =>
-    dry(x, z) &&
-    inBounds(x, z) &&
-    !millYard(Math.round(x), Math.round(z)) &&
-    !cabinFootprint(x, z) &&
-    !farmFootprint(x, z) &&
-    !trail.has(Math.round(x), Math.round(z)) &&
-    [lofts, barns].every(b => !b.near(x, z) && !b.onPath(Math.round(x), Math.round(z)));
+    openGround(x, z) && [lofts, barns].every(b => !b.near(x, z) && !b.onPath(Math.round(x), Math.round(z)));
   // Trees keep back from the mill and the houses.
   for (const p of settled) clear.circle(p, 5);
 
@@ -487,7 +494,7 @@ export function buildCoast({
     const isWet = path === undefined && wet(x, z);
     const beach = !isWet && h <= 1 && coastZ(x) - z < 4 && Math.abs(x - riverX(z)) > riverHalf(z) + 1;
     const color =
-      path !== undefined || lofts.onPath(x, z)
+      path !== undefined || lofts.onPath(x, z) || barns.onPath(x, z)
         ? palette.tan
         : isWet
           ? seaward(x, z) <= 0

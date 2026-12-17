@@ -148,10 +148,19 @@ export function farmland(
         );
         if (!range) return Infinity;
         const rise = range.high - range.low;
+        if (rise > weights.maxRise) return Infinity;
+        // A short walk to a gate matters more than the distance from the
+        // centre of a large field. Measure from the closest fence line.
+        let walk = Infinity;
+        for (const p of track)
+          walk = Math.min(walk, Math.max(0, Math.abs(x - p.x) - half) + Math.max(0, Math.abs(z - p.z) - half));
         const nearest = Math.min(...[...anchors, ...fields].map(p => Math.hypot(x - p.x, z - p.z)));
-        return rise <= weights.maxRise
-          ? weights.rise * rise + weights.target * Math.hypot(x - target.x, z - target.z) + weights.anchor * nearest
-          : Infinity;
+        return (
+          weights.rise * rise +
+          weights.target * Math.hypot(x - target.x, z - target.z) +
+          weights.anchor * nearest +
+          0.8 * walk
+        );
       });
       if (!site) return;
       if (stockedField(box, elevation, site, half, track, stock, seed ^ stock.stream)) {

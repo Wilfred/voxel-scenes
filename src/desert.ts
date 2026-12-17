@@ -163,20 +163,51 @@ export function buildDesert({ seed, model, density, designs = designsFor(seed) }
   adobe(at(box, house.x, floor, house.z));
   clear.circle(house, 4);
 
-  // An irrigated plot of crop rows between the house and the pool.
-  const plot = { x: house.x + 5, z: house.z + 4 };
-  const inPlot = (x: number, z: number) => Math.abs(x - plot.x) <= 2 && Math.abs(z - plot.z) <= 1 && !wet(x, z);
-  clear.add((x, z) => Math.abs(x - plot.x) <= 3 && Math.abs(z - plot.z) <= 2);
-
-  const trail = terrainTrail(elevation, (x, z) => !wet(x, z) && !inPlot(x, z));
+  // Start at the doorstep. Where the pool is behind the house, walk
+  // around the oven and shade structure to reach it.
+  const door = { x: house.x - 1, z: house.z + 2 };
+  const trail = terrainTrail(
+    elevation,
+    (x, z) => !wet(x, z) && (Math.abs(x - house.x) > 2 || Math.abs(z - house.z) > 1),
+  );
   // The path ends on the dry margin of the pool nearest the house.
   const landing = findSite(pool.x - 8, pool.x + 8, pool.z - 6, pool.z + 6, 1, (x, z) =>
     !wet(x, z) && [wet(x + 1, z), wet(x - 1, z), wet(x, z + 1), wet(x, z - 1)].some(Boolean)
-      ? Math.hypot(x - house.x, z - house.z)
+      ? Math.hypot(x - door.x, z - door.z)
       : Infinity,
   );
-  trail.tryRoute([[Math.round(house.x - 1), house.z + 3], landing ? [landing.x, landing.z] : [pool.x, pool.z + 4]]);
+  if (landing)
+    trail.tryRoute([
+      [door.x, door.z],
+      [landing.x, landing.z],
+    ]);
   clear.add(trail.near);
+
+  // Keep all three irrigated rows together on a level patch beside the
+  // walk to water. Leave a strip of bank for tending the crops.
+  const plot = findSite(pool.x - 14, pool.x + 14, pool.z - 10, pool.z + 10, 1, (x, z) => {
+    const ground = footprintRange(
+      elevation,
+      x,
+      z,
+      [-2, 2],
+      [-1, 1],
+      (px, pz, h) =>
+        h < 0.5 ||
+        h > 2 ||
+        Math.abs(px) >= radiusX ||
+        Math.abs(pz) >= radiusZ ||
+        clear.covers(px, pz) ||
+        poolEdge(px, pz) < 0.12,
+    );
+    if (!ground || ground.high !== ground.low) return Infinity;
+    return (
+      Math.hypot(x - house.x, z - house.z) +
+      Math.abs(fromPool(x, z) - 6) +
+      (landing ? Math.hypot(x - landing.x, z - landing.z) : 0)
+    );
+  });
+  if (plot) clear.add((x, z) => Math.abs(x - plot.x) <= 3 && Math.abs(z - plot.z) <= 2);
 
   const plant = treePlanter(box, designs, seed);
   eachCell(extent, random, (x, z, chance, sapling) => {
@@ -193,7 +224,7 @@ export function buildDesert({ seed, model, density, designs = designsFor(seed) }
         ? palette.mud
         : path !== undefined
           ? palette.tan
-          : inPlot(x, z)
+          : plot && Math.abs(x - plot.x) <= 2 && Math.abs(z - plot.z) <= 1
             ? (z - plot.z) % 2
               ? palette.soil
               : oasis
