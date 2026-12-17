@@ -121,7 +121,7 @@ export function buildMillpond({
   // fields.
   const fields = farmland(
     box,
-    level,
+    (x, z) => trail.height(x, z) ?? level(x, z),
     track,
     seed,
     [{ x: millX, z: wheelZ }],
@@ -146,7 +146,7 @@ export function buildMillpond({
     { left: orchardX - 8, right: orchardX + 8, back: orchardZ + 2, front: orchardZ + 9 },
     2,
     { x: orchardX - 3, z: orchardZ + 4 },
-    livestock.sheep(2),
+    livestock.sheep(5),
   );
   fields.field(
     { left: orchardX - 10, right: radiusX - 4, back: wheelZ - 4, front: radiusZ - 4 },
@@ -185,7 +185,7 @@ export function buildMillpond({
   );
   eachCell(extent, random, (x, z, chance, sapling) => {
     const path = trail.height(x, z),
-      h = path ?? level(x, z);
+      h = path ?? fields.height(x, z) ?? level(x, z);
     const bank = h < 0 ? palette.mud : grassShade(h / 12 + 0.25 * relief(x - 29, z + 47));
     land.cell(x, z, h, path === undefined ? bank : palette.tan, { water: h < 0 ? 0 : undefined });
     if (h <= 0 || !insideBounds(bounds, x, z, 1.5) || clear.covers(x, z)) return;

@@ -295,6 +295,9 @@ export function villageYard(box: Box, elevation: Field, free: (x: number, z: num
     function eligible(x: number, z: number) {
       if (near(x, z, radius)) return false;
       const h = elevation(x, z);
+      // A sheep fits within one terrain cell. Leave room between fleeces
+      // without requiring the eight neighbouring cells to be level too.
+      if (draw === sheep) return h > 0 && free(x, z);
       for (const dx of [-radius, 0, radius])
         for (const dz of [-radius, 0, radius])
           if (h <= 0 || !free(x + dx, z + dz) || elevation(x + dx, z + dz) !== h) return false;

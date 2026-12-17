@@ -359,7 +359,7 @@ export function buildCoast({
   const steading = farm ?? { x: cabinX, z: cabinZ - 6 };
   paddock({ x: steading.x - 5, z: steading.z + 4 }, 8, 3, livestock.horses(2));
   paddock({ x: millX - 8, z: millZ + 5 }, 8, 3, livestock.cattle(3));
-  paddock({ x: steading.x + 6, z: steading.z - 2 }, 10, 2, livestock.sheep(3));
+  paddock({ x: steading.x + 6, z: steading.z - 2 }, 10, 3, livestock.sheep(6));
   clear.add((x, z) => fields.inField(x, z, 1.5));
 
   // An orchard of apple trees in rows beside the mill track.
@@ -490,7 +490,7 @@ export function buildCoast({
   const plant = treePlanter(box, designs, seed);
   eachCell(extent, random, (x, z, chance, sapling) => {
     const path = trail.height(x, z);
-    const h = path ?? elevation(x, z);
+    const h = path ?? fields.height(x, z) ?? elevation(x, z);
     const isWet = path === undefined && wet(x, z);
     const beach = !isWet && h <= 1 && coastZ(x) - z < 4 && Math.abs(x - riverX(z)) > riverHalf(z) + 1;
     const color =
