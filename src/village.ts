@@ -9,17 +9,16 @@ type Model = (box: Box, glow?: Box) => void;
 
 // Farm and woodland animals face +x. Smaller animals are drawn larger than
 // life, keeping their order of size, so the shapes that identify them read
-// from the wallpaper camera. Animals share quarter-voxel cells; the sheep is two
-// fifths larger than life on them.
+// from the wallpaper camera. The sheep's fleece reaches a metre high.
 export const sheep: Model = box => {
   const cell = lattice(box, voxel / 4);
-  for (const x of [-6, 3]) for (const z of [-2, 1]) cell(x, 0, z, x + 2, 3, z + 1, a.animal.dark);
+  for (const x of [-4, 1]) for (const z of [-2, 1]) cell(x, 0, z, x + 2, 2, z + 1, a.animal.dark);
   // Step the fleece in at the belly and along the back.
-  cell(-6, 3, -2, 5, 4, 2, a.animal.fleece);
-  cell(-7, 4, -3, 6, 9, 3, a.animal.fleece);
-  cell(-6, 9, -2, 5, 10, 2, a.animal.fleece);
-  cell(6, 4, -2, 10, 8, 2, a.animal.dark);
-  for (const z of [-3, 2]) cell(6, 7, z, 7, 8, z + 1, a.animal.dark);
+  cell(-4, 2, -2, 3, 3, 2, a.animal.fleece);
+  cell(-5, 3, -3, 4, 7, 3, a.animal.fleece);
+  cell(-4, 7, -2, 3, 8, 2, a.animal.fleece);
+  cell(4, 2, -2, 8, 6, 2, a.animal.dark);
+  for (const z of [-3, 2]) cell(4, 5, z, 5, 6, z + 1, a.animal.dark);
 };
 // A belted cow at life size on quarter-voxel cells: a dark body with a white
 // band round its middle, which reads across a field.
@@ -157,10 +156,10 @@ export const cart: Model = box => {
 export const stall: Model = box => {
   const cell = lattice(box, voxel / 2);
   for (const x of [-7, 7]) for (const z of [-4, 3]) cell(x, 0, z, x + 1, 11, z + 1, p.wood);
-  cell(-7, 4, -4, 8, 5, 4, p.wood);
+  cell(-7, 3, -4, 8, 4, 4, p.wood);
   // Two broad blocks of produce under the awning.
-  cell(-4, 5, -1, 0, 7, 3, p.red);
-  cell(1, 5, -1, 5, 7, 3, p.yellow);
+  cell(-4, 4, -1, 0, 6, 3, p.red);
+  cell(1, 4, -1, 5, 6, 3, p.yellow);
   for (let i = 0; i < 5; i++) cell(3 * i - 7, 11, -5, 3 * i - 4, 12, 5, i % 2 ? a.cloth.canvas : a.cloth.dyed);
 };
 

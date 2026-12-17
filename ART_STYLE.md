@@ -120,8 +120,9 @@ At particular times of year, let the season influence the whole landscape.
 The orchard already blossoms in spring.
 The Christmas cottage lies deep in snow: a half-unit of it over the fields,
 on every roof and on each tier of the firs, with a frozen pond below the door.
-Its decorated fir stands no taller than the cottage ridge, and only its lights
-and star shine unlit, so they glow at dusk. A snowman rewards a closer look. Further cues are still to come: around Halloween, low light
+The outdoor fir can rise above the cottage ridge. Only its lights and star
+shine unlit, so they glow at dusk. A snowman rewards a closer look.
+Further cues are still to come: around Halloween, low light
 might throw long tree shadows across a clearing, and a pumpkin lantern might
 stand by a cottage door. Keep them small enough to belong in the scene at its
 natural scale.
@@ -137,10 +138,10 @@ a boat against the pier and the height of a tree against the roof.
 
 Animals can be larger than life so their identifying shapes read from
 the wallpaper camera, such as a sheep's dark face or a duck's head and bill.
-Keep their order of size, so a sheep stays smaller than a
-deer. As a starting point, sheep are two fifths larger than life, and
-swimming ducks and gulls about 0.9 metres from tail to bill. Leave out
-animals and props that would still be dots at that scale, such as hens,
+Keep their order of size. Compare backs and shoulders so a sheep stays
+smaller than a deer even without its antlers. Aim for a metre to the top of
+the fleece and about 0.9 metres from tail to bill for swimming ducks and gulls.
+Leave out animals and props that would still be dots at that scale, such as hens,
 rabbits, crates and hives.
 Emperor penguins are half as tall again as life, at 1.75 metres, so their
 golden ear patches read. The horse and red deer are a little larger than life.
