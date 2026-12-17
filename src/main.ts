@@ -34,7 +34,7 @@ const vistaHorizon = 0.65;
 // tall sky: at a fraction of the vista's distance, looking down a few
 // degrees, fitting the land within a radius of the focus per unit of voxel
 // density, and setting the focus at a height in the frame, in clip space.
-const closeup = { distance: 0.25, pitch: 5, radius: 6, focusY: -0.5 };
+const closeup = { distance: 0.25, pitch: 5, radius: 4.5, focusY: -0.5 };
 
 // A generated landscape as the page shows it.
 type Landscape = { scene: Scene; generated: Generated; framing: Framing; water: THREE.Mesh[]; swell: Swell };
