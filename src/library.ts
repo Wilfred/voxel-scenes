@@ -1,6 +1,6 @@
 import { fenceBuilder } from "./fences";
 import { contactRays } from "./contact-rays";
-import { animals, appleTree, cart, millAtRest, stall } from "./village";
+import { animals, appleTree, cart, millAtRest, sleigh, stall } from "./village";
 import { christmasTree, snowman } from "./christmas";
 import { buildOutbuilding, buildingNames } from "./outbuildings";
 import { windmillAtRest } from "./windmill";
@@ -230,6 +230,7 @@ function library(renderer: THREE.WebGLRenderer) {
     { name: "Stacked firewood", draw: (box: Box) => firewood(box, 0, 0, 0) },
     { name: "Christmas tree", draw: (box: Box) => christmasTree(box, box) },
     { name: "Snowman", draw: snowman },
+    { name: "Sleigh and reindeer", draw: sleigh },
   ]);
   section("structures", "Paths and crossings", [
     {

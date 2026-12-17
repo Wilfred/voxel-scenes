@@ -78,9 +78,19 @@ export const horse: Model = box => {
 // blocks stay chunky at the wallpaper camera. Its legs are half a block
 // wide, at the outer edges of the body, so each pair stands apart as the
 // sheep's and cow's do.
-function stag(box: Box, winter: boolean) {
+function stag(box: Box, winter: boolean, bounding = false) {
   const cell = lattice(box, voxel / 2);
-  for (const x of [-3, 1]) for (const z of [-1, 0.5]) cell(x, 0, z, x + 1, 3, z + 0.5, a.animal.dark);
+  for (const z of [-1, 0.5]) {
+    if (bounding) {
+      // Hind legs trail behind, forelegs reach out beyond the chest.
+      cell(-4, 2, z, -2, 3, z + 0.5, p.wood);
+      cell(-6, 1, z, -3, 2, z + 0.5, p.wood);
+      cell(1, 2, z, 4, 3, z + 0.5, p.wood);
+      cell(3, 1, z, 5, 2, z + 0.5, p.wood);
+    } else {
+      for (const x of [-3, 1]) cell(x, 0, z, x + 1, 3, z + 0.5, a.animal.dark);
+    }
+  }
   cell(-4, 3, -1, 2, 5, 1, winter ? a.animal.dark : a.animal.fur);
   cell(1, 5, -1, 2, 7, 1, winter ? p.beige : a.animal.fur);
   cell(1, 7, -1, 3, 8, 1, a.animal.fur);
@@ -101,6 +111,43 @@ export const reindeer: Model = (box, glow = box) => {
   stag(box, true);
   lattice(glow, voxel / 4)(6, 14, -1, 8, 16, 1, a.mark.red);
 };
+
+// A flying team facing +x. Only the leader's nose goes to the glow mesh.
+export const sleigh: Model = (box, glow = box) => {
+  const step = voxel / 2;
+  const cell = lattice(box, step);
+  for (const z of [-3, 2]) {
+    // A pair of upturned runners with daylight under the seat.
+    cell(-18, 0, z, -5, 1, z + 1, p.yellow);
+    cell(-6, 1, z, -4, 2, z + 1, p.yellow);
+    cell(-5, 2, z, -4, 3, z + 1, p.yellow);
+    for (const x of [-16, -10]) cell(x, 1, z, x + 1, 3, z + 1, p.wood);
+    cell(-17, 4, z, -7, 5, z + 1, p.red);
+    cell(-17, 5, z, -14, 6, z + 1, p.red);
+  }
+  cell(-18, 3, -3, -6, 4, 3, p.red);
+  cell(-18, 4, -3, -17, 8, 3, p.red);
+  cell(-19, 8, -3, -17, 9, 3, p.yellow);
+  cell(-7, 4, -3, -6, 6, 3, p.red);
+  cell(-7, 6, -3, -5, 7, 3, p.yellow);
+  // A sack behind the seat.
+  cell(-17, 4, -2, -12, 8, 2, p.tan);
+  cell(-16, 8, -1, -13, 9, 1, p.tan);
+  cell(-12, 4, -2, -11, 6, 2, p.wood);
+  cell(-11, 4, -2, -9, 5, 2, p.wood);
+
+  let hitch = -6;
+  for (const x of [4, 18]) {
+    stag(at(box, x * step, step, 0), true, true);
+    for (const z of [-1.5, 1]) {
+      cell(x, 4, z, x + 1, 6, z + 0.5, p.red);
+      cell(hitch, 5, z, x, 5.5, z + 0.5, p.wood);
+    }
+    hitch = x + 1;
+  }
+  lattice(glow, step)(21, 8, -0.5, 22, 9, 0.5, p.red);
+};
+
 // A three-metre handcart on quarter-voxel cells, its bed a metre and a
 // quarter wide, on wheels as tall as its bed is wide, set out on stub axles.
 // It carries three sacks of grain.
