@@ -114,9 +114,14 @@ export const reindeer: Model = (box, glow = box) => {
 
 // A sleigh facing +x, with a team of reindeer in single file or in pairs,
 // flying with daylight under the runners or standing on the snow. A sack of
-// gifts rides behind the seat. Only the leader's nose goes to the glow mesh.
-export type SleighOptions = { team?: 0 | 2 | 4; flying?: boolean; sack?: boolean };
-export function sleighTeam(box: Box, glow: Box, { team = 2, flying = true, sack = true }: SleighOptions = {}) {
+// gifts rides behind the seat, and a hitched sleigh has Santa at the reins.
+// Only the leader's nose goes to the glow mesh.
+export type SleighOptions = { team?: 0 | 2 | 4; flying?: boolean; sack?: boolean; driver?: boolean };
+export function sleighTeam(
+  box: Box,
+  glow: Box,
+  { team = 2, flying = true, sack = true, driver = team > 0 }: SleighOptions = {},
+) {
   const step = voxel / 2;
   const cell = lattice(box, step);
   for (const z of [-3, 2]) {
@@ -139,6 +144,7 @@ export function sleighTeam(box: Box, glow: Box, { team = 2, flying = true, sack 
   }
   cell(-12, 4, -2, -11, 6, 2, p.wood);
   cell(-11, 4, -2, -9, 5, 2, p.wood);
+  if (driver) santa(at(box, -10 * step, 5 * step, 0));
   if (!team) return;
 
   // A flying team climbs away from the sleigh, each rank a step above the
@@ -160,25 +166,28 @@ export function sleighTeam(box: Box, glow: Box, { team = 2, flying = true, sack 
   const lead = files[files.length - 1];
   lattice(glow, step)(21, 7 + lift, lead - 0.5, 22, 8 + lift, lead + 0.5, p.red);
 }
-// What trails a flying sleigh, in its own frame: a stream of gold sparks
-// falling away behind the runners, thinning as it goes. They go to the glow
-// mesh, so they shine at dusk.
-export function sleighWake(glow: Box) {
-  const step = voxel / 2;
-  const spark = lattice(glow, step);
-  for (let i = 0; i < 22; i++) {
-    // Every spark near the sleigh, then fewer toward the tail.
-    if (i > 6 && i % (i > 14 ? 3 : 2)) continue;
-    const back = 20 + i * 2;
-    const drop = Math.round(((i + 1) / 5) ** 2);
-    const side = Math.round(1.5 * Math.sin(i * 0.7));
-    spark(-back - 1, 1 - drop, side, -back, 2 - drop, side + 1, a.mark.gold);
+// Santa seated on half-voxel cells, facing +x with his seat at the origin: a
+// red coat trimmed in white, a full white beard, and a red cap that flops
+// back to a white bobble. His mittens hold the reins over the dashboard.
+function santa(box: Box) {
+  const cell = lattice(box, voxel / 2);
+  const { white } = p;
+  const { dark } = a.mark;
+  cell(-1, 0, -2, 2, 4, 2, p.red);
+  cell(-1, 1, -2, 2, 1.5, 2, dark);
+  for (const z of [-2, 1.5]) {
+    cell(1, 2.5, z, 3.5, 3.5, z + 0.5, p.red);
+    cell(3.5, 2.5, z, 4, 3.5, z + 0.5, dark);
   }
+  cell(-1, 4, -1.5, 2, 4.5, 1.5, white);
+  cell(-1, 4.5, -1, 1.5, 6.5, 1, p.sand);
+  cell(1.5, 3.5, -1, 2.5, 5.5, 1, white);
+  cell(-1.5, 6.5, -1.5, 2, 7, 1.5, white);
+  cell(-1, 7, -1, 1.5, 8, 1, p.red);
+  cell(-2, 7, -0.5, -1, 7.5, 0.5, p.red);
+  cell(-3, 6.5, -0.5, -2, 7.5, 0.5, white);
 }
-export const flyingSleigh: Model = (box, glow = box) => {
-  sleighTeam(box, glow);
-  sleighWake(glow);
-};
+export const flyingSleigh: Model = (box, glow = box) => sleighTeam(box, glow);
 
 // A three-metre handcart on quarter-voxel cells, its bed a metre and a
 // quarter wide, on wheels as tall as its bed is wide, set out on stub axles.
