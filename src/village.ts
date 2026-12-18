@@ -141,11 +141,13 @@ export function sleighTeam(box: Box, glow: Box, { team = 2, flying = true, sack 
   cell(-11, 4, -2, -9, 5, 2, p.wood);
   if (!team) return;
 
-  // A flying team rides a step above the runners, legs outstretched.
-  const lift = flying ? 1 : 0;
+  // A flying team climbs away from the sleigh, each rank a step above the
+  // one behind, legs outstretched. A standing team waits on the snow.
   const files = team === 4 ? [-1.5, 1.5] : [0];
   let hitch = -6;
+  let lift = 0;
   for (const x of [4, 18]) {
+    if (flying) lift++;
     for (const file of files) {
       stag(at(box, x * step, lift * step, file * step), true, flying);
       for (const z of [-1.5, 1]) {
@@ -158,7 +160,25 @@ export function sleighTeam(box: Box, glow: Box, { team = 2, flying = true, sack 
   const lead = files[files.length - 1];
   lattice(glow, step)(21, 7 + lift, lead - 0.5, 22, 8 + lift, lead + 0.5, p.red);
 }
-export const sleigh: Model = (box, glow = box) => sleighTeam(box, glow);
+// What trails a flying sleigh, in its own frame: a stream of gold sparks
+// falling away behind the runners, thinning as it goes. They go to the glow
+// mesh, so they shine at dusk.
+export function sleighWake(glow: Box) {
+  const step = voxel / 2;
+  const spark = lattice(glow, step);
+  for (let i = 0; i < 22; i++) {
+    // Every spark near the sleigh, then fewer toward the tail.
+    if (i > 6 && i % (i > 14 ? 3 : 2)) continue;
+    const back = 20 + i * 2;
+    const drop = Math.round(((i + 1) / 5) ** 2);
+    const side = Math.round(1.5 * Math.sin(i * 0.7));
+    spark(-back - 1, 1 - drop, side, -back, 2 - drop, side + 1, a.mark.gold);
+  }
+}
+export const flyingSleigh: Model = (box, glow = box) => {
+  sleighTeam(box, glow);
+  sleighWake(glow);
+};
 
 // A three-metre handcart on quarter-voxel cells, its bed a metre and a
 // quarter wide, on wheels as tall as its bed is wide, set out on stub axles.
