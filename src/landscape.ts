@@ -13,8 +13,6 @@ export type GenerateOptions = {
   density: number;
   season?: Season;
   designs?: Designs;
-  // A prototype design to compare, from the page's `variant` parameter.
-  variant?: number;
 };
 
 export type Turning = { part: THREE.Mesh; axis: THREE.Vector3; perMinute: number };
