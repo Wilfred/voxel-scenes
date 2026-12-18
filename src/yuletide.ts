@@ -14,7 +14,7 @@ import { cachedLattice, eachCell, landColumns, nearestCell, sceneExtent, terrain
 import { gableFirewood } from "./trail-details";
 import { terrainTrail } from "./trails";
 import { coverShare, standDensity, treePlanter } from "./trees";
-import { reindeer, sleighTeam, villageYard } from "./village";
+import { flyingSleigh, reindeer, sleighTeam, villageYard } from "./village";
 import { at, glowBatch, turned, voxelBatch } from "./voxels";
 import { riverDepthMap } from "./water";
 
@@ -363,8 +363,33 @@ export function buildYuletide({
   // A flying sleigh is its own mesh, so the camera frames the land alone.
   const sky = voxelBatch();
   if (variant === 1) {
-    const [x, y, z] = [centre.x - 4, centreHeight + 22, centre.z - 10];
-    sleighTeam(at(sky.box, x, y, z), at(glow.box, x, y, z));
+    // It crosses the sky just above the skyline as the vista camera sees
+    // it, a little behind the hamlet. The camera stands back from the green
+    // and looks down on it, as the scene's framing sets.
+    const pitch = THREE.MathUtils.degToRad(24);
+    const reach = 3.1 * 26 * density;
+    const camera = new THREE.Vector3(0, Math.sin(pitch), Math.cos(pitch)).multiplyScalar(reach);
+    camera.add(new THREE.Vector3(centre.x, centreHeight, centre.z));
+    const [sin, cos] = [Math.sin(pitch), Math.cos(pitch)];
+    // The tangent of a point's angle above the line of sight.
+    const above = (y: number, z: number) => {
+      const dy = y - camera.y,
+        dz = z - camera.z;
+      return (dy * cos - dz * sin) / (-dy * sin - dz * cos);
+    };
+    const [x, z] = [centre.x - 4, centre.z - 14];
+    // Firs stand a few units above the ground along the skyline.
+    let skyline = -Infinity;
+    for (let cz = -radiusZ; cz < z; cz++)
+      for (let cx = x - 12; cx <= x + 8; cx++) skyline = Math.max(skyline, above(natural(cx, cz) + 4, cz));
+    // Where the land rises to the top of the frame, keep the sleigh low
+    // enough to stay in it, crossing in front of the far hills.
+    const t = Math.min(skyline + 0.035, 0.27);
+    const y = model
+      ? centreHeight + 12
+      : Math.round(4 * (camera.y + ((z - camera.z) * (sin - t * cos)) / (cos + t * sin))) / 4;
+    const over = model ? centre.z - 6 : z;
+    flyingSleigh(at(sky.box, x, y, over), at(glow.box, x, y, over));
   } else if (variant === 2) {
     const [x, y, z, heading] = [centre.x + 3, centreHeight + 6, centre.z + 1, -0.3];
     sleighTeam(turned(sky.box, x, y, z, heading), turned(glow.box, x, y, z, heading), { team: 4 });
@@ -505,12 +530,30 @@ export function buildYuletide({
     routes: trail.routes,
     focus: new THREE.Vector3(centre.x, centreHeight, centre.z),
     bounds,
-    extras: [glow.buildMesh(), ...(variant <= 2 ? [flying(sky.buildMesh())] : [])],
+    extras: [glow.buildMesh(), ...(variant <= 2 ? [flying(sky.buildMesh(), model ? 0 : 0.3)] : [])],
     depth: riverDepthMap(() => 0, 2 * radius + 1),
   };
 }
 
-function flying(mesh: THREE.Mesh) {
+// A flying sleigh catches the scene's haze, a share of the way to the
+// fog colour, so it reads as out in the misty air above the dell.
+function flying(mesh: THREE.Mesh, mist = 0.3) {
   mesh.castShadow = mesh.receiveShadow = true;
+  if (!mist) return mesh;
+  for (const material of [mesh.material].flat()) {
+    const compile = material.onBeforeCompile;
+    const key = material.customProgramCacheKey();
+    material.customProgramCacheKey = () => key + "-mist";
+    material.onBeforeCompile = (shader, renderer) => {
+      compile.call(material, shader, renderer);
+      shader.fragmentShader = shader.fragmentShader.replace(
+        "#include <fog_fragment>",
+        `#include <fog_fragment>
+        #ifdef USE_FOG
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, ${mist.toFixed(2)});
+        #endif`,
+      );
+    };
+  }
   return mesh;
 }
