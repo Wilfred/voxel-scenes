@@ -18,6 +18,8 @@ const { dailySeed } = (await load("/src/day.ts")) as typeof import("../src/day.t
 const { Matrix4, Color } = await load("three");
 
 const hashOnly = process.argv.includes("--hash");
+// A prototype design to check, as the page's `variant` parameter chooses.
+const variant = Number(process.env.VARIANT) || undefined;
 const seeds = [dailySeed(new Date(2026, 10, 22)), ...Array.from({ length: 11 }, (_, i) => 1000 + i * 7919)];
 // The default density across every seed, and in-between slider positions,
 // where positions scaled by the density fall between terrain cells, on a few.
@@ -86,7 +88,7 @@ for (const { density, seeds } of sweeps) {
         const label = `${name} seed ${seed} ${model ? "model" : "vista"}${density === 1 ? "" : ` density ${density}`}`;
         let landscape: Generated;
         try {
-          landscape = scene.generate({ seed, model, density: terrainDensity(density) });
+          landscape = scene.generate({ seed, model, density: terrainDensity(density), variant });
         } catch (error) {
           failures.push(`${label}: generation failed: ${error}`);
           continue;
