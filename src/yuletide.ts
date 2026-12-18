@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { snowOnRoofs } from "./building";
 import { christmasTree, snowman } from "./christmas";
-import { placeCottage } from "./cottage";
+import { cottageDoor, placeCottage, type Cottage } from "./cottage";
 import { designNames, designsFor } from "./designs";
 import { cellKey } from "./cells";
 import type { GenerateOptions, Generated } from "./landscape";
@@ -19,9 +19,9 @@ import { at, glowBatch, voxelBatch } from "./voxels";
 import { riverDepthMap } from "./water";
 
 // A hamlet in a snowbound dell at Christmas: deep snow over the fields,
-// the roofs and the firs, three houses round a ringed green with a
-// decorated tree at its centre, a snowman by a door, a frozen pond, and a
-// reindeer grazing at the edge of the woods.
+// the roofs and the firs, a street of three houses leading to a ringed
+// green with a decorated tree at its centre, a snowman by a door, a frozen
+// pond, and a reindeer grazing at the edge of the woods.
 export function buildYuletide({ seed, model, density, designs = designsFor(seed) }: GenerateOptions): Generated {
   const random = seededRandom(seed);
   const relief = terrainField(seed);
@@ -70,31 +70,9 @@ export function buildYuletide({ seed, model, density, designs = designsFor(seed)
   const spruce = designNames.pine.indexOf("Norway spruce");
   const clear = clearings();
 
-  const cottage = placeCottage(
-    box,
-    natural,
-    { left: -12, right: -2, back: -10, front: -3 },
-    designs.cottage,
-    (x, z) => (pondEdge(x, z) < 1.5 ? Infinity : Math.hypot(x + 6, z + 5) * 0.3),
-    clear,
-  )!;
-  const { x: cabinX, z: cabinZ } = cottage;
-  // Pads levelled for the green and the snowman.
-  const pads = new Map<string, number>();
-  const houses = [cottage];
-  const elevation = (x: number, z: number) =>
-    houses.find(house => house.footprint(x, z))?.floor ??
-    pads.get(cellKey(Math.round(x), Math.round(z))) ??
-    natural(x, z);
   const inBounds = (x: number, z: number) => Math.abs(x) <= radiusX - 6 && Math.abs(z) <= radiusZ - 6;
-
   let shoreX = Math.round(pond.x);
   while (frozen(shoreX, Math.round(pond.z))) shoreX--;
-  // The hamlet's centre is a round green ringed by a cobbled path, with the
-  // Christmas tree in the middle, a few steps out from the cottage door
-  // toward the pond. It takes the dry ground there that needs the least
-  // moved, and is levelled.
-  const ring = 3;
   // How far the ground toward the camera rises above the sightline to a
   // spot, `reach` cells either side. The vista looks down about 24 degrees.
   const hidden = (x: number, z: number, h: number, reach: number, field = natural) => {
@@ -103,29 +81,91 @@ export function buildYuletide({ seed, model, density, designs = designsFor(seed)
       for (let dx = -reach; dx <= reach; dx++) excess = Math.max(excess, field(x + dx, z + reach + k) - h - 0.44 * k);
     return excess;
   };
-  const target = { x: Math.round((cottage.door.x + shoreX) / 2), z: cottage.door.z + ring + 2 };
-  const centre = findSite(target.x - 8, target.x + 8, target.z - 2, target.z + 6, 1, (x, z) => {
+
+  // The hamlet is a little street: three houses side by side facing the
+  // camera across a straight lane, which runs on to a round green at one
+  // end with the Christmas tree at its centre. Neighbouring doors differ by
+  // at most one terrain unit, and the lane steps between them.
+  const ring = 3;
+  const spacing = 7;
+  const row = [
+    (designs.cottage + 1) % designNames.cottage.length,
+    designs.cottage,
+    (designs.cottage + 2) % designNames.cottage.length,
+  ];
+  const doorOffsets = row.map(design => Math.round(cottageDoor(design)));
+  const layout = (x0: number, z: number, side: number) => {
+    const lane = z + 2;
+    const green = { x: x0 + side * (spacing + 4 + ring), z: lane };
+    const doors = doorOffsets.map((along, i) => ({ x: x0 + (i - 1) * spacing + along, z: lane }));
+    // The lane runs from beyond the far house to the rim of the green.
+    const ends = [x0 - side * (spacing + 4), green.x - side * ring];
+    return { lane, green, doors, ends: [Math.min(...ends), Math.max(...ends)] };
+  };
+  const greenCost = (x: number, z: number) => {
     let moved = 0;
     const h = natural(x, z);
     for (let dz = -ring - 1; dz <= ring + 1; dz++)
       for (let dx = -ring - 1; dx <= ring + 1; dx++) {
         const d = Math.hypot(dx, dz);
-        if (d > ring + 1) continue;
+        if (d > ring + 1.5) continue;
         const px = x + dx,
           pz = z + dz;
-        if (!inBounds(px, pz) || cottage.footprint(px, pz) || (cottage.door.x === px && cottage.door.z === pz))
-          return Infinity;
-        if (frozen(px, pz) || (d <= ring + 0.5 && pondEdge(px, pz) < 0.5)) return Infinity;
+        if (!inBounds(px, pz) || frozen(px, pz) || (d <= ring + 0.5 && pondEdge(px, pz) < 0.5)) return Infinity;
         moved += Math.abs(natural(px, pz) - h);
       }
-    return moved + Math.hypot(x - target.x, z - target.z) + hidden(x, z, h, ring) * 6;
-  });
-  if (!centre) throw new Error("No site for the green");
+    return moved + hidden(x, z, h, ring) * 6;
+  };
+  const streetCost = (x0: number, z: number, side: number) => {
+    const { lane, green, doors, ends } = layout(x0, z, side);
+    let cost = 0;
+    for (let i = 0; i < 3; i++) {
+      const x = x0 + (i - 1) * spacing;
+      const range = footprintRange(
+        natural,
+        x,
+        z,
+        [-2, 2],
+        [-1, 1],
+        (px, pz) => !inBounds(px, pz) || pondEdge(px, pz) < 1.5,
+      );
+      if (!range || range.high - range.low > 1) return Infinity;
+      cost += terraceCost(natural, x, z, 1) + hidden(x, z, natural(doors[i].x, lane), 2) * 4;
+    }
+    for (let x = ends[0]; x <= ends[1]; x++) if (!inBounds(x, lane) || pondEdge(x, lane) < 1) return Infinity;
+    const floors = [...doors.map(door => natural(door.x, door.z)), natural(green.x, green.z)];
+    const steps = side < 0 ? floors.slice(0, 3).reverse().concat(floors[3]) : floors;
+    for (let i = 1; i < steps.length; i++) {
+      const rise = Math.abs(steps[i] - steps[i - 1]);
+      if (rise > 2) return Infinity;
+      cost += rise > 0.5 ? 20 * rise : rise * 6;
+    }
+    const middle = (ends[0] + ends[1]) / 2;
+    return cost + greenCost(green.x, green.z) + Math.hypot(middle + 1, lane + 3) * 0.3;
+  };
+  let street: { x: number; z: number; side: number; cost: number } | undefined;
+  for (const side of [-1, 1]) {
+    const site = findSite(-20, 20, -12, -2, 1, (x, z) => streetCost(x, z, side));
+    const cost = site ? streetCost(site.x, site.z, side) : Infinity;
+    if (site && cost < (street?.cost ?? Infinity)) street = { ...site, side, cost };
+  }
+  if (!street) throw new Error("No site for the street");
+  const { lane, green: centre, doors: plannedDoors, ends } = layout(street.x, street.z, street.side);
+
+  // Pads level the green, the lane and the snowman's plot.
+  const pads = new Map<string, number>();
+  const houses: Cottage[] = [];
+  const elevation = (x: number, z: number) =>
+    houses.find(house => house.footprint(x, z))?.floor ??
+    pads.get(cellKey(Math.round(x), Math.round(z))) ??
+    natural(x, z);
   const centreHeight = natural(centre.x, centre.z);
   const onCircle = (x: number, z: number) => Math.hypot(x - centre.x, z - centre.z) <= ring + 0.5;
-  for (let dz = -ring; dz <= ring; dz++)
-    for (let dx = -ring; dx <= ring; dx++)
-      if (onCircle(centre.x + dx, centre.z + dz)) pads.set(cellKey(centre.x + dx, centre.z + dz), centreHeight);
+  // The green is levelled a cell beyond its ring, so the ring can round
+  // its corners on level ground.
+  for (let dz = -ring - 1; dz <= ring + 1; dz++)
+    for (let dx = -ring - 1; dx <= ring + 1; dx++)
+      if (Math.hypot(dx, dz) <= ring + 1.5) pads.set(cellKey(centre.x + dx, centre.z + dz), centreHeight);
   // Low drifts between the green and the camera are cut down in whole
   // layers below the sightline, so they hide none of it.
   for (let k = 1; k <= 14; k++)
@@ -136,76 +176,32 @@ export function buildYuletide({ seed, model, density, designs = designsFor(seed)
       const drift = natural(x, z) - sightline;
       if (drift > 0 && drift <= 0.5 && !frozen(x, z)) pads.set(cellKey(x, z), sightline);
     }
-
-  // Two neighbours face the green: one in a row beside the cottage, the
-  // other turned to face across it from the far side, none in front of the
-  // ice, so every house shows from the camera.
-  const green = centre;
-  const facings: [number, number][] = [
-    [0, 1],
-    [1, 0],
-    [-1, 0],
-  ];
-  for (const offset of [1, 2]) {
-    const design = (designs.cottage + offset) % designNames.cottage.length;
-    const first = houses[1];
-    let best: { x: number; z: number; forward: [number, number]; cost: number } | undefined;
-    for (const forward of facings) {
-      const [fx, fz] = forward;
-      const cost = (x: number, z: number) => {
-        const dx = x - green.x,
-          dz = z - green.z;
-        // The front faces the green: from its side, or from beside the
-        // cottage in a row along its back.
-        if (fz ? Math.abs(z - cabinZ) > 3 || Math.abs(dx) < 5 : fx * dx > -Math.abs(dz) || Math.abs(dz) > 5)
-          return Infinity;
-        if (!inBounds(x, z) || houses.some(house => Math.hypot(x - house.x, z - house.z) < 7)) return Infinity;
-        if (Math.hypot(dx, dz) < ring + 4) return Infinity;
-        // The house stands clear of the ice, its footprint spanning at most
-        // two terrain layers.
-        const [halfX, halfZ] = fx ? [1, 2] : [2, 1];
-        const range = footprintRange(
-          elevation,
-          x,
-          z,
-          [-halfX, halfX],
-          [-halfZ, halfZ],
-          (px, pz) => pondEdge(px, pz) < 1 || onCircle(px, pz),
-        );
-        if (!range || range.high - range.low > 1) return Infinity;
-        return (
-          terraceCost(elevation, x, z, 1, forward) +
-          Math.abs(Math.hypot(dx, dz) - 7) * 0.6 +
-          Math.abs(elevation(x, z) - cottage.floor) * 2 +
-          (!first === !fz ? 0 : 5) +
-          (first && Math.sign(x - cabinX) === Math.sign(first.x - cabinX) ? 8 : 0)
-        );
-      };
-      const site = findSite(
-        green.x - 14,
-        green.x + 14,
-        green.z - 12,
-        Math.max(green.z + 2, Math.round(pond.z)),
-        1,
-        cost,
-      );
-      const score = site ? cost(site.x, site.z) : Infinity;
-      if (site && score < (best?.cost ?? Infinity)) best = { ...site, forward, cost: score };
-    }
-    if (!best) continue;
-    const { x, z, forward } = best;
+  // The lane keeps each doorstep's height and climbs between them in
+  // half-unit treads.
+  const landings = [
+    ...plannedDoors.map(door => ({ x: door.x, h: natural(door.x, door.z) })),
+    { x: centre.x - street.side * ring, h: centreHeight },
+  ].sort((a, b) => a.x - b.x);
+  for (let x = ends[0]; x <= ends[1]; x++) {
+    const next = landings.findIndex(landing => landing.x >= x);
+    const b = landings[next < 0 ? landings.length - 1 : next],
+      a = next > 0 ? landings[next - 1] : b;
+    const t = b.x === a.x ? 0 : (x - a.x) / (b.x - a.x);
+    pads.set(cellKey(x, lane), a.h + Math.round(2 * (b.h - a.h) * t) / 2);
+  }
+  row.forEach((design, i) => {
+    const x = street.x + (i - 1) * spacing;
     const house = placeCottage(
       box,
       elevation,
-      { left: x, right: x, back: z, front: z },
+      { left: x, right: x, back: street.z, front: street.z },
       design,
       () => 0,
       clear,
-      1,
-      forward,
     );
     if (house) houses.push(house);
-  }
+  });
+  const cottage = houses[1];
 
   const doors = houses.map(house => house.door);
   const level = nearestCell(elevation);
@@ -234,11 +230,19 @@ export function buildYuletide({ seed, model, density, designs = designsFor(seed)
     rim.reduce((best, cell) =>
       Math.hypot(cell[0] - x, cell[1] - z) < Math.hypot(best[0] - x, best[1] - z) ? cell : best,
     );
-  for (const door of doors) trail.tryRoute([[door.x, door.z], nearestRim(door.x, door.z)]);
+  // The street runs straight past the doors from its far end to the green,
+  // and on out of the hamlet as a lane.
+  const [far, near] = street.side < 0 ? [ends[1], ends[0]] : [ends[0], ends[1]];
+  const walk: [number, number][] = [];
+  for (let x = far; x !== near + street.side; x += street.side) walk.push([x, lane]);
+  trail.route(walk);
   const shore: [number, number] = [shoreX, Math.round(pond.z)];
   trail.route([nearestRim(...shore), shore]);
-  const laneEnd: [number, number] = [-Math.min(radiusX - 1, 40), Math.round(cabinZ + 4 + 6 * relief(19, 7))];
-  trail.route([nearestRim(...laneEnd), laneEnd]);
+  const laneEnd: [number, number] = [
+    -street.side * Math.min(radiusX - 1, 40),
+    Math.round(lane + 4 + 6 * relief(19, 7)),
+  ];
+  trail.route([[far, lane], laneEnd]);
   clear.add(trail.near);
   const dry = (x: number, z: number) =>
     Math.abs(x) <= radiusX - 1 && Math.abs(z) <= radiusZ - 1 && !frozen(x, z) && pondEdge(x, z) > 0.5;
@@ -363,7 +367,7 @@ export function buildYuletide({ seed, model, density, designs = designsFor(seed)
     const grazing = { random: wildlife, habitat: openSnow, spread: 10 };
     if (
       !yard.place(reindeer, pond.x - 3, Math.min(pond.z + 6, radiusZ - 3), 0.7, false, grazing) &&
-      !yard.place(reindeer, cabinX - 6, cabinZ + 5, 0.7, false, grazing)
+      !yard.place(reindeer, cottage.x - 6, cottage.z + 5, 0.7, false, grazing)
     )
       throw new Error("No site for the reindeer");
   }
@@ -398,7 +402,8 @@ export function buildYuletide({ seed, model, density, designs = designsFor(seed)
     mesh: buildMesh(),
     chimneys: houses.map(house => house.chimney),
     routes: trail.routes,
-    focus: new THREE.Vector3(centre.x, centreHeight, centre.z),
+    // Frame the street and its green together.
+    focus: new THREE.Vector3((cottage.door.x + centre.x) / 2, centreHeight, lane),
     bounds,
     extras: [glow.buildMesh()],
     depth: riverDepthMap(() => 0, 2 * radius + 1),
