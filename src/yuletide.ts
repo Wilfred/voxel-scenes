@@ -14,15 +14,21 @@ import { cachedLattice, eachCell, landColumns, nearestCell, sceneExtent, terrain
 import { gableFirewood } from "./trail-details";
 import { terrainTrail } from "./trails";
 import { coverShare, standDensity, treePlanter } from "./trees";
-import { reindeer, villageYard } from "./village";
-import { at, glowBatch, voxelBatch } from "./voxels";
+import { reindeer, sleighTeam, villageYard } from "./village";
+import { at, glowBatch, turned, voxelBatch } from "./voxels";
 import { riverDepthMap } from "./water";
 
 // A hamlet in a snowbound dell at Christmas: deep snow over the fields,
 // the roofs and the firs, three houses round a ringed green with a
 // decorated tree at its centre, a snowman by a door, a frozen pond, and a
 // reindeer grazing at the edge of the woods.
-export function buildYuletide({ seed, model, density, designs = designsFor(seed) }: GenerateOptions): Generated {
+export function buildYuletide({
+  seed,
+  model,
+  density,
+  designs = designsFor(seed),
+  variant = 1,
+}: GenerateOptions): Generated {
   const random = seededRandom(seed);
   const relief = terrainField(seed);
   const wildlife = wildlifeRandom(seed);
@@ -301,6 +307,105 @@ export function buildYuletide({ seed, model, density, designs = designsFor(seed)
     for (let dx = -1; dx <= 1; dx++) pads.set(cellKey(snowmanSite.x + dx, snowmanSite.z + dz), snowmanHeight);
   if (!yard.place(snowman, snowmanSite.x, snowmanSite.z, 0.6, 3)) throw new Error("No site for the snowman");
 
+  // Father Christmas's sleigh, in one of four prototype designs: (1) a team
+  // of two crossing the sky above the crags, (2) a team of four swooping
+  // low over the rooftops toward the camera, (3) a team of two arriving
+  // along the lane toward the green, and (4) the sleigh parked beside the
+  // green with its gifts unloaded and the reindeer resting nearby.
+  const parked: { x: number; z: number }[] = [];
+  const nearSleigh = (x: number, z: number, margin = 0) =>
+    parked.some(cell => Math.hypot(x - cell.x, z - cell.z) < 1 + margin);
+  // Each quarter turn takes the model's +x facing to -z.
+  const headings: [number, number][] = [
+    [1, 0],
+    [0, -1],
+    [-1, 0],
+    [0, 1],
+  ];
+  // Stand the sleigh on a level run of cells along its heading, from two
+  // cells behind its origin to `front` cells ahead.
+  const park = (
+    front: number,
+    accept: (x: number, z: number) => boolean,
+    cost: (x: number, z: number, turn: number) => number,
+  ) => {
+    let best: { x: number; z: number; turn: number; h: number; cost: number } | undefined;
+    for (let turn = 0; turn < 4; turn++) {
+      const [dx, dz] = headings[turn];
+      const height = (x: number, z: number) => trail.height(x, z) ?? elevation(x, z);
+      const fit = (x: number, z: number) => {
+        const h = height(x, z);
+        for (let k = -2; k <= front; k++) {
+          const px = x + k * dx,
+            pz = z + k * dz;
+          if (!inBounds(px, pz) || !accept(px, pz) || height(px, pz) !== h) return Infinity;
+        }
+        return cost(x, z, turn) + hidden(x, z, h, 1, elevation) * 4;
+      };
+      const site = findSite(centre.x - 20, centre.x + 20, centre.z - 14, centre.z + 14, 1, fit);
+      const score = site ? fit(site.x, site.z) : Infinity;
+      if (site && score < (best?.cost ?? Infinity)) best = { ...site, turn, h: height(site.x, site.z), cost: score };
+    }
+    if (!best) return undefined;
+    const [dx, dz] = headings[best.turn];
+    for (let k = -2; k <= front; k++) parked.push({ x: best.x + k * dx, z: best.z + k * dz });
+    for (const cell of parked) clear.add((x, z) => Math.abs(x - cell.x) <= 2.5 && z >= cell.z - 1 && z - cell.z <= 10);
+    return best;
+  };
+  // Side on to the camera reads best, facing into the green.
+  const toward = (x: number, z: number, turn: number, tx: number, tz: number) => {
+    const [dx, dz] = headings[turn];
+    const along = (dx * (tx - x) + dz * (tz - z)) / Math.max(1, Math.hypot(tx - x, tz - z));
+    return (1 - along) * 4 + (dz ? 3 : 0);
+  };
+  const houseFree = (x: number, z: number) =>
+    !frozen(x, z) && pondEdge(x, z) > 0.5 && houses.every(house => !house.footprint(x, z));
+  // A flying sleigh is its own mesh, so the camera frames the land alone.
+  const sky = voxelBatch();
+  if (variant === 1) {
+    const [x, y, z] = [centre.x - 4, centreHeight + 22, centre.z - 10];
+    sleighTeam(at(sky.box, x, y, z), at(glow.box, x, y, z));
+  } else if (variant === 2) {
+    const [x, y, z, heading] = [centre.x + 3, centreHeight + 6, centre.z + 1, -0.3];
+    sleighTeam(turned(sky.box, x, y, z, heading), turned(glow.box, x, y, z, heading), { team: 4 });
+  } else if (variant === 3) {
+    // Drawn up on level snow beside a path near the cottage door, the team
+    // still in harness.
+    const site = park(
+      3,
+      (x, z) => (trail.has(x, z) || open(x, z)) && houseFree(x, z) && !onCircle(x, z) && !yard.near(x, z, 1),
+      (x, z, turn) =>
+        toward(x, z, turn, centre.x, centre.z) * 0.5 +
+        (trail.near(x, z) ? 0 : 3) +
+        Math.hypot(x - cottage.door.x, z - cottage.door.z) * 0.5,
+    );
+    if (site)
+      sleighTeam(at(box, site.x, site.h, site.z, site.turn), at(glow.box, site.x, site.h, site.z, site.turn), {
+        flying: false,
+      });
+  } else if (variant === 4) {
+    const site = park(
+      0,
+      // Keep it out from behind the tree.
+      (x, z) => open(x, z) && !yard.near(x, z, 1) && !(Math.abs(x - centre.x) <= 2 && z < centre.z),
+      (x, z, turn) =>
+        Math.hypot(x - snowmanSite.x, z - snowmanSite.z) < 5
+          ? Infinity
+          : Math.abs(Math.hypot(x - centre.x, z - centre.z) - ring - 2) + (turn % 2 ? 1.5 : 0),
+    );
+    if (site) {
+      sleighTeam(at(box, site.x, site.h, site.z, site.turn), at(glow.box, site.x, site.h, site.z, site.turn), {
+        team: 0,
+        sack: false,
+      });
+      // The team, unhitched, stands about near the sleigh.
+      const [dx, dz] = headings[site.turn];
+      const resting = { random: wildlife, spread: 8 };
+      for (const k of [3, -5])
+        yard.place(reindeer, site.x + k * dx, site.z + k * dz, 0.7, site.turn % 2 ? 0 : site.turn, resting);
+    }
+  }
+
   // Keep the green between the doors and the ring open, and the ground in
   // front of the houses and the snowman, so no tree hides them.
   const gathered = [
@@ -334,7 +439,7 @@ export function buildYuletide({ seed, model, density, designs = designsFor(seed)
     const apart = (p: { x: number; z: number }) => Math.hypot(x - p.x, 0.5 * (z - p.z));
     if (Math.abs(x - centre.x) > 24 || z < centre.z - 12 || z > centre.z + 14) return 0;
     if (Math.abs(x) > radiusX - 4 || Math.abs(z) > radiusZ - 4) return 0;
-    if ([...houses, centre].some(p => apart(p) < 12)) return 0;
+    if ([...houses, centre].some(p => apart(p) < 12) || nearSleigh(x, z, 6)) return 0;
     if (pondEdge(x, z) < 1.5 || trail.near(x, z) || yards.near(x, z) || yard.near(x, z, 2)) return 0;
     const h = elevation(x, z);
     for (let dz = -1; dz <= 1; dz++)
@@ -350,7 +455,7 @@ export function buildYuletide({ seed, model, density, designs = designsFor(seed)
       (1 - THREE.MathUtils.smoothstep(apart(centre), 14, 24))
     );
   };
-  const grazer = weightedSite(-radiusX, radiusX, -radiusZ, radiusZ, 1, edge, wildlife);
+  const grazer = variant >= 3 ? undefined : weightedSite(-radiusX, radiusX, -radiusZ, radiusZ, 1, edge, wildlife);
   if (grazer) {
     const h = elevation(grazer.x, grazer.z);
     // Side on to the camera, so its antlers and red nose show.
@@ -358,7 +463,7 @@ export function buildYuletide({ seed, model, density, designs = designsFor(seed)
     reindeer(at(box, grazer.x, h, grazer.z, turn), at(glow.box, grazer.x, h, grazer.z, turn));
     clear.circle(grazer, 1.5);
     clear.add((x, z) => Math.abs(x - grazer.x) <= 1.5 && z > grazer.z && z - grazer.z <= 10);
-  } else {
+  } else if (variant < 3) {
     const openSnow = (x: number, z: number) => 0.05 + Math.max(0, 0.2 - cover(x, z));
     const grazing = { random: wildlife, habitat: openSnow, spread: 10 };
     if (
@@ -400,7 +505,12 @@ export function buildYuletide({ seed, model, density, designs = designsFor(seed)
     routes: trail.routes,
     focus: new THREE.Vector3(centre.x, centreHeight, centre.z),
     bounds,
-    extras: [glow.buildMesh()],
+    extras: [glow.buildMesh(), ...(variant <= 2 ? [flying(sky.buildMesh())] : [])],
     depth: riverDepthMap(() => 0, 2 * radius + 1),
   };
+}
+
+function flying(mesh: THREE.Mesh) {
+  mesh.castShadow = mesh.receiveShadow = true;
+  return mesh;
 }

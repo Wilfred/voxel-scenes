@@ -112,8 +112,11 @@ export const reindeer: Model = (box, glow = box) => {
   lattice(glow, voxel / 4)(6, 14, -1, 8, 16, 1, a.mark.red);
 };
 
-// A flying team facing +x. Only the leader's nose goes to the glow mesh.
-export const sleigh: Model = (box, glow = box) => {
+// A sleigh facing +x, with a team of reindeer in single file or in pairs,
+// flying with daylight under the runners or standing on the snow. A sack of
+// gifts rides behind the seat. Only the leader's nose goes to the glow mesh.
+export type SleighOptions = { team?: 0 | 2 | 4; flying?: boolean; sack?: boolean };
+export function sleighTeam(box: Box, glow: Box, { team = 2, flying = true, sack = true }: SleighOptions = {}) {
   const step = voxel / 2;
   const cell = lattice(box, step);
   for (const z of [-3, 2]) {
@@ -130,23 +133,32 @@ export const sleigh: Model = (box, glow = box) => {
   cell(-19, 8, -3, -17, 9, 3, p.yellow);
   cell(-7, 4, -3, -6, 6, 3, p.red);
   cell(-7, 6, -3, -5, 7, 3, p.yellow);
-  // A sack behind the seat.
-  cell(-17, 4, -2, -12, 8, 2, p.tan);
-  cell(-16, 8, -1, -13, 9, 1, p.tan);
+  if (sack) {
+    cell(-17, 4, -2, -12, 8, 2, p.tan);
+    cell(-16, 8, -1, -13, 9, 1, p.tan);
+  }
   cell(-12, 4, -2, -11, 6, 2, p.wood);
   cell(-11, 4, -2, -9, 5, 2, p.wood);
+  if (!team) return;
 
+  // A flying team rides a step above the runners, legs outstretched.
+  const lift = flying ? 1 : 0;
+  const files = team === 4 ? [-1.5, 1.5] : [0];
   let hitch = -6;
   for (const x of [4, 18]) {
-    stag(at(box, x * step, step, 0), true, true);
-    for (const z of [-1.5, 1]) {
-      cell(x, 4, z, x + 1, 6, z + 0.5, p.red);
-      cell(hitch, 5, z, x, 5.5, z + 0.5, p.wood);
+    for (const file of files) {
+      stag(at(box, x * step, lift * step, file * step), true, flying);
+      for (const z of [-1.5, 1]) {
+        cell(x, 3 + lift, z + file, x + 1, 5 + lift, z + file + 0.5, p.red);
+        cell(hitch, 4 + lift, z + file, x, 4.5 + lift, z + file + 0.5, p.wood);
+      }
     }
     hitch = x + 1;
   }
-  lattice(glow, step)(21, 8, -0.5, 22, 9, 0.5, p.red);
-};
+  const lead = files[files.length - 1];
+  lattice(glow, step)(21, 7 + lift, lead - 0.5, 22, 8 + lift, lead + 0.5, p.red);
+}
+export const sleigh: Model = (box, glow = box) => sleighTeam(box, glow);
 
 // A three-metre handcart on quarter-voxel cells, its bed a metre and a
 // quarter wide, on wheels as tall as its bed is wide, set out on stub axles.

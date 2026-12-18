@@ -356,7 +356,13 @@ if (!context) {
   // Generate the selected scene and add it to the page.
   function generateLandscape(model: boolean): Landscape {
     const entry = scenes[sceneSelect.value];
-    const generated = entry.generate({ seed, model, density, season: orchardSeason(today) });
+    const generated = entry.generate({
+      seed,
+      model,
+      density,
+      season: orchardSeason(today),
+      variant: Number(params.get("variant")) || undefined,
+    });
     const water = (generated.water ?? []).map(({ geometry, height }) => {
       const mesh = createSurface(geometry, height);
       mesh.renderOrder = 1;
