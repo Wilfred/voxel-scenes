@@ -158,7 +158,7 @@ export const scenes: Record<string, Scene> = {
   christmas: {
     name: "Christmas",
     description:
-      "A snowbound street at Christmas, leading to a green with a decorated tree, and a reindeer at the edge of the woods",
+      "A snowbound street at Christmas, across from a green with a decorated tree, and a reindeer at the edge of the woods",
     generate: buildYuletide,
     framing: ({ focus }) => ({
       focus,
