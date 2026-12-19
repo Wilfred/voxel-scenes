@@ -8,24 +8,23 @@ import type { GenerateOptions, Generated } from "./landscape";
 import { clearings } from "./clearings";
 import { outbuildingsFor, placeOutbuildings } from "./outbuildings";
 import { palette } from "./palette";
-import { cellNoise, seededRandom, wildlifeRandom } from "./random";
-import { findSite, footprintRange, terraceCost, weightedSite } from "./sites";
+import { cellNoise, seededRandom } from "./random";
+import { findSite, footprintRange, terraceCost } from "./sites";
 import { cachedLattice, eachCell, landColumns, nearestCell, sceneExtent, terrainField } from "./terrain";
 import { gableFirewood } from "./trail-details";
 import { terrainTrail } from "./trails";
 import { coverShare, standDensity, treePlanter } from "./trees";
-import { flyingSleigh, reindeer, villageYard } from "./village";
+import { flyingSleigh, villageYard } from "./village";
 import { at, glowBatch, voxelBatch } from "./voxels";
 import { riverDepthMap } from "./water";
 
 // A hamlet in a snowbound dell at Christmas: deep snow over the fields,
 // the roofs and the firs, three houses round a ringed green with a
-// decorated tree at its centre, a snowman by a door, a frozen pond, and a
-// reindeer grazing at the edge of the woods, with Santa's sleigh flying over.
+// decorated tree at its centre, a snowman by a door and a frozen pond, with
+// Santa's sleigh flying over.
 export function buildYuletide({ seed, model, density, designs = designsFor(seed) }: GenerateOptions): Generated {
   const random = seededRandom(seed);
   const relief = terrainField(seed);
-  const wildlife = wildlifeRandom(seed);
   const extent = sceneExtent(density, model, 108, [30, 20]);
   const { radius, radiusX, radiusZ, bounds } = extent;
 
@@ -359,47 +358,6 @@ export function buildYuletide({ seed, model, density, designs = designsFor(seed)
     (x, z) => pondEdge(x, z) >= 0.5,
     0.4,
   );
-  // A reindeer grazes in the open at the edge of the woods, well away from
-  // the houses, with the trees cleared between it and the camera.
-  const edge = (x: number, z: number) => {
-    // Depth foreshortens toward the camera, so separation counts mostly
-    // across the view. The site stays within the framed land.
-    const apart = (p: { x: number; z: number }) => Math.hypot(x - p.x, 0.5 * (z - p.z));
-    if (Math.abs(x - centre.x) > 24 || z < centre.z - 12 || z > centre.z + 14) return 0;
-    if (Math.abs(x) > radiusX - 4 || Math.abs(z) > radiusZ - 4) return 0;
-    if ([...houses, centre].some(p => apart(p) < 12)) return 0;
-    if (pondEdge(x, z) < 1.5 || trail.near(x, z) || yards.near(x, z) || yard.near(x, z, 2)) return 0;
-    const h = elevation(x, z);
-    for (let dz = -1; dz <= 1; dz++)
-      for (let dx = -1; dx <= 1; dx++) if (elevation(x + dx, z + dz) !== h || frozen(x + dx, z + dz)) return 0;
-    if (hidden(x, z, h, 1, elevation) > 0.5) return 0;
-    // Best beside established woods, at the edge of open snow, and nearer
-    // the hamlet rather than further.
-    let woods = 0;
-    for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) woods = Math.max(woods, cover(x + dx, z + dz));
-    return (
-      (0.02 + THREE.MathUtils.smoothstep(woods, 0.25, 0.4)) *
-      (1 - THREE.MathUtils.smoothstep(Math.max(cover(x, z), cover(x, z + 3), cover(x, z + 6)), 0.1, 0.3)) *
-      (1 - THREE.MathUtils.smoothstep(apart(centre), 14, 24))
-    );
-  };
-  const grazer = weightedSite(-radiusX, radiusX, -radiusZ, radiusZ, 1, edge, wildlife);
-  if (grazer) {
-    const h = elevation(grazer.x, grazer.z);
-    // Side on to the camera, so its antlers and red nose show.
-    const turn = wildlife() < 0.5 ? 0 : 2;
-    reindeer(at(box, grazer.x, h, grazer.z, turn), at(glow.box, grazer.x, h, grazer.z, turn));
-    clear.circle(grazer, 1.5);
-    clear.add((x, z) => Math.abs(x - grazer.x) <= 1.5 && z > grazer.z && z - grazer.z <= 10);
-  } else {
-    const openSnow = (x: number, z: number) => 0.05 + Math.max(0, 0.2 - cover(x, z));
-    const grazing = { random: wildlife, habitat: openSnow, spread: 10 };
-    if (
-      !yard.place(reindeer, pond.x - 3, Math.min(pond.z + 6, radiusZ - 3), 0.7, false, grazing) &&
-      !yard.place(reindeer, cabinX - 6, cabinZ + 5, 0.7, false, grazing)
-    )
-      throw new Error("No site for the reindeer");
-  }
 
   eachCell(extent, random, (x, z, chance, sapling) => {
     const path = trail.height(x, z);
