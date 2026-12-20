@@ -1,22 +1,26 @@
-// Render today's Voxel Scenes landscape in headless Chrome or Edge and set it
-// as the desktop wallpaper on macOS, GNOME or Windows. `npm run build` bundles
-// this file into the site as wallpaper.mjs, which runs on its own:
+// Download today's Voxel Scenes wallpaper from the site and set it as the
+// desktop wallpaper on macOS, GNOME or Windows. CI renders the PNGs daily, so
+// this needs only Node.js. `npm run build` bundles this file into the site as
+// wallpaper.mjs, which runs on its own:
 //
-//   node wallpaper.mjs [URL]            render and apply now
-//   node wallpaper.mjs refresh          apply unless the wallpaper already shows
-//                                       today's landscape at this lighting stop
-//   node wallpaper.mjs install [URL]    copy into the data directory and apply
-//                                       at each lighting stop and at login
-//   node wallpaper.mjs uninstall        remove the schedule and data directory
-import { execFileSync, execSync } from "node:child_process";
-import { constants } from "node:fs";
-import { access, copyFile, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+//   node wallpaper.mjs [OPTIONS]            download and apply now
+//   node wallpaper.mjs refresh              apply unless the wallpaper is current
+//   node wallpaper.mjs install [OPTIONS]    copy into the data directory and apply
+//                                           at each lighting stop and at login
+//   node wallpaper.mjs uninstall            remove the schedule and data directory
+//
+// OPTIONS are --size 2560x1600, 1920x1080 or 1080x2424, and --light to pin a
+// lighting stop instead of following the local hour.
+import { execFileSync } from "node:child_process";
+import { copyFile, mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { basename, delimiter, dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { parseArgs } from "node:util";
 import { daylight, daylightIndex } from "../src/day.ts";
+import { civilDay, wallpaperPath, wallpaperSizes } from "../src/wallpapers.ts";
 
-const defaultUrl = "https://www.wilfred.me.uk/voxel-scenes/";
+const site = process.env.VOXEL_SCENES_SITE ?? "https://www.wilfred.me.uk/voxel-scenes/";
 const label = "uk.me.wilfred.voxel-scenes";
 const taskName = "Voxel Scenes wallpaper";
 // Run at midnight for the new day's seed and whenever the lighting stop changes.
@@ -24,14 +28,7 @@ const hours = [0, ...daylight.slice(0, -1).map(stop => stop.before)];
 // launchd skips calendar runs missed while a Mac sleeps, so macOS also checks this often.
 const refreshSeconds = 300;
 
-type Config = { url?: string; chromiumPath?: string };
-
-// From 10 December to New Year's Day inclusive.
-function isChristmas(date: Date) {
-  const month = date.getMonth();
-  const day = date.getDate();
-  return (month === 11 && day >= 10) || (month === 0 && day === 1);
-}
+type Config = { size?: string; light?: string };
 
 function dataDirectory() {
   if (process.platform === "darwin") return join(homedir(), "Library", "Application Support", "Voxel Scenes");
@@ -47,75 +44,20 @@ async function readConfig(directory: string): Promise<Config> {
   }
 }
 
-async function loadPlaywright() {
-  try {
-    return await import("playwright-core");
-  } catch (error) {
-    if ((error as { code?: string }).code !== "ERR_MODULE_NOT_FOUND") throw error;
-    throw new Error(
-      "playwright-core is not installed. Run `node wallpaper.mjs install`, which installs it alongside the script.",
-    );
+function checkConfig({ size, light }: Config) {
+  if (size && !wallpaperSizes.includes(size)) throw new Error(`--size must be one of ${wallpaperSizes.join(", ")}.`);
+  if (light && !daylight.some(stop => stop.key === light)) {
+    throw new Error(`--light must be one of ${daylight.map(stop => stop.key).join(", ")}.`);
   }
 }
 
-async function findOnPath(names: string[]) {
-  for (const name of names) {
-    for (const directory of (process.env.PATH ?? "").split(delimiter)) {
-      const path = join(directory, name);
-      try {
-        await access(path, constants.X_OK);
-        return path;
-      } catch {
-        // Not in this directory.
-      }
-    }
-  }
-}
-
-async function launchBrowser(chromiumPath: string | undefined) {
-  const { chromium } = await loadPlaywright();
-  const args = ["--enable-unsafe-swiftshader"];
-  if (chromiumPath) return chromium.launch({ executablePath: chromiumPath, args });
-  try {
-    return await chromium.launch({ channel: "chrome", args });
-  } catch (error) {
-    if (process.platform === "win32") return chromium.launch({ channel: "msedge", args });
-    const executablePath = process.platform === "linux" && (await findOnPath(["chromium", "chromium-browser"]));
-    if (!executablePath) throw error;
-    return chromium.launch({ executablePath, args });
-  }
-}
-
-async function downloadWallpaper(url: URL, directory: string, chromiumPath: string | undefined) {
-  const browser = await launchBrowser(chromiumPath);
-  try {
-    const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
-    page.setDefaultTimeout(300_000);
-    const response = await page.goto(url.href, { waitUntil: "domcontentloaded" });
-    if (!response?.ok()) throw new Error(`Could not load Voxel Scenes (HTTP ${response?.status()}).`);
-
-    const status = await page.locator("#status").textContent();
-    if (status?.includes("WebGL")) throw new Error(status);
-    await page.locator("#seed").filter({ hasText: /\d+$/ }).waitFor({ state: "attached" });
-
-    // The site's idle controls can be hidden by the time a headless render finishes.
-    const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#save").dispatchEvent("click")]);
-    const filename = basename(download.suggestedFilename());
-    if (!filename.endsWith(".png")) throw new Error("The site did not export a PNG.");
-
-    const path = join(directory, filename);
-    const temporaryDirectory = await mkdtemp(join(directory, ".download-"));
-    try {
-      const temporaryFile = join(temporaryDirectory, filename);
-      await download.saveAs(temporaryFile);
-      await rename(temporaryFile, path);
-      return path;
-    } finally {
-      await rm(temporaryDirectory, { recursive: true, force: true });
-    }
-  } finally {
-    await browser.close();
-  }
+// Download `url` to `path`, replacing it only once the whole image has arrived.
+async function download(url: URL, path: string) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`Could not download ${url.href} (HTTP ${response.status}).`);
+  const temporary = `${path}.download`;
+  await writeFile(temporary, new Uint8Array(await response.arrayBuffer()));
+  await rename(temporary, path);
 }
 
 function powershell(script: string, env: Record<string, string> = {}) {
@@ -180,35 +122,25 @@ function setWallpaper(path: string) {
   }
 }
 
-// Identifies the image a render would produce now: the URL, the day's seed and the lighting stop.
-function wallpaperKey(url: URL, date: Date) {
-  const day = [date.getFullYear(), date.getMonth() + 1, date.getDate()].join("-");
-  const light = daylight[daylightIndex(url.searchParams.get("light"), date.getHours())].key;
-  return JSON.stringify({ url: url.href, day, light });
-}
-
-async function update(urlArgument: string | undefined, onlyIfStale = false) {
-  const directory = dirname(import.meta.filename);
-  const config = await readConfig(directory);
+async function update(options: Config, onlyIfStale = false) {
+  const config = { ...(await readConfig(dirname(import.meta.filename))), ...options };
+  checkConfig(config);
   const now = new Date();
-  const url = new URL(urlArgument ?? config.url ?? defaultUrl);
-  url.searchParams.delete("seed");
-  url.searchParams.delete("season");
-  if (!url.searchParams.has("scene") && isChristmas(now)) url.searchParams.set("scene", "christmas");
-  if (!url.searchParams.has("light")) url.searchParams.set("light", "auto");
-  if (!url.searchParams.has("size")) url.searchParams.set("size", "2560x1600");
+  const light = daylight[daylightIndex(config.light ?? "auto", now.getHours())].key;
+  const url = new URL(wallpaperPath(now, light, config.size ?? wallpaperSizes[0]), site);
 
-  const key = wallpaperKey(url, now);
-  const current = join(dataDirectory(), "current.json");
-  if (onlyIfStale && (await readFile(current, "utf8").catch(() => "")) === key) return;
+  const current = join(dataDirectory(), "current.txt");
+  if (onlyIfStale && (await readFile(current, "utf8").catch(() => "")) === url.href) return;
 
+  // GNOME only reloads the wallpaper when the URI changes, so each image keeps its own name.
   const wallpapers = join(dataDirectory(), "wallpapers");
+  const path = join(wallpapers, `${civilDay(now)}-${basename(url.pathname)}`);
   await mkdir(wallpapers, { recursive: true });
-  const path = await downloadWallpaper(url, wallpapers, process.env.CHROMIUM_PATH ?? config.chromiumPath);
+  await download(url, path);
   setWallpaper(path);
-  await writeFile(current, key);
+  await writeFile(current, url.href);
   for (const file of await readdir(wallpapers)) {
-    if (file.endsWith(".png") && file !== basename(path)) await rm(join(wallpapers, file));
+    if (file !== basename(path)) await rm(join(wallpapers, file));
   }
   console.log(`Wallpaper set to ${path}`);
 }
@@ -302,17 +234,19 @@ WantedBy=timers.target
   execFileSync("systemctl", ["--user", "enable", "--now", basename(timer)], { stdio: "inherit" });
 }
 
-async function install(urlArgument: string | undefined) {
+async function install(options: Config) {
+  checkConfig(options);
   const source = import.meta.filename;
   if (!source.endsWith(".mjs")) throw new Error("Install from wallpaper.mjs, which `npm run build` writes to dist/.");
   const directory = dataDirectory();
   await mkdir(directory, { recursive: true });
+  // Earlier versions rendered with a local copy of Playwright.
+  for (const file of ["node_modules", "package.json", "package-lock.json", "current.json"]) {
+    await rm(join(directory, file), { recursive: true, force: true });
+  }
   const script = join(directory, "wallpaper.mjs");
   if (source !== script) await copyFile(source, script);
-  const config: Config = { url: urlArgument, chromiumPath: process.env.CHROMIUM_PATH };
-  await writeFile(join(directory, "config.json"), JSON.stringify(config, null, 2) + "\n");
-  await writeFile(join(directory, "package.json"), '{ "private": true }\n');
-  execSync("npm install --no-audit --no-fund --loglevel=error playwright-core@1", { cwd: directory, stdio: "inherit" });
+  await writeFile(join(directory, "config.json"), JSON.stringify(options, null, 2) + "\n");
 
   execFileSync(process.execPath, [script], { stdio: "inherit" });
   await schedule(script, directory);
@@ -346,15 +280,21 @@ async function uninstall() {
   console.log("Uninstalled.");
 }
 
-const [command, argument] = process.argv.slice(2);
+const { positionals, values } = parseArgs({
+  allowPositionals: true,
+  options: { size: { type: "string" }, light: { type: "string" } },
+});
+const [command] = positionals;
 const run =
   command === "install"
-    ? install(argument)
+    ? install(values)
     : command === "uninstall"
       ? uninstall()
       : command === "refresh"
-        ? update(undefined, true)
-        : update(command);
+        ? update({}, true)
+        : command === undefined
+          ? update(values)
+          : Promise.reject(new Error(`Unknown command ${command}.`));
 run.catch((error: unknown) => {
   console.error(error instanceof Error ? error.message : error);
   process.exitCode = 1;
