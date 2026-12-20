@@ -562,6 +562,7 @@ if (!context) {
     if (value && [...select.options].some(option => option.value === value)) select.value = value;
   }
   canvas.style.setProperty("--aspect", String(aspect()));
+  canvas.style.setProperty("--screen-height", screen.height + "px");
   lightSlider.max = String(daylight.length - 1);
   lightSlider.valueAsNumber = daylightIndex(params.get("light"), today.getHours());
   const requestedSeed = Number(params.get("seed") ?? NaN);

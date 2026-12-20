@@ -134,12 +134,23 @@ header a,
   --control: 2.5rem;
   position: fixed;
   inset: 0;
-  display: grid;
-  place-items: center;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
   background: #233436;
 }
+/* Centre a preview that fits. One as tall as the screen, such as this
+   phone's own size, keeps its foreground in view and lets the browser's
+   bars cover the sky. */
+.wallpaper::before,
+.wallpaper::after {
+  content: "";
+  flex: 1;
+}
 .wallpaper > canvas {
-  width: min(100%, 177.77778dvh);
+  flex-shrink: 0;
+  width: min(100%, var(--screen-height, 100dvh) * var(--aspect, 16 / 9));
   height: auto;
   touch-action: none;
   cursor: grab;
