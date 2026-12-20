@@ -1,4 +1,4 @@
-import { dailySeed, daylight, daylightIndex, orchardSeason } from "./day";
+import { dailySeed, daylight, daylightIndex, orchardSeason, type Season } from "./day";
 import { contactRays } from "./contact-rays";
 import { terrainDensity } from "./density";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -122,6 +122,9 @@ if (!context) {
   sun.shadow.normalBias = 0.035;
   const today = new Date();
   let seed = dailySeed(today);
+  const requestedSeason = params.get("season");
+  const season: Season =
+    requestedSeason === "blossom" || requestedSeason === "harvest" ? requestedSeason : orchardSeason(today);
   const sceneSelect = document.querySelector<HTMLSelectElement>("#scene")!;
   const densityInput = document.querySelector<HTMLInputElement>("#density")!;
   const densityValue = document.querySelector<HTMLOutputElement>("#density-value")!;
@@ -160,7 +163,43 @@ if (!context) {
   orbit.addEventListener("change", () => {
     surface.eye.value.copy(camera.position).sub(orbit.target).normalize();
     redraw();
+    shareSettings();
   });
+  // How far the viewer has turned the camera from the opening view, in degrees.
+  function cameraTurn() {
+    if (home.radius === 0) return { yaw: 0, tilt: 0 };
+    const yaw =
+      THREE.MathUtils.euclideanModulo(orbit.getAzimuthalAngle() - home.theta + Math.PI, 2 * Math.PI) - Math.PI;
+    const tilt = orbit.getPolarAngle() - home.phi;
+    return { yaw: THREE.MathUtils.radToDeg(yaw), tilt: THREE.MathUtils.radToDeg(tilt) };
+  }
+  // Keep every setting in the address bar, so a copied URL opens the same
+  // view. Browsers limit how often a page may replace its URL, so wait for
+  // the view to settle.
+  let shareTimer = 0;
+  function shareSettings() {
+    clearTimeout(shareTimer);
+    shareTimer = window.setTimeout(() => {
+      const url = new URL(location.href);
+      const { yaw, tilt } = cameraTurn();
+      const settings: Record<string, string> = {
+        scene: sceneSelect.value,
+        framing: framing.value,
+        light: daylight[lightSlider.valueAsNumber].key,
+        seed: String(seed),
+        season,
+        density: densityInput.value,
+        size: sizeSelect.value,
+        zoom: String(Math.round(zoom * 100)),
+        yaw: yaw.toFixed(1),
+        tilt: tilt.toFixed(1),
+        panx: pan.x.toFixed(3),
+        pany: pan.y.toFixed(3),
+      };
+      for (const [key, value] of Object.entries(settings)) url.searchParams.set(key, value);
+      history.replaceState(history.state, "", url);
+    }, 300);
+  }
   // The buttons and mouse wheel step through these levels; pinching zooms
   // smoothly between the first and last.
   const zoomLevels = [0.5, 0.67, 0.8, 1, 1.25, 1.5, 2, 2.5, 3, 4, 5];
@@ -191,6 +230,7 @@ if (!context) {
     zoomValue.value = Math.round(zoom * 100) + "%";
     zoomIn.disabled = zoom >= maxZoom;
     zoomOut.disabled = zoom <= minZoom;
+    shareSettings();
   }
   function setZoom(level: number) {
     zoom = THREE.MathUtils.clamp(level, minZoom, maxZoom);
@@ -356,7 +396,7 @@ if (!context) {
   // Generate the selected scene and add it to the page.
   function generateLandscape(model: boolean): Landscape {
     const entry = scenes[sceneSelect.value];
-    const generated = entry.generate({ seed, model, density, season: orchardSeason(today) });
+    const generated = entry.generate({ seed, model, density, season });
     const water = (generated.water ?? []).map(({ geometry, height }) => {
       const mesh = createSurface(geometry, height);
       mesh.renderOrder = 1;
@@ -526,6 +566,7 @@ if (!context) {
   lightSlider.oninput = () => {
     applyLighting();
     preview();
+    shareSettings();
   };
   function regenerate() {
     seed = crypto.getRandomValues(new Uint32Array(1))[0];
@@ -567,7 +608,26 @@ if (!context) {
   lightSlider.valueAsNumber = daylightIndex(params.get("light"), today.getHours());
   const requestedSeed = Number(params.get("seed") ?? NaN);
   if (Number.isInteger(requestedSeed) && requestedSeed >= 0) seed = requestedSeed >>> 0;
+  const requestedDensity = Number(params.get("density") ?? NaN);
+  if (requestedDensity >= Number(densityInput.min) && requestedDensity <= Number(densityInput.max))
+    densityInput.value = String(requestedDensity);
   update();
+  // Restore a turned, zoomed or panned view from the URL.
+  const number = (key: string) => {
+    const value = Number(params.get(key) ?? NaN);
+    return Number.isFinite(value) ? value : 0;
+  };
+  const yaw = THREE.MathUtils.degToRad(number("yaw"));
+  const tilt = THREE.MathUtils.degToRad(number("tilt"));
+  if (yaw || tilt) {
+    camera.position
+      .setFromSpherical(new THREE.Spherical(home.radius, home.phi + tilt, home.theta + yaw))
+      .add(orbit.target);
+    orbit.update();
+  }
+  pan.x = number("panx");
+  pan.y = number("pany");
+  setZoom(number("zoom") / 100 || 1);
   // The overlays fade after a few idle seconds and return on movement.
   // Closing them keeps them away for a minute while the viewer turns the
   // scene, unless keyboard focus moves into the controls or the viewer asks

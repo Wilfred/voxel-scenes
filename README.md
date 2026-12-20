@@ -36,8 +36,10 @@ Hiding them keeps them out of the way for a minute while you move around; the
 button in the corner brings them back.
 
 The opening seed comes from the local calendar date. Reload to revisit today's
-landscape, or press N or click the New button for a random seed. The `scene`,
-`framing`, `light`, `seed` and `size` URL parameters open a particular composition,
+landscape, or press N or click the New button for a random seed. The address bar
+keeps every setting, so a copied URL opens the same view. The `scene`, `framing`,
+`light`, `seed`, `season`, `density`, `size`, `zoom`, `yaw`, `tilt`, `panx` and `pany`
+URL parameters open a particular composition,
 for example `?scene=woods&framing=model&light=morning&seed=123&size=2560x1600`. In Orchard millpond, follow
 the headrace past the waterwheel to the duck pond and the cart track to the
 orchard stall. The orchard blossoms in April and May.

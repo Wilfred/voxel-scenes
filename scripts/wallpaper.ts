@@ -193,6 +193,7 @@ async function update(urlArgument: string | undefined, onlyIfStale = false) {
   const now = new Date();
   const url = new URL(urlArgument ?? config.url ?? defaultUrl);
   url.searchParams.delete("seed");
+  url.searchParams.delete("season");
   if (!url.searchParams.has("scene") && isChristmas(now)) url.searchParams.set("scene", "christmas");
   if (!url.searchParams.has("light")) url.searchParams.set("light", "auto");
   if (!url.searchParams.has("size")) url.searchParams.set("size", "2560x1600");
