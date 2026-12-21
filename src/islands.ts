@@ -6,8 +6,6 @@ export type IslandShape = {
   // World units per unit of the outline, in which the island's shape,
   // cove and search area are drawn.
   scale: number;
-  // A seeded angle that varies the coastline and the seabed patches.
-  phase: number;
   height: (x: number, z: number) => number;
   // A sheltered water point, in scale units, that the cottage stairs should reach.
   cove: { x: number; z: number };
@@ -70,7 +68,6 @@ function crescent(
   const ridgeX = -10 - random() * 2;
   const headlandX = Math.round((bayX - bayWidth * 0.9) * scale);
   return {
-    phase,
     scale,
     height(worldX, worldZ) {
       const x = worldX / scale,
@@ -161,7 +158,6 @@ function tropical(
   const islet = { angle: ringAngle(motuAt.x, motuAt.z), size: 1 + random() };
   const extent = (axis: "x" | "z", sign: number) => (sign * main[axis] + Math.max(main.rx, main.rz)) * sign * scale;
   return {
-    phase,
     scale,
     height(worldX, worldZ) {
       const x = worldX / scale,
@@ -294,7 +290,6 @@ function isles(
     return 0.9 - d * 0.45 - Math.max(0, d - 2) * 4;
   }
   return {
-    phase,
     scale,
     height(worldX, worldZ) {
       const x = worldX / scale,
@@ -379,7 +374,6 @@ function skerries(
     .slice(1)
     .reduce((a, b) => (Math.hypot(a.x - main.x, a.z - main.z) < Math.hypot(b.x - main.x, b.z - main.z) ? a : b));
   return {
-    phase,
     scale,
     height(worldX, worldZ) {
       const x = worldX / scale,
