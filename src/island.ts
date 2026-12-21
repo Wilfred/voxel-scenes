@@ -93,6 +93,23 @@ export function buildIsland(
     }
     return closest;
   }
+  // The stairs leave the front of the house and step toward the shore,
+  // along whichever axis has further to go.
+  function stairRoute(houseX: number, houseZ: number, shore: { x: number; z: number }) {
+    const dx = shore.x - houseX,
+      dz = shore.z - houseZ;
+    const forwardX = Math.abs(dx) > Math.abs(dz) ? Math.sign(dx) : 0;
+    const forwardZ = forwardX === 0 ? Math.sign(dz) : 0;
+    let x = houseX + forwardX * 1.5,
+      z = houseZ + forwardZ * 1.5;
+    const route = [{ x, z }];
+    while (x !== shore.x || z !== shore.z) {
+      if (Math.abs(shore.x - x) > Math.abs(shore.z - z)) x += Math.sign(shore.x - x) * unit;
+      else z += Math.sign(shore.z - z) * unit;
+      route.push({ x, z });
+    }
+    return route;
+  }
   const { search, cove } = shape;
   const cottage = findSite(
     Math.round(search.left / unit) * unit,
@@ -113,7 +130,17 @@ export function buildIsland(
       // the front and left of the view, as in the other scenes; facing -x
       // puts it behind the camera. The other ways look into the sun.
       const facing = Math.abs(dx) > Math.abs(dz) ? (dx < 0 ? 4 : 30) : dz < 0 ? 30 : 0;
-      return shelf + Math.abs(h - 2.5) + bayDistance * 0.7 + facing + shape.siteBias(x, z) + Math.hypot(dx, dz) * 0.25;
+      // Keep the stairs on land until they reach the landing.
+      const wet = stairRoute(x, z, shore).filter(p => naturalHeight(p.x, p.z) < 0).length - 1;
+      return (
+        shelf +
+        Math.abs(h - 2.5) +
+        bayDistance * 0.7 +
+        facing +
+        wet * 10 +
+        shape.siteBias(x, z) +
+        Math.hypot(dx, dz) * 0.25
+      );
     },
   )!;
   const { x: cottageX, z: cottageZ } = cottage;
@@ -127,14 +154,8 @@ export function buildIsland(
   const forwardZ = forwardX === 0 ? Math.sign(dz) : 0;
   const sideX = forwardZ,
     sideZ = -forwardX;
-  let x = cottageX + forwardX * 1.5,
-    z = cottageZ + forwardZ * 1.5;
-  const route = [{ x, z }];
-  while (x !== shore.x || z !== shore.z) {
-    if (Math.abs(shore.x - x) > Math.abs(shore.z - z)) x += Math.sign(shore.x - x) * unit;
-    else z += Math.sign(shore.z - z) * unit;
-    route.push({ x, z });
-  }
+  const route = stairRoute(cottageX, cottageZ, shore);
+  let { x, z } = route[route.length - 1];
   // Very steep banks need a few more cells of run out over the water.
   const risers = Math.round((foundationTop - dockTop) / unit);
   while (route.length <= risers) {
