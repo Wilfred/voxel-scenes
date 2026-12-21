@@ -122,12 +122,19 @@ export function buildDesert({ seed, model, density, designs = designsFor(seed) }
   const natural = cachedLattice((x, z) => {
     const edge = poolEdge(x, z);
     if (edge < 0) return edge < -0.35 ? -1 : -0.5;
-    const m = mesa(x, z);
+    // Erosion roughens the cliff lines between tiers.
+    const m = mesa(x, z) + 0.05 * relief(4 * x - 31, 4 * z + 17);
     const tiers = [0.1, 0.16, 0.22, 0.3].filter(t => m > t).length;
     if (tiers) return 0.5 + tiers * 2 * stratum + Math.round(2 * Math.max(0, relief(x * 1.7, z * 1.7))) / 2;
-    // Low dunes lie across the open floor in short, uneven crests.
-    const crest = Math.max(0, Math.sin(0.33 * x + 0.12 * z + 4 * relief(x / 4, z / 4)));
-    const dune = crest * Math.max(0, 0.3 + relief(x / 5 + 9, z / 5 - 3)) * 2;
+    // Low dunes lie across the open floor in short, uneven crests along the
+    // zero contours of noise stretched across the wind. Each rises gently
+    // on its windward side and drops steeply in its lee.
+    const across = 0.94 * x + 0.34 * z,
+      along = 0.94 * z - 0.34 * x;
+    const n = relief(3 * across + 9, along - 3);
+    const crest = THREE.MathUtils.clamp(n < 0 ? 1 + n / 0.3 : 1 - n / 0.08, 0, 1);
+    // Dunes stay below the cliffs, which start above two units.
+    const dune = Math.min(1.5, crest * Math.max(0, 0.6 + relief(x / 3 + 9, z / 3 - 3)) * 2);
     return 0.5 + Math.round(2 * dune * smooth(fromPool(x, z), 6, 12)) / 2;
   }, radius + 2);
   const wet = (x: number, z: number) => natural(x, z) < 0;
