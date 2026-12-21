@@ -170,8 +170,9 @@ export function buildIsland(
   const wetSand = new THREE.Color(shape.polar ? palette.stone : palette.sand);
   const silt = new THREE.Color(palette.silt);
   const bedColor = new THREE.Color();
-  const patches = (x: number, z: number) => Math.sin(x * 0.8 + shape.phase) * Math.sin(z * 0.64 + x * 0.24);
-  const bedDepth = (x: number, z: number, y: number) => THREE.MathUtils.clamp(-y / 7 + patches(x, z) * 0.13, 0, 1);
+  // Silt gathers in irregular patches across the bed.
+  const patches = (x: number, z: number) => relief(3 * x - 53, 3 * z + 37);
+  const bedDepth = (x: number, z: number, y: number) => THREE.MathUtils.clamp(-y / 7 + patches(x, z) * 0.25, 0, 1);
   // The smooth deep floor grades between the shallow and deep colours.
   const floorTint = (x: number, z: number, y: number) => bedColor.copy(wetSand).lerp(silt, bedDepth(x, z, y));
   const plantTree = treePlanter(box, designs, seed, shape.polar);
