@@ -131,17 +131,17 @@ export function buildDesert({ seed, model, density, designs = designsFor(seed) }
     return count ? count * 2 * stratum + Math.max(0, relief(x * 1.7, z * 1.7)) : 0;
   };
   const weathered = weatheredLand(seed, radius + 2, bedrock, (x, z) => poolEdge(x, z) < 0);
-  // Low dunes lie across the open floor in short, uneven crests along the
-  // zero contours of noise stretched across the wind. Each rises gently on
-  // its windward side and drops steeply in its lee.
+  // Rolling dunes lie across the open floor in broad swells along the zero
+  // contours of noise stretched across the wind. Each rises gently on its
+  // windward side and drops more steeply in its lee, and grows taller where
+  // a slower field of noise gathers the sand.
   const dune = (x: number, z: number) => {
     if (tiers(x, z)) return 0;
     const across = 0.94 * x + 0.34 * z,
       along = 0.94 * z - 0.34 * x;
-    const n = relief(3 * across + 9, along - 3);
-    const crest = THREE.MathUtils.clamp(n < 0 ? 1 + n / 0.3 : 1 - n / 0.08, 0, 1);
-    // Dunes stay below the cliffs, which start above two units.
-    return Math.min(1.5, crest * Math.max(0, 0.6 + relief(x / 3 + 9, z / 3 - 3)) * 2) * smooth(fromPool(x, z), 6, 12);
+    const n = relief(0.8 * across + 9, 0.3 * along - 3);
+    const crest = THREE.MathUtils.clamp(n < 0 ? 1 + n / 0.6 : 1 - n / 0.15, 0, 1);
+    return (1 + 3 * smooth(relief(x / 2 + 40, z / 2 + 13), -0.3, 0.3)) * crest * smooth(fromPool(x, z), 6, 12);
   };
   const natural = cachedLattice((x, z) => {
     const edge = poolEdge(x, z);
@@ -166,7 +166,7 @@ export function buildDesert({ seed, model, density, designs = designsFor(seed) }
       if (!range) return Infinity;
       return (range.high - range.low) * 8 + Math.abs(Math.hypot((x - pool.x) / 1.4, z - pool.z) - 7);
     });
-  const house = houseSite(6) ?? houseSite(12) ?? houseSite(20)!;
+  const house = houseSite(6) ?? houseSite(12) ?? houseSite(20) ?? houseSite(32)!;
   const floor = natural(house.x, house.z + 2);
   const elevation = (x: number, z: number) =>
     Math.abs(x - house.x) <= 3 && z >= house.z - 2 && z <= house.z + 2 ? floor : natural(x, z);
@@ -231,7 +231,8 @@ export function buildDesert({ seed, model, density, designs = designsFor(seed) }
   eachCell(extent, random, (x, z, chance, sapling) => {
     const path = trail.height(x, z);
     const h = path ?? cell(x, z);
-    if (h > 2) {
+    // Rock rises above two units; dunes alone do not make cliffs.
+    if (path === undefined && poolEdge(x, z) >= 0 && weathered.height(x, z) > 1.5) {
       // Cliffs show their strata from the ground up.
       land.solid(x, z, 0, palette.stone);
       rock(x, z, 0, h, crust);
