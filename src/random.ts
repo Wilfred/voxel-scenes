@@ -1,10 +1,11 @@
 import murmurhash from "murmurhash";
 import { uniformFloat64 } from "pure-rand/distribution/uniformFloat64";
-import { xoroshiro128plus } from "pure-rand/generator/xoroshiro128plus";
+import { mersenne } from "pure-rand/generator/mersenne";
 
-// Values in [0, 1) from a seeded xoroshiro128+ generator.
+// Values in [0, 1) from a Mersenne Twister, whose initialisation mixes the
+// seed so that nearby seeds start far apart.
 export function seededRandom(seed: number) {
-  const generator = xoroshiro128plus(seed);
+  const generator = mersenne(seed);
   return () => uniformFloat64(generator);
 }
 
