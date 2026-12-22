@@ -11,6 +11,7 @@ import { grassShade, palette } from "./palette";
 import { seededRandom, wildlifeRandom } from "./random";
 import { levelGround } from "./sites";
 import { ducksOnWater, gatheringSite } from "./wildlife";
+import { weatheredLand } from "./erosion";
 import { cachedLattice, eachCell, insideBounds, landColumns, nearestCell, sceneExtent, terrainField } from "./terrain";
 import { gableFirewood } from "./trail-details";
 import { terrainTrail } from "./trails";
@@ -48,11 +49,13 @@ export function buildHillside({ seed, model, density, designs = designsFor(seed)
     if (z <= crest + 2) return 1;
     return 0;
   }
-  function landHeight(x: number, z: number) {
+  function landform(x: number, z: number) {
     const valley = Math.abs(x - 3) / 14;
     const floorWeight = Math.exp(-valley * valley);
     return 1 + shelf(x, z) * floorWeight + (8 + 9 * relief(x, z)) * (1 - floorWeight);
   }
+  const weathered = weatheredLand(seed, radius + 2, landform, (x, z) => bankDistance(x, z) < 0);
+  const landHeight = weathered.height;
   function bedrockHeight(x: number, z: number) {
     // Soil thins across coherent ribs of rock, including the escarpment face.
     const seam = relief(x + 76, z - 43);
@@ -192,7 +195,7 @@ export function buildHillside({ seed, model, density, designs = designsFor(seed)
     const path = trail.height(x, z);
     const rock = bedrockHeight(x, z);
     const h = path ?? elevation(x, z);
-    const exposed = rock >= h;
+    const exposed = rock >= h || weathered.rocky(x, z, elevation);
     const color =
       path !== undefined || yards.onPath(x, z)
         ? palette.tan

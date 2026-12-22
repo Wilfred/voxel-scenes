@@ -8,6 +8,7 @@ import { farmland, livestock } from "./fences";
 import type { GenerateOptions, Generated } from "./landscape";
 import { grassShade, palette } from "./palette";
 import { seededRandom, wildlifeRandom } from "./random";
+import { weatheredLand } from "./erosion";
 import { cachedLattice, eachCell, insideBounds, landColumns, nearestCell, sceneExtent, terrainField } from "./terrain";
 import { terrainTrail } from "./trails";
 import { coverShare, plantStand, treePlanter } from "./trees";
@@ -36,9 +37,9 @@ export function buildMillpond({
   const extent = sceneExtent(density, model, 86, [32, 22]);
   const { radius, radiusX, radiusZ, bounds } = extent;
 
-  const elevation = cachedLattice((x, z) => {
-    if (watermillSite.pit(x, z)) return watermillSite.pitBed;
-    if (watermillSite.footprint(x, z)) return 0.5;
+  // How far a point lies from the pond, the headrace or the outlet: below
+  // zero in the water.
+  const bankDistance = (x: number, z: number) => {
     const shoreline = Math.hypot((x - pondX) / 1.4, z - pondZ) - density * (9 + 1.2 * relief(x, z));
     // The headrace straightens at the wheel. Its tail empties into the pond.
     const bend = Math.max(0, wheelZ - 2 - z);
@@ -46,10 +47,20 @@ export function buildMillpond({
     const leat = Math.max(Math.abs(x - leatX) - 0.9, z - pondZ);
     const outletZ = pondZ + 1.5 * Math.sin((x - pondX) * 0.18 + phase);
     const outlet = Math.max(Math.abs(z - outletZ) - 1.1, pondX - x);
-    const bank = Math.min(shoreline, leat, outlet);
+    return Math.min(shoreline, leat, outlet);
+  };
+  const built = (x: number, z: number) => watermillSite.pit(x, z) || watermillSite.footprint(x, z);
+  const landform = (x: number, z: number) => {
+    const bank = bankDistance(x, z);
     if (bank <= 0) return -0.5 - Math.min(2.5, Math.floor(-bank * 2) / 2);
-    const rise = (7 + 7 * relief(x, z)) * (1 - Math.exp(-Math.max(0, bank - 3) / 16));
-    return 0.5 + Math.round(rise * 2) / 2;
+    return (7 + 7 * relief(x, z)) * (1 - Math.exp(-Math.max(0, bank - 3) / 16));
+  };
+  const weathered = weatheredLand(seed, radius + 1, landform, (x, z) => built(x, z) || bankDistance(x, z) <= 0);
+  const elevation = cachedLattice((x, z) => {
+    if (watermillSite.pit(x, z)) return watermillSite.pitBed;
+    if (watermillSite.footprint(x, z)) return 0.5;
+    if (bankDistance(x, z) <= 0) return landform(x, z);
+    return 0.5 + Math.round(weathered.height(x, z) * 2) / 2;
   }, radius + 1);
 
   const batch = voxelBatch();
@@ -186,7 +197,12 @@ export function buildMillpond({
   eachCell(extent, random, (x, z, chance, sapling) => {
     const path = trail.height(x, z),
       h = path ?? fields.height(x, z) ?? level(x, z);
-    const bank = h < 0 ? palette.mud : grassShade(h / 12 + 0.25 * relief(x - 29, z + 47));
+    const bank =
+      h < 0
+        ? palette.mud
+        : weathered.rocky(x, z, level)
+          ? palette.stone
+          : grassShade(h / 12 + 0.25 * relief(x - 29, z + 47));
     land.cell(x, z, h, path === undefined ? bank : palette.tan, { water: h < 0 ? 0 : undefined });
     if (h <= 0 || !insideBounds(bounds, x, z, 1.5) || clear.covers(x, z)) return;
     plantStand(plant, x, h, z, cover(x, z), chance, () => sapling < 0.23);

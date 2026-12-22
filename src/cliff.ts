@@ -8,6 +8,7 @@ import { lighthouse } from "./lighthouse";
 import { grassShade, palette } from "./palette";
 import { seededRandom, wildlifeRandom } from "./random";
 import { findSite, footprintRange } from "./sites";
+import { weatheredLand } from "./erosion";
 import { cachedLattice, eachCell, landColumns, nearestCell, sceneExtent, strata, terrainField } from "./terrain";
 import { terrainTrail } from "./trails";
 import { coverShare, plantStand, treePlanter } from "./trees";
@@ -59,7 +60,7 @@ export function buildCliff({ seed, model, density, designs = designsFor(seed) }:
     };
   });
 
-  function natural(x: number, z: number) {
+  function natural(x: number, z: number): number {
     const sea = seaward(x, z);
     if (sea <= 0) {
       for (const s of stacks) {
@@ -71,11 +72,17 @@ export function buildCliff({ seed, model, density, designs = designsFor(seed) }:
     }
     // A wave-cut shelf of bare rock runs along the cliff foot.
     if (sea < 1.2) return 0.5;
-    // The grass rises inland from the cliff top toward low hills behind.
-    const back = THREE.MathUtils.clamp((coastZ(x) - z) / (40 * density), 0, 1);
-    const top = 5 + 5 * back + 2.5 * relief(x, z);
+    const top = weathered.height(x, z);
     return Math.max(4, Math.round(top * 2) / 2);
   }
+  // The grass rises inland from the cliff top toward low hills behind.
+  function downs(x: number, z: number) {
+    const back = THREE.MathUtils.clamp((coastZ(x) - z) / (40 * density), 0, 1);
+    return 5 + 5 * back + 2.5 * relief(x, z);
+  }
+  // The sea keeps the cliffs sheer, carrying off what falls from them, so
+  // the land weathers only behind their tops.
+  const weathered = weatheredLand(seed, radius + 2, downs, (x, z) => seaward(x, z) < 4);
   let elevation = nearestCell(cachedLattice(natural, radius + 10));
   const wet = (x: number, z: number) => elevation(x, z) <= 0;
   const shelf = (x: number, z: number) => !wet(x, z) && elevation(x, z) === 0.5;
@@ -184,7 +191,12 @@ export function buildCliff({ seed, model, density, designs = designsFor(seed) }:
       return;
     }
     soil(x, h - 0.75, z, 1, 0.5, 1, palette.soil);
-    const color = path !== undefined ? palette.tan : grassShade((h - 4) / 10 + 0.25 * relief(x - 29, z + 47));
+    const color =
+      path !== undefined
+        ? palette.tan
+        : weathered.rocky(x, z, elevation)
+          ? palette.stone
+          : grassShade((h - 4) / 10 + 0.25 * relief(x - 29, z + 47));
     turf(x, h - 0.25, z, 1, 0.5, 1, color);
     // Woods grow behind the headland, thinning toward the windy edge.
     const exposure = seaward(x, z);

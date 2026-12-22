@@ -13,6 +13,7 @@ import { grassShade, palette, seabedShade } from "./palette";
 import { penguinColony } from "./penguins";
 import { harbourRandom, seededRandom, wildlifeRandom } from "./random";
 import { findSite, reservoir } from "./sites";
+import { weatheredLand } from "./erosion";
 import { cachedLattice, groundColumns, terrainField } from "./terrain";
 import { pier, shoreStairs } from "./trail-details";
 import { treePlanter } from "./trees";
@@ -42,9 +43,17 @@ export function buildIsland(
     if (model || radius <= 22) return height;
     return Math.min(height, Math.floor((-oceanDepth * THREE.MathUtils.smoothstep(radius, 22, 31)) / unit) * unit);
   }
+  // Weathering works on the half-unit lattice, with heights counted in
+  // half units, so the land wears as it would on whole cells.
+  const weathered = weatheredLand(
+    seed,
+    Math.ceil(42 * density) / unit + 2,
+    (i, j) => outlineHeight(i * unit, j * unit) / unit,
+    (i, j) => outlineHeight(i * unit, j * unit) < 0,
+  );
   // Heights are sampled many times on the half-unit lattice while the island
   // is laid out, so remember each lattice point across the depth map.
-  const lattice = cachedLattice((i, j) => outlineHeight(i * unit, j * unit), (depthExtent / 2 + 4) / unit);
+  const lattice = cachedLattice((i, j) => Math.floor(weathered.height(i, j)) * unit, (depthExtent / 2 + 4) / unit);
   const naturalHeight = (x: number, z: number) => lattice(x / unit, z / unit);
 
   // Survey water cells touching dry land. Ranking the nearest one for each
@@ -237,6 +246,8 @@ export function buildIsland(
   );
   const snap = (v: number) => Math.round(v * 2) / 2;
   const floeTop = 0.25;
+  const rocky = (x: number, z: number) =>
+    weathered.rocky(x / unit, z / unit, (i, j) => height(i * unit, j * unit) / unit);
   const isSteep = (x: number, z: number, h: number) =>
     besideAny(x, z, (nx, nz) => Math.abs(height(nx, nz) - h) > unit, unit);
   const landX = Math.ceil(42 * density),
@@ -265,11 +276,17 @@ export function buildIsland(
       const path = yards.onPath(x, z);
       if (shape.polar) {
         // Snow lies on level rock; cliffs and the tideline stay bare.
-        const bare = h < unit || isSteep(x, z, h) || relief(3 * x + 71, 3 * z - 19) > 0.4;
+        const bare = h < unit || isSteep(x, z, h) || rocky(x, z);
         columns.layered(x, z, top, path ? palette.tan : bare ? palette.stone : palette.white, h);
         if (h < 1) continue;
       } else if (h >= 1) {
-        columns.layered(x, z, top, path ? palette.tan : grassShade(h / 8 + 0.25 * relief(x - 29, z + 47)), h);
+        columns.layered(
+          x,
+          z,
+          top,
+          path ? palette.tan : rocky(x, z) ? palette.stone : grassShade(h / 8 + 0.25 * relief(x - 29, z + 47)),
+          h,
+        );
       } else {
         columns.solid(x, z, top, path ? palette.tan : palette.sand);
         if (!(shape.beachTrees && h > 0)) continue;

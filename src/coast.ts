@@ -11,6 +11,7 @@ import { placeOutbuildings } from "./outbuildings";
 import { grassShade, palette, seabedShade } from "./palette";
 import { harbourRandom, seededRandom, wildlifeRandom } from "./random";
 import { bankApproach, findSite, footprintRange, levelGround, reservoir, riverBanks, weightedSite } from "./sites";
+import { weatheredLand } from "./erosion";
 import { cachedLattice, eachCell, insideBounds, landColumns, nearestCell, sceneExtent, terrainField } from "./terrain";
 import { footbridge, pier } from "./trail-details";
 import { terrainTrail } from "./trails";
@@ -90,7 +91,7 @@ export function buildCoast({
   // The water surface over a wet cell: the millpond above the weir, and the
   // tidal river and the sea below it.
   const surface = (x: number, z: number) => (upstream(z) && seaward(x, z) > 0 ? head : 0);
-  function natural(x: number, z: number) {
+  function natural(x: number, z: number): number {
     if (wheelPit(x, z)) return watermillSite.pitBed;
     if (millYard(x, z)) return head + 0.5;
     const bank = water(x, z);
@@ -115,11 +116,16 @@ export function buildCoast({
       const bed = -0.5 - Math.min(deepest, Math.floor(-bank * 2) / 2);
       return surface(x, z) + bed;
     }
-    // Hills rise toward the back of the valley.
-    const back = THREE.MathUtils.clamp((-z + 8 * density) / (40 * density), 0, 1);
-    const rise = (3 + 9 * back + 6 * relief(x, z)) * (1 - Math.exp(-Math.max(0, bank - 3) / (20 * density)));
+    const rise = weathered.height(x, z);
     return 0.5 + Math.round(2 * lift(z)) / 2 + Math.max(0, Math.round(rise * 2) / 2);
   }
+  // Hills rise toward the back of the valley.
+  function hills(x: number, z: number) {
+    const back = THREE.MathUtils.clamp((-z + 8 * density) / (40 * density), 0, 1);
+    return (3 + 9 * back + 6 * relief(x, z)) * (1 - Math.exp(-Math.max(0, water(x, z) - 3) / (20 * density)));
+  }
+  const held = (x: number, z: number) => wet(x, z) || millYard(x, z);
+  const weathered = weatheredLand(seed, radius + 2, (x, z) => (held(x, z) ? natural(x, z) - 0.5 : hills(x, z)), held);
   let elevation = nearestCell(cachedLattice(natural, radius + 10));
   const dry = (x: number, z: number) => !wet(Math.round(x), Math.round(z));
   // A vista frames the land around the mill. There the farm, the fields and
@@ -502,7 +508,9 @@ export function buildCoast({
             : palette.mud
           : beach
             ? palette.sand
-            : grassShade((h - lift(z)) / 14 + 0.25 * relief(x - 29, z + 47));
+            : weathered.rocky(x, z, elevation)
+              ? palette.stone
+              : grassShade((h - lift(z)) / 14 + 0.25 * relief(x - 29, z + 47));
     const top = isWet ? surface(x, z) : h;
     land.cell(x, z, h, color, { water: isWet ? top : undefined });
     if (isWet && top > 0) {

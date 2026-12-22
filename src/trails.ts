@@ -7,7 +7,19 @@ type Step = { x: number; z: number; cost: number; order: number; previous?: Step
 
 // Between destinations, prefer dry, gently sloping ground. A short search
 // corridor lets the trail skirt a ledge without taking it across the valley.
-function connect(from: Point, to: Point, elevation: Field, dry: (x: number, z: number) => boolean) {
+// Treads already laid and the ends of a route keep their heights, so a step
+// between two of them must rise no more than one terrain layer.
+function connect(
+  from: Point,
+  to: Point,
+  elevation: Field,
+  dry: (x: number, z: number) => boolean,
+  tiles: Map<string, number>,
+  ends: Set<string>,
+) {
+  const layer = 0.5;
+  const height = (x: number, z: number) => tiles.get(cellKey(x, z)) ?? elevation(x, z);
+  const fixed = (key: string) => tiles.has(key) || ends.has(key);
   // Among equal costs, the most recently queued step leaves first.
   let order = 0;
   const queue = new TinyQueue<Step>(
@@ -34,7 +46,8 @@ function connect(from: Point, to: Point, elevation: Field, dry: (x: number, z: n
         !dry(x, z)
       )
         continue;
-      const rise = Math.abs(elevation(x, z) - elevation(here.x, here.z));
+      const rise = Math.abs(height(x, z) - height(here.x, here.z));
+      if (rise > layer && fixed(cellKey(x, z)) && fixed(cellKey(here.x, here.z))) continue;
       const cost = here.cost + 1 + rise * rise * 5 + Math.hypot(x - to[0], z - to[1]) * 0.015;
       const key = cellKey(x, z);
       if (cost >= (costs.get(key) ?? Infinity)) continue;
@@ -55,8 +68,9 @@ export function terrainTrail(elevation: Field, dry: (x: number, z: number) => bo
   // Lay a route where the terrain allows one, and report whether it could.
   function tryRoute(waypoints: Point[]) {
     const route = [waypoints[0]];
+    const ends = new Set([cellKey(...waypoints[0]), cellKey(...waypoints[waypoints.length - 1])]);
     for (let i = 1; i < waypoints.length; i++) {
-      const segment = connect(waypoints[i - 1], waypoints[i], elevation, dry);
+      const segment = connect(waypoints[i - 1], waypoints[i], elevation, dry, tiles, ends);
       if (!segment) return false;
       route.push(...segment);
     }
