@@ -1,49 +1,9 @@
+import TinyQueue from "tinyqueue";
 import { cardinal, cellKey, parseCell } from "./cells";
 import type { Field } from "./sites";
 
 type Point = [number, number];
-type Step = { x: number; z: number; cost: number; previous?: Step };
-
-// A binary min-heap on step cost keeps the search near-linear on large grids.
-// Among equal costs, the most recently queued step leaves first.
-function frontier() {
-  const heap: Step[] = [];
-  const order = new Map<Step, number>();
-  const before = (a: Step, b: Step) => a.cost < b.cost || (a.cost === b.cost && order.get(a)! > order.get(b)!);
-  return {
-    get size() {
-      return heap.length;
-    },
-    push(step: Step) {
-      order.set(step, order.size);
-      let i = heap.push(step) - 1;
-      while (i > 0) {
-        const parent = (i - 1) >> 1;
-        if (!before(heap[i], heap[parent])) break;
-        [heap[parent], heap[i]] = [heap[i], heap[parent]];
-        i = parent;
-      }
-    },
-    pop() {
-      const top = heap[0],
-        last = heap.pop()!;
-      if (heap.length) {
-        heap[0] = last;
-        for (let i = 0; ;) {
-          const left = 2 * i + 1,
-            right = left + 1;
-          let least = i;
-          if (left < heap.length && before(heap[left], heap[least])) least = left;
-          if (right < heap.length && before(heap[right], heap[least])) least = right;
-          if (least === i) break;
-          [heap[least], heap[i]] = [heap[i], heap[least]];
-          i = least;
-        }
-      }
-      return top;
-    },
-  };
-}
+type Step = { x: number; z: number; cost: number; order: number; previous?: Step };
 
 // Between destinations, prefer dry, gently sloping ground. A short search
 // corridor lets the trail skirt a ledge without taking it across the valley.
@@ -60,11 +20,15 @@ function connect(
   const layer = 0.5;
   const height = (x: number, z: number) => tiles.get(cellKey(x, z)) ?? elevation(x, z);
   const fixed = (key: string) => tiles.has(key) || ends.has(key);
-  const queue = frontier();
-  queue.push({ x: from[0], z: from[1], cost: 0 });
+  // Among equal costs, the most recently queued step leaves first.
+  let order = 0;
+  const queue = new TinyQueue<Step>(
+    [{ x: from[0], z: from[1], cost: 0, order }],
+    (a, b) => a.cost - b.cost || b.order - a.order,
+  );
   const costs = new Map<string, number>([[cellKey(...from), 0]]);
-  while (queue.size) {
-    const here = queue.pop();
+  while (queue.length) {
+    const here = queue.pop()!;
     if (here.cost !== costs.get(cellKey(here.x, here.z))) continue;
     if (here.x === to[0] && here.z === to[1]) {
       const segment: Point[] = [];
@@ -88,7 +52,7 @@ function connect(
       const key = cellKey(x, z);
       if (cost >= (costs.get(key) ?? Infinity)) continue;
       costs.set(key, cost);
-      queue.push({ x, z, cost, previous: here });
+      queue.push({ x, z, cost, order: ++order, previous: here });
     }
   }
   return undefined;
