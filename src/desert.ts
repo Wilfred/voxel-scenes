@@ -6,6 +6,7 @@ import type { GenerateOptions, Generated } from "./landscape";
 import { palette } from "./palette";
 import { seededRandom } from "./random";
 import { findSite, footprintRange } from "./sites";
+import { weatheredLand } from "./erosion";
 import { cachedLattice, eachCell, landColumns, nearestCell, sceneExtent, strata, terrainField } from "./terrain";
 import { terrainTrail } from "./trails";
 import { treePlanter } from "./trees";
@@ -93,7 +94,7 @@ function olla(box: Box) {
 // Banded mesas and buttes stand behind a spring-fed oasis on a floor of low
 // dunes. Fan palms ring the pool, and an adobe house with a small irrigated
 // plot stands on firm ground beside it.
-export function buildDesert({ seed, model, density, designs = designsFor(seed) }: GenerateOptions): Generated {
+export function buildDesert({ seed, model, density, designs = designsFor(seed), variant }: GenerateOptions): Generated {
   const random = seededRandom(seed);
   const relief = terrainField(seed);
   const extent = sceneExtent(density, model, 108, [28, 20]);
@@ -119,16 +120,20 @@ export function buildDesert({ seed, model, density, designs = designsFor(seed) }
     0.5 * smooth(-z, -8, 18) -
     0.7 * smooth(z, 4, 14) -
     0.6 * (1 - smooth(fromPool(x, z), 9, 20));
-  const natural = cachedLattice((x, z) => {
-    const edge = poolEdge(x, z);
-    if (edge < 0) return edge < -0.35 ? -1 : -0.5;
+  const landform = (x: number, z: number) => {
     const m = mesa(x, z);
     const tiers = [0.1, 0.16, 0.22, 0.3].filter(t => m > t).length;
-    if (tiers) return 0.5 + tiers * 2 * stratum + Math.round(2 * Math.max(0, relief(x * 1.7, z * 1.7))) / 2;
+    if (tiers) return tiers * 2 * stratum + Math.max(0, relief(x * 1.7, z * 1.7));
     // Low dunes lie across the open floor in short, uneven crests.
     const crest = Math.max(0, Math.sin(0.33 * x + 0.12 * z + 4 * relief(x / 4, z / 4)));
     const dune = crest * Math.max(0, 0.3 + relief(x / 5 + 9, z / 5 - 3)) * 2;
-    return 0.5 + Math.round(2 * dune * smooth(fromPool(x, z), 6, 12)) / 2;
+    return dune * smooth(fromPool(x, z), 6, 12);
+  };
+  const weathered = variant === 1 ? weatheredLand(seed, radius + 2, landform, (x, z) => poolEdge(x, z) < 0) : undefined;
+  const natural = cachedLattice((x, z) => {
+    const edge = poolEdge(x, z);
+    if (edge < 0) return edge < -0.35 ? -1 : -0.5;
+    return 0.5 + Math.round(2 * Math.max(0, weathered ? weathered.height(x, z) : landform(x, z))) / 2;
   }, radius + 2);
   const wet = (x: number, z: number) => natural(x, z) < 0;
   const greenery = (x: number, z: number) => poolEdge(x, z) < 1.1 + 0.4 * relief(x * 2, z * 2);
@@ -230,9 +235,11 @@ export function buildDesert({ seed, model, density, designs = designsFor(seed) }
               : oasis
             : greenery(x, z)
               ? oasis
-              : h > 0.5
-                ? crust
-                : palette.sand;
+              : weathered?.rocky(x, z, natural)
+                ? palette.stone
+                : h > 0.5
+                  ? crust
+                  : palette.sand;
     land.cell(x, z, h, color, { water: h < 0 ? 0 : undefined, bedrock: h - 1.5, solid: true });
     // Fan palms crowd the spring and thin out across the green.
     if (h < 0.5 || !greenery(x, z) || clear.covers(x, z) || Math.abs(x) >= radiusX - 1 || Math.abs(z) >= radiusZ - 1)

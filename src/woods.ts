@@ -13,10 +13,11 @@ import { terrainTrail } from "./trails";
 import { shrubFor, treePlanter } from "./trees";
 import { deer, villageYard } from "./village";
 import { voxelBatch } from "./voxels";
+import { weatheredLand } from "./erosion";
 import { ducksOnWater, gatheringSite } from "./wildlife";
 import { riverDepthMap } from "./water";
 
-export function buildWoods({ seed, model, density, designs = designsFor(seed) }: GenerateOptions): Generated {
+export function buildWoods({ seed, model, density, designs = designsFor(seed), variant }: GenerateOptions): Generated {
   const random = seededRandom(seed);
   const relief = terrainField(seed);
 
@@ -32,12 +33,18 @@ export function buildWoods({ seed, model, density, designs = designsFor(seed) }:
     }
     return x;
   }
-  const elevation = cachedLattice((x, z) => {
-    const bank = Math.abs(x - riverX(z)) - 3 - 0.8 * Math.cos(z * 0.19);
+  const bankDistance = (x: number, z: number) => Math.abs(x - riverX(z)) - 3 - 0.8 * Math.cos(z * 0.19);
+  const landform = (x: number, z: number) => {
+    const bank = bankDistance(x, z);
     const shoulder = 1 - Math.exp(-Math.max(0, bank) / 17);
-    const height = bank < 0 ? bank * 0.75 : shoulder * (16 + 14 * relief(x, z));
-    return Math.floor(height * 2) / 2 + 0.25;
-  }, radius + 20);
+    return bank < 0 ? bank * 0.75 : shoulder * (16 + 14 * relief(x, z));
+  };
+  const weathered =
+    variant === 1 ? weatheredLand(seed, radius + 2, landform, (x, z) => bankDistance(x, z) < 0) : undefined;
+  const elevation = cachedLattice(
+    (x, z) => Math.floor((weathered ? weathered.height(x, z) : landform(x, z)) * 2) / 2 + 0.25,
+    radius + 20,
+  );
   const level = nearestCell(elevation);
   const batch = voxelBatch();
   const { box, buildMesh } = batch;
@@ -185,7 +192,13 @@ export function buildWoods({ seed, model, density, designs = designsFor(seed) }:
       const leafPatch = 2 * relief(x + 93, z - 71);
       if (!model || inside(x, z)) {
         const groundColor =
-          h < 0 ? palette.mud : h < 1 ? palette.sand : grassShade(h / 24 + 0.25 * relief(x - 29, z + 47));
+          h < 0
+            ? palette.mud
+            : weathered?.rocky(x, z, elevation)
+              ? palette.stone
+              : h < 1
+                ? palette.sand
+                : grassShade(h / 24 + 0.25 * relief(x - 29, z + 47));
         const tint = yards.onPath(x, z) || pathHeight !== undefined ? palette.tan : groundColor;
         land.cell(x, z, h, tint, { water: h < 0 ? 0 : undefined, solid: true });
       }

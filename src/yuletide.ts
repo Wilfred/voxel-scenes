@@ -3,7 +3,7 @@ import { snowOnRoofs } from "./building";
 import { christmasTree, snowman } from "./christmas";
 import { placeCottage } from "./cottage";
 import { designNames, designsFor } from "./designs";
-import { weather } from "./erosion";
+import { weatheredLand } from "./erosion";
 import { cellKey } from "./cells";
 import type { GenerateOptions, Generated } from "./landscape";
 import { clearings } from "./clearings";
@@ -65,34 +65,13 @@ export function buildYuletide({
     const drifts = 1.5 * Math.max(0, relief(1.7 * x + 31, 1.7 * z - 17)) * THREE.MathUtils.smoothstep(d, 4, 10);
     return hills + drifts + (crags ? crag(x, z) * rise : 0);
   };
-  // The hills are bedded rock, hard beds between softer ones, dipping
-  // gently and broken by joints. Weathering leaves the hard beds standing
-  // as scarps along the slopes, bare where the snow-covered scree has slid
-  // from them. The hills facing the camera are soft.
   const weathered =
     variant === 1
-      ? (() => {
-          const tilt = cachedLattice(
-            (x, z) => 0.05 * x - 0.03 * z + 1.5 * relief(0.6 * x + 7, 0.6 * z - 5),
-            radius + 2,
-          );
-          const joints = cachedLattice((x, z) => relief(4 * x + 17, 4 * z - 23), radius + 2);
-          return weather(
-            (x, z) => landform(x, z, false),
-            (x, y, z) => {
-              const bed = (y + tilt(x, z)) / 5;
-              const f = bed - Math.floor(bed);
-              const hard = THREE.MathUtils.smoothstep(f, 0, 0.08) * (1 - THREE.MathUtils.smoothstep(f, 0.36, 0.44));
-              return hard * (joints(x, z) > -0.25 ? 1 : 0.3) * THREE.MathUtils.smoothstep(-z, -10, 6);
-            },
-            radius + 2,
-          );
-        })()
+      ? weatheredLand(seed, radius + 2, (x, z) => (frozen(x, z) ? -0.5 : landform(x, z, false)), frozen)
       : undefined;
-  const bare = (x: number, z: number) => (weathered ? weathered.cover(x, z) < 0.15 : crag(x, z) > 0);
   const natural = cachedLattice((x, z) => {
     if (frozen(x, z)) return 0.5;
-    return 1 + Math.round(2 * Math.max(0, weathered ? weathered.surface(x, z) : landform(x, z, true))) / 2;
+    return 1 + Math.round(2 * Math.max(0, weathered ? weathered.height(x, z) : landform(x, z, true))) / 2;
   }, radius + 2);
 
   const batch = voxelBatch();
@@ -406,7 +385,10 @@ export function buildYuletide({
     }
     const slope = Math.max(...[-1, 1].flatMap(d => [elevation(x + d, z), elevation(x, z + d)]).map(n => h - n));
     const trodden = path !== undefined || yards.onPath(x, z);
-    const color = trodden || slope > 2.5 || (bare(x, z) && slope >= 1) ? palette.stone : palette.white;
+    const color =
+      trodden || slope > 2.5 || (weathered ? weathered.rocky(x, z, elevation) : crag(x, z) > 0 && slope >= 1)
+        ? palette.stone
+        : palette.white;
     // Snow lies a half-unit deep over soil and the rock beneath, which a
     // rectangular model shows on its cut faces. Where the ground drops a
     // whole unit or more, the snow caps bare rock.
