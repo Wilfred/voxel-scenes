@@ -93,10 +93,10 @@ export function buildCliff({ seed, model, density, designs = designsFor(seed) }:
 
   // The lighthouse stands near the point, a few cells back from the edge,
   // on level ground. Its door faces inland.
-  // Widen the search along the cliff until level ground turns up.
+  // Widen the search along the cliff and inland until level ground turns up.
   const tip = Math.floor(coastZ(pointX));
   const lightSite = (reach: number) =>
-    findSite(pointX - reach, pointX + reach, tip - 14, tip, 1, (x, z) => {
+    findSite(pointX - reach, pointX + reach, tip - 6 - reach, tip, 1, (x, z) => {
       if (!inBounds(x, z)) return Infinity;
       const range = footprintRange(elevation, x, z, [-2, 2], [-2, 2], (cx, cz) => seaward(cx, cz) < 2);
       if (!range || range.high - range.low > 0.5) return Infinity;

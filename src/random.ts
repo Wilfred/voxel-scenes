@@ -1,9 +1,11 @@
+import murmurhash from "murmurhash";
 import { uniformFloat64 } from "pure-rand/distribution/uniformFloat64";
-import { xoroshiro128plus } from "pure-rand/generator/xoroshiro128plus";
+import { mersenne } from "pure-rand/generator/mersenne";
 
-// Values in [0, 1) from a seeded xoroshiro128+ generator.
+// Values in [0, 1) from a Mersenne Twister, whose initialisation mixes the
+// seed so that nearby seeds start far apart.
 export function seededRandom(seed: number) {
-  const generator = xoroshiro128plus(seed);
+  const generator = mersenne(seed);
   return () => uniformFloat64(generator);
 }
 
@@ -16,6 +18,5 @@ export const harbourRandom = (seed: number) => seededRandom(seed ^ 0x3c6ef372);
 // foam that should leave the seeded sequences alone. `k` picks one of
 // several independent values for the same cell.
 export function cellNoise(x: number, z: number, k: number, salt: number) {
-  const v = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719 + salt) * 43758.5453;
-  return v - Math.floor(v);
+  return murmurhash.v3(`${x},${z},${k},${salt}`) / 2 ** 32;
 }
