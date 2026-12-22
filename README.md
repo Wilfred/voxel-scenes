@@ -52,13 +52,24 @@ Direct sunlight uses shadow maps.
 
 ## Daily wallpaper
 
-The site publishes a standalone script that renders today's landscape in
-headless Google Chrome and sets it as the desktop wallpaper on macOS, GNOME or
-Windows. It needs Node.js 22 or newer, npm and Google Chrome. Windows can use
-Microsoft Edge instead, and Linux can use `chromium` or `chromium-browser` on
-the PATH. Set `CHROMIUM_PATH` to use another Chromium binary.
+The site publishes the day's landscape as static PNGs for each lighting stop,
+at 2560 × 1600, 1920 × 1080 and 1080 × 2424 (portrait). From 10 December to
+New Year's Day they show the Christmas scene. A scheduled deploy renders them
+shortly after 00:00 UTC for yesterday, today and tomorrow, so every time zone
+finds its local date:
 
-On macOS or Linux, download the script and install it:
+```
+https://www.wilfred.me.uk/voxel-scenes/wallpapers/YYYY-MM-DD/LIGHT-SIZE.png
+```
+
+`LIGHT` is `sunrise`, `morning`, `midday`, `evening` or `sunset`. Sunrise is
+before 08:00, Morning is 08:00–10:59, Midday is 11:00–14:59, Evening is
+15:00–17:59, and Sunset is from 18:00. Locally, `npm run build` followed by
+`npm run daily-wallpapers` writes the files to `dist/wallpapers`.
+
+A standalone script downloads the image for the local date and hour and sets
+it as the desktop wallpaper on macOS, GNOME or Windows. It needs only Node.js
+22 or newer. On macOS or Linux:
 
 ```sh
 curl -fsSLO https://www.wilfred.me.uk/voxel-scenes/wallpaper.mjs
@@ -72,47 +83,27 @@ Invoke-WebRequest https://www.wilfred.me.uk/voxel-scenes/wallpaper.mjs -OutFile 
 node wallpaper.mjs install
 ```
 
-Installing copies the script into a data directory with its own copy of
-Playwright, so you can delete the download afterwards. The data directory is
-`~/Library/Application Support/Voxel Scenes` on macOS, `~/.local/share/voxel-scenes`
-on Linux and `%LOCALAPPDATA%\Voxel Scenes` on Windows. The script applies a
-2560 × 1600 wallpaper straight away, then again at 00:00 for the new day's seed
-and whenever the lighting stop changes. It uses a launchd agent on macOS, a
-systemd user timer on Linux and a Task Scheduler task on Windows, which also
-run at login to catch up. The launchd agent also checks every five minutes, so
-a Mac shows the right landscape soon after it wakes. Only the current wallpaper is kept. From 10 December
-to New Year's Day it shows the Christmas scene.
+Installing copies the script into a data directory, so you can delete the
+download afterwards. The data directory is `~/Library/Application Support/Voxel Scenes`
+on macOS, `~/.local/share/voxel-scenes` on Linux and `%LOCALAPPDATA%\Voxel Scenes`
+on Windows. The script applies a 2560 × 1600 wallpaper straight away, then
+again at 00:00 for the new day and whenever the lighting stop changes. It uses
+a launchd agent on macOS, a systemd user timer on Linux and a Task Scheduler
+task on Windows, which also run at login to catch up. The launchd agent also
+checks every five minutes, so a Mac shows the right landscape soon after it
+wakes. Only the current wallpaper is kept.
 
-To choose a scene, framing, lighting stop or size, pass a quoted generator URL.
-A URL that names a scene keeps it all year:
+Pass `--size 1920x1080` or `--size 1080x2424` to choose another size, and
+`--light midday` (or another stop) to pin the lighting:
 
 ```sh
-node wallpaper.mjs install 'https://www.wilfred.me.uk/voxel-scenes/?scene=woods&framing=model'
+node wallpaper.mjs install --size 1920x1080
 ```
 
-Run `install` again to change the URL or update the script, and
+Run `install` again to change the options or update the script, and
 `node wallpaper.mjs uninstall` to remove the schedule and data directory.
 Running the script without `install` applies a wallpaper once. From a
 checkout, `npm run wallpaper` does the same.
-
-The script uses the local calendar date for the seed and picks lighting from
-the local hour on each run. Sunrise is before 08:00, Morning is 08:00–10:59,
-Midday is 11:00–14:59, Evening is 15:00–17:59, and Sunset is from 18:00. Set
-`light=sunrise`, `morning`, `midday`, `evening` or `sunset` in the URL to pin a stop.
-
-## Daily wallpaper images
-
-The site publishes today's default landscape (in UTC) as static PNGs for each
-lighting stop, at 1080 × 2424 (portrait), 2560 × 1600 and
-1920 × 1080. A scheduled deploy renders them shortly after 00:00 UTC:
-
-```
-https://www.wilfred.me.uk/voxel-scenes/wallpapers/YYYY-MM-DD/LIGHT-SIZE.png
-```
-
-`LIGHT` is `sunrise`, `morning`, `midday`, `evening` or `sunset`, and `SIZE` is
-`1080x2424`, `2560x1600` or `1920x1080`. Locally, `npm run build` followed by
-`npm run daily-wallpapers` writes the files to `dist/wallpapers`.
 
 ## Lighting
 
