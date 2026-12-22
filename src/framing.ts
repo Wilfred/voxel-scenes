@@ -50,6 +50,14 @@ export function framingPoints(
       bounds.copy(unit).applyMatrix4(matrix);
       if (bounds.max.y < framingFloor) continue;
       bounds.min.y = Math.max(bounds.min.y, framingFloor);
+      // Terrain runs merge along a row, so a run centred near the focus
+      // can reach far beyond it; frame only the part within reach.
+      if (vista) {
+        bounds.min.x = Math.max(bounds.min.x, vista.focus.x - vista.radius);
+        bounds.max.x = Math.min(bounds.max.x, vista.focus.x + vista.radius);
+        bounds.min.z = Math.max(bounds.min.z, vista.focus.z - vista.radius);
+        bounds.max.z = Math.min(bounds.max.z, vista.focus.z + vista.radius);
+      }
       const key = `${Math.floor(x / tileSize)},${Math.floor(y / tileSize)},${Math.floor(z / tileSize)}`;
       const tile = tiles.get(key);
       if (tile) tile.union(bounds);
