@@ -144,7 +144,7 @@ function library(renderer: THREE.WebGLRenderer) {
         const start = performance.now();
         function step(now: number) {
           const t = duration ? Math.min((now - start) / duration, 1) : 1;
-          const eased = t * t * (3 - 2 * t);
+          const eased = THREE.MathUtils.smoothstep(t, 0, 1);
           yaw = THREE.MathUtils.lerp(fromYaw, defaultYaw, eased);
           pitch = THREE.MathUtils.lerp(fromPitch, defaultPitch, eased);
           render();
@@ -265,7 +265,7 @@ function label(key: string) {
 }
 
 function hex(colour: number) {
-  return "#" + colour.toString(16).padStart(6, "0");
+  return "#" + new THREE.Color(colour).getHexString();
 }
 
 // Swatches for each family of main colours. Asset colours are left out.
