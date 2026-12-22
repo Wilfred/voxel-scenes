@@ -15,7 +15,8 @@
     "format:check": "prettier --check ."
   },
   "dependencies": {
-    "three": "0.187.0"
+    "three": "0.187.0",
+    "tinyqueue": "^3.0.0"
   },
   "devDependencies": {
     "@types/culori": "^4.0.1",
