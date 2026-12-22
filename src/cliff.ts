@@ -23,7 +23,7 @@ const floor = -4;
 // A grassy headland ends in banded sea cliffs, with a lighthouse on its
 // point and the keeper's cottage behind it. Sea stacks stand off the point,
 // and a lane leads inland past wind-thinned woods.
-export function buildCliff({ seed, model, density, designs = designsFor(seed), variant }: GenerateOptions): Generated {
+export function buildCliff({ seed, model, density, designs = designsFor(seed) }: GenerateOptions): Generated {
   const random = seededRandom(seed),
     relief = terrainField(seed);
   const wildlife = wildlifeRandom(seed);
@@ -72,7 +72,7 @@ export function buildCliff({ seed, model, density, designs = designsFor(seed), v
     }
     // A wave-cut shelf of bare rock runs along the cliff foot.
     if (sea < 1.2) return 0.5;
-    const top = weathered ? weathered.height(x, z) : downs(x, z);
+    const top = weathered.height(x, z);
     return Math.max(4, Math.round(top * 2) / 2);
   }
   // The grass rises inland from the cliff top toward low hills behind.
@@ -82,7 +82,7 @@ export function buildCliff({ seed, model, density, designs = designsFor(seed), v
   }
   // The sea keeps the cliffs sheer, carrying off what falls from them, so
   // the land weathers only behind their tops.
-  const weathered = variant === 1 ? weatheredLand(seed, radius + 2, downs, (x, z) => seaward(x, z) < 4) : undefined;
+  const weathered = weatheredLand(seed, radius + 2, downs, (x, z) => seaward(x, z) < 4);
   let elevation = nearestCell(cachedLattice(natural, radius + 10));
   const wet = (x: number, z: number) => elevation(x, z) <= 0;
   const shelf = (x: number, z: number) => !wet(x, z) && elevation(x, z) === 0.5;
@@ -191,7 +191,7 @@ export function buildCliff({ seed, model, density, designs = designsFor(seed), v
     const color =
       path !== undefined
         ? palette.tan
-        : weathered?.rocky(x, z, elevation)
+        : weathered.rocky(x, z, elevation)
           ? palette.stone
           : grassShade((h - 4) / 10 + 0.25 * relief(x - 29, z + 47));
     turf(x, h - 0.25, z, 1, 0.5, 1, color);

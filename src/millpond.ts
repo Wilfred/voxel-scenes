@@ -23,7 +23,6 @@ export function buildMillpond({
   density,
   designs = designsFor(seed),
   season = "harvest",
-  variant,
 }: GenerateOptions): Generated {
   const random = seededRandom(seed),
     relief = terrainField(seed);
@@ -56,15 +55,12 @@ export function buildMillpond({
     if (bank <= 0) return -0.5 - Math.min(2.5, Math.floor(-bank * 2) / 2);
     return (7 + 7 * relief(x, z)) * (1 - Math.exp(-Math.max(0, bank - 3) / 16));
   };
-  const weathered =
-    variant === 1
-      ? weatheredLand(seed, radius + 1, landform, (x, z) => built(x, z) || bankDistance(x, z) <= 0)
-      : undefined;
+  const weathered = weatheredLand(seed, radius + 1, landform, (x, z) => built(x, z) || bankDistance(x, z) <= 0);
   const elevation = cachedLattice((x, z) => {
     if (watermillSite.pit(x, z)) return watermillSite.pitBed;
     if (watermillSite.footprint(x, z)) return 0.5;
     if (bankDistance(x, z) <= 0) return landform(x, z);
-    return 0.5 + Math.round((weathered ? weathered.height(x, z) : landform(x, z)) * 2) / 2;
+    return 0.5 + Math.round(weathered.height(x, z) * 2) / 2;
   }, radius + 1);
 
   const batch = voxelBatch();
@@ -204,7 +200,7 @@ export function buildMillpond({
     const bank =
       h < 0
         ? palette.mud
-        : weathered?.rocky(x, z, level)
+        : weathered.rocky(x, z, level)
           ? palette.stone
           : grassShade(h / 12 + 0.25 * relief(x - 29, z + 47));
     land.cell(x, z, h, path === undefined ? bank : palette.tan, { water: h < 0 ? 0 : undefined });

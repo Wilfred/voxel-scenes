@@ -17,7 +17,7 @@ import { weatheredLand } from "./erosion";
 import { ducksOnWater, gatheringSite } from "./wildlife";
 import { riverDepthMap } from "./water";
 
-export function buildWoods({ seed, model, density, designs = designsFor(seed), variant }: GenerateOptions): Generated {
+export function buildWoods({ seed, model, density, designs = designsFor(seed) }: GenerateOptions): Generated {
   const random = seededRandom(seed);
   const relief = terrainField(seed);
 
@@ -39,12 +39,8 @@ export function buildWoods({ seed, model, density, designs = designsFor(seed), v
     const shoulder = 1 - Math.exp(-Math.max(0, bank) / 17);
     return bank < 0 ? bank * 0.75 : shoulder * (16 + 14 * relief(x, z));
   };
-  const weathered =
-    variant === 1 ? weatheredLand(seed, radius + 2, landform, (x, z) => bankDistance(x, z) < 0) : undefined;
-  const elevation = cachedLattice(
-    (x, z) => Math.floor((weathered ? weathered.height(x, z) : landform(x, z)) * 2) / 2 + 0.25,
-    radius + 20,
-  );
+  const weathered = weatheredLand(seed, radius + 2, landform, (x, z) => bankDistance(x, z) < 0);
+  const elevation = cachedLattice((x, z) => Math.floor(weathered.height(x, z) * 2) / 2 + 0.25, radius + 20);
   const level = nearestCell(elevation);
   const batch = voxelBatch();
   const { box, buildMesh } = batch;
@@ -194,7 +190,7 @@ export function buildWoods({ seed, model, density, designs = designsFor(seed), v
         const groundColor =
           h < 0
             ? palette.mud
-            : weathered?.rocky(x, z, elevation)
+            : weathered.rocky(x, z, elevation)
               ? palette.stone
               : h < 1
                 ? palette.sand

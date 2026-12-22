@@ -203,7 +203,9 @@ that explains their presence.
 
 Around waterfalls, establish the grassy valley, bedrock and soil cover before
 carving the channel. Exposed stone should continue naturally from an outcrop
-into the bank or streambed. Draw falling water as uneven, chunky whitewater
+into the bank or streambed. Show bare rock where weathering has stripped the
+cover from a steep face, so outcrops follow the beds of the hills rather than
+standing at random. Draw falling water as uneven, chunky whitewater
 rather than regular bars.
 
 ## When to subdivide a voxel

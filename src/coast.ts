@@ -36,7 +36,6 @@ export function buildCoast({
   density,
   designs = designsFor(seed),
   season = "harvest",
-  variant,
 }: GenerateOptions): Generated {
   const random = seededRandom(seed),
     relief = terrainField(seed);
@@ -117,7 +116,7 @@ export function buildCoast({
       const bed = -0.5 - Math.min(deepest, Math.floor(-bank * 2) / 2);
       return surface(x, z) + bed;
     }
-    const rise = weathered ? weathered.height(x, z) : hills(x, z);
+    const rise = weathered.height(x, z);
     return 0.5 + Math.round(2 * lift(z)) / 2 + Math.max(0, Math.round(rise * 2) / 2);
   }
   // Hills rise toward the back of the valley.
@@ -126,10 +125,7 @@ export function buildCoast({
     return (3 + 9 * back + 6 * relief(x, z)) * (1 - Math.exp(-Math.max(0, water(x, z) - 3) / (20 * density)));
   }
   const held = (x: number, z: number) => wet(x, z) || millYard(x, z);
-  const weathered =
-    variant === 1
-      ? weatheredLand(seed, radius + 2, (x, z) => (held(x, z) ? natural(x, z) - 0.5 : hills(x, z)), held)
-      : undefined;
+  const weathered = weatheredLand(seed, radius + 2, (x, z) => (held(x, z) ? natural(x, z) - 0.5 : hills(x, z)), held);
   let elevation = nearestCell(cachedLattice(natural, radius + 10));
   const dry = (x: number, z: number) => !wet(Math.round(x), Math.round(z));
   // A vista frames the land around the mill. There the farm, the fields and
@@ -512,7 +508,7 @@ export function buildCoast({
             : palette.mud
           : beach
             ? palette.sand
-            : weathered?.rocky(x, z, elevation)
+            : weathered.rocky(x, z, elevation)
               ? palette.stone
               : grassShade((h - lift(z)) / 14 + 0.25 * relief(x - 29, z + 47));
     const top = isWet ? surface(x, z) : h;

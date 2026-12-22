@@ -94,7 +94,7 @@ function olla(box: Box) {
 // Banded mesas and buttes stand behind a spring-fed oasis on a floor of low
 // dunes. Fan palms ring the pool, and an adobe house with a small irrigated
 // plot stands on firm ground beside it.
-export function buildDesert({ seed, model, density, designs = designsFor(seed), variant }: GenerateOptions): Generated {
+export function buildDesert({ seed, model, density, designs = designsFor(seed) }: GenerateOptions): Generated {
   const random = seededRandom(seed);
   const relief = terrainField(seed);
   const extent = sceneExtent(density, model, 108, [28, 20]);
@@ -129,11 +129,11 @@ export function buildDesert({ seed, model, density, designs = designsFor(seed), 
     const dune = crest * Math.max(0, 0.3 + relief(x / 5 + 9, z / 5 - 3)) * 2;
     return dune * smooth(fromPool(x, z), 6, 12);
   };
-  const weathered = variant === 1 ? weatheredLand(seed, radius + 2, landform, (x, z) => poolEdge(x, z) < 0) : undefined;
+  const weathered = weatheredLand(seed, radius + 2, landform, (x, z) => poolEdge(x, z) < 0);
   const natural = cachedLattice((x, z) => {
     const edge = poolEdge(x, z);
     if (edge < 0) return edge < -0.35 ? -1 : -0.5;
-    return 0.5 + Math.round(2 * Math.max(0, weathered ? weathered.height(x, z) : landform(x, z))) / 2;
+    return 0.5 + Math.round(2 * Math.max(0, weathered.height(x, z))) / 2;
   }, radius + 2);
   const wet = (x: number, z: number) => natural(x, z) < 0;
   const greenery = (x: number, z: number) => poolEdge(x, z) < 1.1 + 0.4 * relief(x * 2, z * 2);
@@ -235,7 +235,7 @@ export function buildDesert({ seed, model, density, designs = designsFor(seed), 
               : oasis
             : greenery(x, z)
               ? oasis
-              : weathered?.rocky(x, z, natural)
+              : weathered.rocky(x, z, natural)
                 ? palette.stone
                 : h > 0.5
                   ? crust

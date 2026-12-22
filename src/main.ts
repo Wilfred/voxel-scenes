@@ -401,7 +401,6 @@ if (!context) {
       model,
       density,
       season,
-      variant: Number(params.get("variant")) || undefined,
     });
     const water = (generated.water ?? []).map(({ geometry, height }) => {
       const mesh = createSurface(geometry, height);

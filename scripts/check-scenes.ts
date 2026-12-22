@@ -40,7 +40,7 @@ const water = new Set<number>(Object.values(palette.water));
 // Below a CIEDE2000 difference of about 4.5 they look alike at wallpaper
 // scale. Together they may colour only a small share of a scene's blocks.
 const nearestMain = 4.5;
-const assetShare = 0.04;
+const assetShare = 0.06;
 type Colours = number | readonly Colours[] | { readonly [name: string]: Colours };
 function named(colours: Colours, path: string): [string, number][] {
   if (typeof colours === "number") return [[path, colours]];

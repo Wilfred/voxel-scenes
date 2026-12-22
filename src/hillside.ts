@@ -20,13 +20,7 @@ import { sheep, villageYard } from "./village";
 import { voxelBatch } from "./voxels";
 import { riverDepthMap } from "./water";
 
-export function buildHillside({
-  seed,
-  model,
-  density,
-  designs = designsFor(seed),
-  variant,
-}: GenerateOptions): Generated {
+export function buildHillside({ seed, model, density, designs = designsFor(seed) }: GenerateOptions): Generated {
   const random = seededRandom(seed);
   const relief = terrainField(seed);
   const wildlife = wildlifeRandom(seed);
@@ -60,9 +54,8 @@ export function buildHillside({
     const floorWeight = Math.exp(-valley * valley);
     return 1 + shelf(x, z) * floorWeight + (8 + 9 * relief(x, z)) * (1 - floorWeight);
   }
-  const weathered =
-    variant === 1 ? weatheredLand(seed, radius + 2, landform, (x, z) => bankDistance(x, z) < 0) : undefined;
-  const landHeight = weathered ? weathered.height : landform;
+  const weathered = weatheredLand(seed, radius + 2, landform, (x, z) => bankDistance(x, z) < 0);
+  const landHeight = weathered.height;
   function bedrockHeight(x: number, z: number) {
     // Soil thins across coherent ribs of rock, including the escarpment face.
     const seam = relief(x + 76, z - 43);
@@ -202,7 +195,7 @@ export function buildHillside({
     const path = trail.height(x, z);
     const rock = bedrockHeight(x, z);
     const h = path ?? elevation(x, z);
-    const exposed = rock >= h || !!weathered?.rocky(x, z, elevation);
+    const exposed = rock >= h || weathered.rocky(x, z, elevation);
     const color =
       path !== undefined || yards.onPath(x, z)
         ? palette.tan
