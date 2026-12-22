@@ -120,20 +120,33 @@ export function buildDesert({ seed, model, density, designs = designsFor(seed) }
     0.5 * smooth(-z, -8, 18) -
     0.7 * smooth(z, 4, 14) -
     0.6 * (1 - smooth(fromPool(x, z), 9, 20));
-  const landform = (x: number, z: number) => {
-    const m = mesa(x, z);
-    const tiers = [0.1, 0.16, 0.22, 0.3].filter(t => m > t).length;
-    if (tiers) return tiers * 2 * stratum + Math.max(0, relief(x * 1.7, z * 1.7));
-    // Low dunes lie across the open floor in short, uneven crests.
-    const crest = Math.max(0, Math.sin(0.33 * x + 0.12 * z + 4 * relief(x / 4, z / 4)));
-    const dune = crest * Math.max(0, 0.3 + relief(x / 5 + 9, z / 5 - 3)) * 2;
-    return dune * smooth(fromPool(x, z), 6, 12);
+  // The mesas are bedded rock, which weathers. Erosion roughens the cliff
+  // lines between tiers.
+  const tiers = (x: number, z: number) => {
+    const m = mesa(x, z) + 0.05 * relief(4 * x - 31, 4 * z + 17);
+    return [0.1, 0.16, 0.22, 0.3].filter(t => m > t).length;
   };
-  const weathered = weatheredLand(seed, radius + 2, landform, (x, z) => poolEdge(x, z) < 0);
+  const bedrock = (x: number, z: number) => {
+    const count = tiers(x, z);
+    return count ? count * 2 * stratum + Math.max(0, relief(x * 1.7, z * 1.7)) : 0;
+  };
+  const weathered = weatheredLand(seed, radius + 2, bedrock, (x, z) => poolEdge(x, z) < 0);
+  // Low dunes lie across the open floor in short, uneven crests along the
+  // zero contours of noise stretched across the wind. Each rises gently on
+  // its windward side and drops steeply in its lee.
+  const dune = (x: number, z: number) => {
+    if (tiers(x, z)) return 0;
+    const across = 0.94 * x + 0.34 * z,
+      along = 0.94 * z - 0.34 * x;
+    const n = relief(3 * across + 9, along - 3);
+    const crest = THREE.MathUtils.clamp(n < 0 ? 1 + n / 0.3 : 1 - n / 0.08, 0, 1);
+    // Dunes stay below the cliffs, which start above two units.
+    return Math.min(1.5, crest * Math.max(0, 0.6 + relief(x / 3 + 9, z / 3 - 3)) * 2) * smooth(fromPool(x, z), 6, 12);
+  };
   const natural = cachedLattice((x, z) => {
     const edge = poolEdge(x, z);
     if (edge < 0) return edge < -0.35 ? -1 : -0.5;
-    return 0.5 + Math.round(2 * Math.max(0, weathered.height(x, z))) / 2;
+    return 0.5 + Math.round(2 * Math.max(0, weathered.height(x, z) + dune(x, z))) / 2;
   }, radius + 2);
   const wet = (x: number, z: number) => natural(x, z) < 0;
   const greenery = (x: number, z: number) => poolEdge(x, z) < 1.1 + 0.4 * relief(x * 2, z * 2);

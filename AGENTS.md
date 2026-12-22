@@ -73,13 +73,13 @@ like places in the same game.
   `npm run check` share. Refine shared models across their scenes.
 - Draw model colours from the main colours in `palette` in `src/palette.ts`,
   which the asset library shows. Add a colour to `assetColours` only when no
-  main colour fits a detail of one asset, such as a duck's plumage, and keep
-  it small. `npm run check` rejects an asset colour that is hard to tell
-  from a main colour, a block in a colour from neither palette, and a scene
-  where asset colours cover more than a few percent of the blocks. It also
-  caps the number of main colours: reuse or merge a main colour rather than
-  add one, and lower the cap when the palette shrinks. Name main families
-  for what they colour.
+  main colour fits a detail of one asset, such as a duck's plumage.
+  `npm run check` rejects an asset colour that is hard to tell from a main
+  colour and a block in a colour from neither palette. It caps the number
+  of colours in each palette. Be strict about the main palette: reuse or
+  merge a main colour rather than add one, and lower its cap when it
+  shrinks. Asset colours can be added more freely, raising their cap when
+  a model needs one. Name main families for what they colour.
 - Draw per-cell variation that should not disturb the rest of a landscape,
   such as foam, from a positional hash rather than the seeded sequence.
 

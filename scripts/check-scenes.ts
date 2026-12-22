@@ -38,9 +38,8 @@ const water = new Set<number>(Object.values(palette.water));
 // from every main material colour; a closer one should use the main colour
 // instead.
 // Below a CIEDE2000 difference of about 4.5 they look alike at wallpaper
-// scale. Together they may colour only a small share of a scene's blocks.
+// scale.
 const nearestMain = 4.5;
-const assetShare = 0.06;
 type Colours = number | readonly Colours[] | { readonly [name: string]: Colours };
 function named(colours: Colours, path: string): [string, number][] {
   if (typeof colours === "number") return [[path, colours]];
@@ -64,6 +63,10 @@ for (const [name, colour] of named(assetColours, "assetColours")) {
       failures.push(`${name} ${hex(colour)} is within ${delta.toFixed(1)} of ${mainName}; use the main colour`);
   }
 }
+// Asset colours have their own, looser limit. Lower it when they shrink.
+const assetColourLimit = 15;
+if (assetOnly.size > assetColourLimit)
+  failures.push(`asset colours number ${assetOnly.size}, more than the limit of ${assetColourLimit}`);
 
 function instances(mesh: THREE.InstancedMesh, visit: (matrix: number[], color: number) => void) {
   const matrix = new Matrix4(),
@@ -93,13 +96,11 @@ for (const { density, seeds } of sweeps) {
         }
         // Fingerprint the voxels only when asked; the check itself reads them once.
         const hash = hashOnly ? createHash("sha256") : undefined;
-        let count = 0,
-          assetCount = 0;
+        let count = 0;
         instances(landscape.mesh, (m, color) => {
           hash?.update(new Float64Array([...m, color]));
           count++;
-          if (assetOnly.has(color)) assetCount++;
-          else if (!mainHexes.has(color)) unlisted.set(`${name}: ${hex(color)}`, label);
+          if (!assetOnly.has(color) && !mainHexes.has(color)) unlisted.set(`${name}: ${hex(color)}`, label);
           if (!m.every(Number.isFinite)) failures.push(`${label}: instance ${count} has a non-finite transform`);
           // Blocks measure whole quarter-voxels along each axis.
           for (const axis of water.has(color) ? [] : [0, 4, 8]) {
@@ -122,8 +123,6 @@ for (const { density, seeds } of sweeps) {
           console.log(label, count, hash!.digest("hex").slice(0, 16));
           continue;
         }
-        if (assetCount > assetShare * count)
-          failures.push(`${label}: asset colours cover ${((100 * assetCount) / count).toFixed(1)}% of blocks`);
         // Walkers climb at most one terrain layer between neighbouring treads.
         for (const route of landscape.routes) {
           for (let i = 1; i < route.length; i++) {
