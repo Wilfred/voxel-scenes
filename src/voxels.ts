@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { buriedFaces, hideBuriedFaces } from "./buried-faces";
+import { surfaceGeometries } from "./surface";
 
 export type Box = (
   x: number,
@@ -68,10 +68,27 @@ export function lattice(box: Box, unit: number) {
     );
 }
 
-export type VoxelMesh = THREE.InstancedMesh<THREE.BoxGeometry, THREE.MeshLambertMaterial>;
+// The visible surface of a list of blocks, drawn in one or more parts, the
+// first of which is the mesh itself. Disposing its geometry disposes them all.
+export class VoxelMesh extends THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial> {
+  // The blocks as drawn, eight numbers each (see surface.ts).
+  readonly blocks: readonly number[];
+  constructor(blocks: readonly number[]) {
+    const [first, ...rest] = surfaceGeometries(blocks);
+    super(first, new THREE.MeshLambertMaterial({ vertexColors: true }));
+    this.blocks = blocks;
+    this.castShadow = this.receiveShadow = true;
+    for (const geometry of rest) {
+      const part = new THREE.Mesh(geometry, this.material);
+      part.castShadow = part.receiveShadow = true;
+      this.add(part);
+      first.addEventListener("dispose", () => geometry.dispose());
+    }
+  }
+}
 
 export function voxelBatch() {
-  // Store eight numbers per box; build GPU transforms only once at upload.
+  // Store eight numbers per box; build the surface only once.
   const blocks: number[] = [];
   const box: Box = (x, y, z, w, h, d, color, yaw = 0) => {
     blocks.push(x, y, z, w, h, d, color, yaw);
@@ -97,41 +114,7 @@ export function voxelBatch() {
       }
     };
   }
-  function buildMesh(): VoxelMesh {
-    const material = new THREE.MeshLambertMaterial();
-    hideBuriedFaces(material);
-    const buried = buriedFaces(blocks);
-    // Limit each draw so even a software WebGL driver can render dense landscapes.
-    const batchSize = 8192;
-    const count = blocks.length / 8;
-    const batchFrom = (start: number) => {
-      const size = Math.min(batchSize, count - start);
-      const geometry = new THREE.BoxGeometry();
-      geometry.setAttribute("buried", new THREE.InstancedBufferAttribute(buried.subarray(start, start + size), 1));
-      return new THREE.InstancedMesh(geometry, material, size);
-    };
-    const mesh = batchFrom(0);
-    let batch = mesh;
-    const tint = new THREE.Color(),
-      matrix = new THREE.Matrix4(),
-      rotation = new THREE.Matrix4();
-    for (let i = 0; i < blocks.length; i += 8) {
-      const index = (i / 8) % batchSize;
-      if (index === 0 && i > 0) {
-        const next = batchFrom(i / 8);
-        next.castShadow = next.receiveShadow = true;
-        mesh.add(next);
-        mesh.addEventListener("dispose", () => next.dispose());
-        batch = next;
-      }
-      matrix.makeScale(blocks[i + 3], blocks[i + 4], blocks[i + 5]);
-      if (blocks[i + 7]) matrix.premultiply(rotation.makeRotationY(blocks[i + 7]));
-      batch.setMatrixAt(index, matrix.setPosition(blocks[i], blocks[i + 1], blocks[i + 2]));
-      batch.setColorAt(index, tint.setHex(blocks[i + 6]));
-    }
-    mesh.castShadow = mesh.receiveShadow = true;
-    return mesh;
-  }
+  const buildMesh = () => new VoxelMesh(blocks);
   return { box, terrainLayer, buildMesh };
 }
 
@@ -143,9 +126,9 @@ export function glowBatch() {
     box,
     buildMesh() {
       const mesh = buildMesh();
-      const shine = new THREE.MeshBasicMaterial();
+      const shine = new THREE.MeshBasicMaterial({ vertexColors: true });
       mesh.traverse(part => {
-        if (!(part instanceof THREE.InstancedMesh)) return;
+        if (!(part instanceof THREE.Mesh)) return;
         part.material = shine;
         part.castShadow = part.receiveShadow = false;
       });

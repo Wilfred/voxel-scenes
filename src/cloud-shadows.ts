@@ -44,11 +44,7 @@ export function cloudShadows(renderer: THREE.WebGLRenderer, scene: THREE.Scene) 
         shader.vertexShader.replace(
           "#include <project_vertex>",
           `#include <project_vertex>
-        vec4 cloudReceiver = vec4(transformed, 1.0);
-        #ifdef USE_INSTANCING
-          cloudReceiver = instanceMatrix * cloudReceiver;
-        #endif
-        cloudCoord = (cloudProjection * modelMatrix * cloudReceiver).xyz * 0.5 + 0.5;`,
+        cloudCoord = (cloudProjection * modelMatrix * vec4(transformed, 1.0)).xyz * 0.5 + 0.5;`,
         );
       shader.fragmentShader =
         varying +
