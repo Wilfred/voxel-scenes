@@ -102,10 +102,11 @@ for (const { density, seeds } of sweeps) {
           count++;
           if (!assetOnly.has(color) && !mainHexes.has(color)) unlisted.set(`${name}: ${hex(color)}`, label);
           if (!m.every(Number.isFinite)) failures.push(`${label}: instance ${count} has a non-finite transform`);
-          // Blocks measure whole quarter-voxels along each axis.
+          // Blocks measure whole quarter-voxels along each axis. Matrices hold
+          // 32-bit floats, so turned blocks measure slightly off.
           for (const axis of water.has(color) ? [] : [0, 4, 8]) {
             const size = Math.hypot(m[axis], m[axis + 1], m[axis + 2]) / (voxel / 4);
-            if (Math.abs(size - Math.round(size)) > 1e-6) {
+            if (Math.abs(size - Math.round(size)) > 1e-3) {
               offGrid.set(`${name}: ${(size / 4).toFixed(3)} voxels, colour ${color.toString(16)}`, label);
               break;
             }
