@@ -7,6 +7,7 @@ import { skyColours } from "./palette";
 import * as THREE from "three";
 import { createWater, emptySwell, swellMap, type Swell } from "./water";
 import { dailySeed } from "./random";
+import { dealtSeed, unlikeSeed } from "./variety";
 import { createSmoke } from "./smoke";
 import { createSky } from "./sky";
 import { screenSize } from "./screen";
@@ -117,7 +118,10 @@ if (!context) {
   let clearRays: (() => void) | undefined;
   sun.castShadow = true;
   const today = new Date();
-  let seed = dailySeed(today);
+  // The scene's seed for today, until another is asked for.
+  const todaysSeed = () => dealtSeed(sceneSelect.value, today, dailySeed(today));
+  let seed = 0;
+  let showsToday = true;
   const requestedSeason = params.get("season");
   const season: Season =
     requestedSeason === "blossom" || requestedSeason === "harvest" ? requestedSeason : orchardSeason(today);
@@ -418,7 +422,13 @@ if (!context) {
     // Waves roll in from behind the opening view.
     const view = openingOffset(generated.facade ?? 0, 0);
     const swell = entry.coastal ? swellMap(generated.depth, new THREE.Vector2(-view.x, -view.z)) : emptySwell();
-    return { scene: entry, generated, framing: entry.framing(generated, model), water, swell };
+    return {
+      scene: entry,
+      generated,
+      framing: { ...entry.framing(generated, model), ...(model ? {} : generated.view) },
+      water,
+      swell,
+    };
   }
   // The sea plane fills a rectangular model's bounds, or reaches toward the
   // horizon in a vista.
@@ -570,7 +580,11 @@ if (!context) {
   densityInput.onchange = () => {
     if (density !== terrainDensity(densityInput.valueAsNumber)) update();
   };
-  framing.onchange = sceneSelect.onchange = update;
+  framing.onchange = update;
+  sceneSelect.onchange = () => {
+    if (showsToday) seed = todaysSeed();
+    update();
+  };
   sizeSelect.onchange = () => {
     canvas.style.setProperty("--aspect", String(aspect()));
     update();
@@ -581,7 +595,8 @@ if (!context) {
     shareSettings();
   };
   function regenerate() {
-    seed = crypto.getRandomValues(new Uint32Array(1))[0];
+    seed = unlikeSeed(sceneSelect.value, seed, () => crypto.getRandomValues(new Uint32Array(1))[0]);
+    showsToday = false;
     update();
   }
   generate.onclick = regenerate;
@@ -619,7 +634,8 @@ if (!context) {
   lightSlider.max = String(daylight.length - 1);
   lightSlider.valueAsNumber = daylightIndex(params.get("light"), today.getHours());
   const requestedSeed = Number(params.get("seed") ?? NaN);
-  if (Number.isInteger(requestedSeed) && requestedSeed >= 0) seed = requestedSeed >>> 0;
+  showsToday = !(Number.isInteger(requestedSeed) && requestedSeed >= 0);
+  seed = showsToday ? todaysSeed() : requestedSeed >>> 0;
   const requestedDensity = Number(params.get("density") ?? NaN);
   if (requestedDensity >= Number(densityInput.min) && requestedDensity <= Number(densityInput.max))
     densityInput.value = String(requestedDensity);

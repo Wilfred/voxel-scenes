@@ -2,6 +2,7 @@ import type * as THREE from "three";
 import type { Season } from "./day";
 import type { Designs } from "./designs";
 import type { Bounds } from "./terrain";
+import type { Cards } from "./variety";
 import type { VoxelMesh } from "./voxels";
 import type { DepthMap } from "./water";
 
@@ -13,6 +14,8 @@ export type GenerateOptions = {
   density: number;
   season?: Season;
   designs?: Designs;
+  // The layout and feature to build in place of those the seed names.
+  cards?: Cards;
 };
 
 export type Turning = { part: THREE.Mesh; axis: THREE.Vector3; perMinute: number };
@@ -31,6 +34,9 @@ export type Generated = {
   focus: THREE.Vector3;
   // The direction the focus faces, as an azimuth from +z.
   facade?: number;
+  // How far the vista looks down on this landscape's layout, in degrees,
+  // over the scene's usual framing.
+  view?: { pitch: number };
   // Chimney tops that smoke.
   chimneys?: THREE.Vector3[];
   // The rectangle of terrain a rectangular model shows.

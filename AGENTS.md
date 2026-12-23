@@ -72,7 +72,9 @@ same game.
   placed feature with the scene's `clearings` so the woodland keeps clear of
   it. A generator returns the `Generated` shape in `src/landscape.ts`;
   describe its framing and focus in `src/scenes.ts`, which the page and
-  `npm run check` share. Refine shared models across their scenes.
+  `npm run check` share. To vary a scene from day to day, give it decks of
+  layouts and features in `src/variety.ts`; any pair must look good together.
+  Refine shared models across their scenes.
 - Draw model colours from the main colours in `palette` in `src/palette.ts`,
   which the asset library shows. Add a colour to `assetColours` only when no
   main colour fits a detail of one asset, such as a duck's plumage.
