@@ -124,7 +124,7 @@ At particular times of year, let the season influence the whole landscape.
 The orchard already blossoms in spring.
 The Christmas hamlet lies deep in snow: a half-unit of it over the fields,
 on every roof and on each tier of the firs. Its houses face a round green
-beside a frozen pond. The decorated tree on the green can rise above the
+beside frozen water. The decorated tree on the green can rise above the
 roofs. Only its lights and star shine unlit, so they glow at dusk. A snowman rewards a closer look.
 Further cues are still to come: around Halloween, low light
 might throw long tree shadows across a clearing, and a pumpkin lantern might

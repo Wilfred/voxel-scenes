@@ -173,7 +173,7 @@ export function farmland(
       const floor = high - low > 0.5 ? low + 0.5 : elevation(site.x, site.z);
       if (stockedField(box, floor, elevation, site, half, track, stock, seed ^ stock.stream)) {
         fields.push({ ...site, half, floor });
-        return site;
+        return { ...site, half };
       }
       rejected.push(site);
     }

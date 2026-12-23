@@ -148,7 +148,7 @@ function weather(
 // The bedrock under every scene: hard beds, a fifth of a five-unit cycle
 // thick, between softer ones, dipping gently and warped, and broken by
 // joints into blocks that wear like the softer rock.
-function beddedRock(seed: number): Hardness {
+export function beddedRock(seed: number): Hardness {
   const relief = terrainField(seed ^ 0x2f6b);
   const smooth = THREE.MathUtils.smoothstep;
   return (x, y, z) => {
@@ -161,10 +161,17 @@ function beddedRock(seed: number): Hardness {
 
 // Weather the land of a scene within `radius` cells of the origin, from its
 // unweathered `landform`, leaving the `fixed` cells, such as water, as they
-// are. Off the grid the land keeps its landform.
-export function weatheredLand(seed: number, radius: number, landform: Field, fixed: (x: number, z: number) => boolean) {
+// are. Off the grid the land keeps its landform. The harder the rock, the
+// taller the crags left standing.
+export function weatheredLand(
+  seed: number,
+  radius: number,
+  landform: Field,
+  fixed: (x: number, z: number) => boolean,
+  hardness = beddedRock(seed),
+) {
   const half = Math.ceil(radius);
-  const { surface, cover } = weather(landform, beddedRock(seed), half, fixed);
+  const { surface, cover } = weather(landform, hardness, half, fixed);
   const onGrid = (x: number, z: number) => Math.abs(Math.round(x)) < half && Math.abs(Math.round(z)) < half;
   return {
     // The weathered height, before a scene rounds it to its layers. Land
