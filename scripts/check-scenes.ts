@@ -5,7 +5,6 @@
 import { createHash } from "node:crypto";
 import { differenceCiede2000 } from "culori";
 import { createServer } from "vite";
-import type * as THREE from "three";
 import { terrainDensity } from "../src/density.ts";
 import { assetColours, palette } from "../src/palette.ts";
 import { voxel } from "../src/scale.ts";
@@ -15,7 +14,8 @@ const server = await createServer({ server: { middlewareMode: true }, appType: "
 const load = (path: string) => server.ssrLoadModule(path);
 const { scenes } = (await load("/src/scenes.ts")) as typeof import("../src/scenes.ts");
 const { dailySeed } = (await load("/src/day.ts")) as typeof import("../src/day.ts");
-const { Matrix4, Color } = await load("three");
+const { blockStride } = (await load("/src/surface.ts")) as typeof import("../src/surface.ts");
+const { VoxelMesh } = (await load("/src/voxels.ts")) as typeof import("../src/voxels.ts");
 
 const hashOnly = process.argv.includes("--hash");
 const seeds = [dailySeed(new Date(2026, 10, 22)), ...Array.from({ length: 11 }, (_, i) => 1000 + i * 7919)];
@@ -68,20 +68,6 @@ const assetColourLimit = 15;
 if (assetOnly.size > assetColourLimit)
   failures.push(`asset colours number ${assetOnly.size}, more than the limit of ${assetColourLimit}`);
 
-function instances(mesh: THREE.InstancedMesh, visit: (matrix: number[], color: number) => void) {
-  const matrix = new Matrix4(),
-    color = new Color();
-  mesh.traverse(part => {
-    if (!(part as THREE.InstancedMesh).isInstancedMesh) return;
-    const batch = part as THREE.InstancedMesh;
-    for (let i = 0; i < batch.count; i++) {
-      batch.getMatrixAt(i, matrix);
-      batch.getColorAt(i, color);
-      visit(matrix.elements, color.getHex());
-    }
-  });
-}
-
 for (const { density, seeds } of sweeps) {
   for (const [name, scene] of Object.entries(scenes)) {
     for (const seed of seeds) {
@@ -96,27 +82,27 @@ for (const { density, seeds } of sweeps) {
         }
         // Fingerprint the voxels only when asked; the check itself reads them once.
         const hash = hashOnly ? createHash("sha256") : undefined;
-        let count = 0;
-        instances(landscape.mesh, (m, color) => {
-          hash?.update(new Float64Array([...m, color]));
-          count++;
+        const { blocks } = landscape.mesh;
+        const count = blocks.length / blockStride;
+        hash?.update(new Float64Array(blocks));
+        for (let i = 0; i < count; i++) {
+          const block = blocks.slice(i * blockStride, (i + 1) * blockStride);
+          const color = block[6];
           if (!assetOnly.has(color) && !mainHexes.has(color)) unlisted.set(`${name}: ${hex(color)}`, label);
-          if (!m.every(Number.isFinite)) failures.push(`${label}: instance ${count} has a non-finite transform`);
-          // Blocks measure whole quarter-voxels along each axis. Matrices hold
-          // 32-bit floats, so turned blocks measure slightly off.
-          for (const axis of water.has(color) ? [] : [0, 4, 8]) {
-            const size = Math.hypot(m[axis], m[axis + 1], m[axis + 2]) / (voxel / 4);
+          if (!block.every(Number.isFinite)) failures.push(`${label}: block ${i} has a non-finite measure`);
+          // Blocks measure whole quarter-voxels along each axis.
+          for (const extent of water.has(color) ? [] : block.slice(3, 6)) {
+            const size = extent / (voxel / 4);
             if (Math.abs(size - Math.round(size)) > 1e-3) {
               offGrid.set(`${name}: ${(size / 4).toFixed(3)} voxels, colour ${color.toString(16)}`, label);
               break;
             }
           }
-        });
+        }
         if (hashOnly) {
           // Fingerprint the foam, lights and water surfaces too.
           for (const extra of landscape.extras ?? [])
-            if ((extra as THREE.InstancedMesh).isInstancedMesh)
-              instances(extra as THREE.InstancedMesh, (m, color) => hash!.update(new Float64Array([...m, color])));
+            if (extra instanceof VoxelMesh) hash!.update(new Float64Array(extra.blocks));
           for (const { geometry, height } of landscape.water ?? []) {
             hash!.update(new Float64Array([height ?? 0]));
             hash!.update(new Float64Array(geometry.getAttribute("position").array));

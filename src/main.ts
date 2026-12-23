@@ -42,7 +42,6 @@ type Landscape = { scene: Scene; generated: Generated; framing: Framing; water: 
 function disposeLandscape({ generated, water, swell }: Landscape) {
   for (const part of [generated.mesh, ...(generated.extras ?? []), ...water]) {
     part.removeFromParent();
-    if (part instanceof THREE.InstancedMesh) part.dispose();
     part.geometry.dispose();
     for (const material of [part.material].flat()) material.dispose();
   }

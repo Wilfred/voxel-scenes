@@ -1,5 +1,7 @@
 import * as THREE from "three";
 import type { Cell } from "./cells";
+import { blockBounds, blockStride } from "./surface";
+import type { VoxelMesh } from "./voxels";
 
 // The opening camera stands off the focus to the front and side of the
 // facade, an azimuth from +z.
@@ -29,41 +31,35 @@ export function cameraSide(facade: number, centre: Cell, bias: number) {
 // framing. A model shows everything down to its base. A vista fits the land
 // within a radius of its focus and lets the deeper beds fade out.
 export function framingPoints(
-  mesh: THREE.InstancedMesh,
+  { blocks }: VoxelMesh,
   density: number,
   vista?: { focus: THREE.Vector3; radius: number },
 ) {
   const tiles = new Map<string, THREE.Box3>();
-  const unit = new THREE.Box3(new THREE.Vector3(-0.5, -0.5, -0.5), new THREE.Vector3(0.5, 0.5, 0.5));
   const bounds = new THREE.Box3();
-  const matrix = new THREE.Matrix4();
   const tileSize = 4 * density;
   const framingFloor = vista ? -1.5 : -Infinity;
-  mesh.traverse(batch => {
-    if (!(batch instanceof THREE.InstancedMesh)) return;
-    for (let i = 0; i < batch.count; i++) {
-      batch.getMatrixAt(i, matrix);
-      const x = matrix.elements[12];
-      const y = matrix.elements[13];
-      const z = matrix.elements[14];
-      if (vista && Math.hypot(x - vista.focus.x, z - vista.focus.z) > vista.radius) continue;
-      bounds.copy(unit).applyMatrix4(matrix);
-      if (bounds.max.y < framingFloor) continue;
-      bounds.min.y = Math.max(bounds.min.y, framingFloor);
-      // Terrain runs merge along a row, so a run centred near the focus
-      // can reach far beyond it; frame only the part within reach.
-      if (vista) {
-        bounds.min.x = Math.max(bounds.min.x, vista.focus.x - vista.radius);
-        bounds.max.x = Math.min(bounds.max.x, vista.focus.x + vista.radius);
-        bounds.min.z = Math.max(bounds.min.z, vista.focus.z - vista.radius);
-        bounds.max.z = Math.min(bounds.max.z, vista.focus.z + vista.radius);
-      }
-      const key = `${Math.floor(x / tileSize)},${Math.floor(y / tileSize)},${Math.floor(z / tileSize)}`;
-      const tile = tiles.get(key);
-      if (tile) tile.union(bounds);
-      else tiles.set(key, bounds.clone());
+  for (let at = 0; at < blocks.length; at += blockStride) {
+    const x = blocks[at];
+    const y = blocks[at + 1];
+    const z = blocks[at + 2];
+    if (vista && Math.hypot(x - vista.focus.x, z - vista.focus.z) > vista.radius) continue;
+    blockBounds(blocks, at, bounds);
+    if (bounds.max.y < framingFloor) continue;
+    bounds.min.y = Math.max(bounds.min.y, framingFloor);
+    // Terrain runs merge along a row, so a run centred near the focus
+    // can reach far beyond it; frame only the part within reach.
+    if (vista) {
+      bounds.min.x = Math.max(bounds.min.x, vista.focus.x - vista.radius);
+      bounds.max.x = Math.min(bounds.max.x, vista.focus.x + vista.radius);
+      bounds.min.z = Math.max(bounds.min.z, vista.focus.z - vista.radius);
+      bounds.max.z = Math.min(bounds.max.z, vista.focus.z + vista.radius);
     }
-  });
+    const key = `${Math.floor(x / tileSize)},${Math.floor(y / tileSize)},${Math.floor(z / tileSize)}`;
+    const tile = tiles.get(key);
+    if (tile) tile.union(bounds);
+    else tiles.set(key, bounds.clone());
+  }
   const points: THREE.Vector3[] = [];
   for (const { min, max } of tiles.values()) {
     for (const x of [min.x, max.x]) {

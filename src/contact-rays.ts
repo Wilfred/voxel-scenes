@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { blockBounds, blockStride } from "./surface";
+import type { VoxelMesh } from "./voxels";
 
 const voxelTrace = `
       uniform highp sampler3D occupancy;
@@ -22,16 +24,14 @@ const voxelTrace = `
       }
 `;
 
-// Cover every instance batch with one occupancy volume. Landscapes keep a
+// Cover every block with one occupancy volume. Landscapes keep a
 // cell no finer than half their voxel density, coarsening further when
 // the landscape would exceed the largest volume the GPU accepts. Thin details
 // smaller than a cell keep their ordinary raster lighting.
-export function contactRays(
-  mesh: THREE.InstancedMesh<THREE.BoxGeometry, THREE.MeshLambertMaterial>,
-  density?: number,
-  maxCells = 256,
-) {
-  const bounds = new THREE.Box3().setFromObject(mesh);
+export function contactRays({ blocks, material }: VoxelMesh, density?: number, maxCells = 256) {
+  const bounds = new THREE.Box3(),
+    block = new THREE.Box3();
+  for (let at = 0; at < blocks.length; at += blockStride) bounds.union(blockBounds(blocks, at, block));
   const extent = bounds.getSize(new THREE.Vector3());
   const cell =
     density === undefined
@@ -42,31 +42,22 @@ export function contactRays(
   const depth = Math.ceil(extent.z / cell) + 4;
   const origin = bounds.min.clone().addScalar(-2 * cell);
   const mask = new Uint8Array(width * height * depth);
-  const matrix = new THREE.Matrix4();
-  mesh.traverse(part => {
-    if (!(part instanceof THREE.InstancedMesh)) return;
-    for (let i = 0; i < part.count; i++) {
-      part.getMatrixAt(i, matrix);
-      const m = matrix.elements;
-      const rx = (Math.abs(m[0]) + Math.abs(m[8])) / 2,
-        rz = (Math.abs(m[2]) + Math.abs(m[10])) / 2;
-      const x = (m[12] - origin.x) / cell,
-        y = (m[13] - origin.y) / cell,
-        z = (m[14] - origin.z) / cell;
-      const left = Math.max(0, Math.ceil(x - rx / cell - 0.5)),
-        right = Math.min(width, Math.ceil(x + rx / cell - 0.5));
-      if (left >= right) continue;
-      const top = Math.min(height, Math.ceil(y + Math.abs(m[5]) / (2 * cell) - 0.5));
-      const back = Math.max(0, Math.ceil(z - rz / cell - 0.5)),
-        front = Math.min(depth, Math.ceil(z + rz / cell - 0.5));
-      for (let row = Math.max(0, Math.ceil(y - Math.abs(m[5]) / (2 * cell) - 0.5)); row < top; row++) {
-        for (let slice = back; slice < front; slice++) {
-          const offset = width * (row + height * slice);
-          mask.fill(255, offset + left, offset + right);
-        }
+  // The first cell whose centre lies at or past a coordinate.
+  const cellFrom = (value: number, start: number) => Math.max(0, Math.ceil((value - start) / cell - 0.5));
+  for (let at = 0; at < blocks.length; at += blockStride) {
+    const { min, max } = blockBounds(blocks, at, block);
+    const left = cellFrom(min.x, origin.x),
+      right = cellFrom(max.x, origin.x);
+    const back = cellFrom(min.z, origin.z),
+      front = cellFrom(max.z, origin.z),
+      top = cellFrom(max.y, origin.y);
+    for (let row = cellFrom(min.y, origin.y); row < top; row++) {
+      for (let slice = back; slice < front; slice++) {
+        const offset = width * (row + height * slice);
+        mask.fill(255, offset + left, offset + right);
       }
     }
-  });
+  }
   const volume = new THREE.Data3DTexture(mask, width, height, depth);
   volume.format = THREE.RedFormat;
   volume.needsUpdate = true;
@@ -75,7 +66,6 @@ export function contactRays(
     volumeOrigin: { value: origin },
     cellSize: { value: cell },
   };
-  const material = mesh.material;
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, uniforms);
     const varyings = "varying vec3 rayPos; varying vec3 rayNormal;\n";
@@ -85,8 +75,8 @@ export function contactRays(
         "#include <begin_vertex>",
         `
       #include <begin_vertex>
-      rayPos = (modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz;
-      rayNormal = normalize(mat3(modelMatrix * instanceMatrix) * normal);`,
+      rayPos = (modelMatrix * vec4(position, 1.0)).xyz;
+      rayNormal = normalize(mat3(modelMatrix) * normal);`,
       );
     shader.fragmentShader =
       varyings +

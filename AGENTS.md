@@ -63,7 +63,7 @@ like places in the same game.
   span and bank access, and check the whole footprint of props such as stacked
   firewood. Place them beside the activity that explains their presence.
 - Reuse `src/cottage.ts`, `src/trees.ts`, `src/water.ts`, the seeded streams
-  in `src/random.ts` and the instancing and placement helpers in
+  in `src/random.ts` and the block and placement helpers in
   `src/voxels.ts`. Build terrain with the cached lattice and ground and land columns in
   `src/terrain.ts`, weather its hills with `weatheredLand` in
   `src/erosion.ts`, holding water and building pits fixed, choose sites with `src/sites.ts`, and lay fields, falls
