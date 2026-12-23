@@ -19,8 +19,7 @@ async function openScene(page: Page, scene: string) {
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(String(error)));
   page.on("console", message => {
-    // Chrome asks for a favicon, which the site does not have.
-    if (message.type() === "error" && !message.location().url.endsWith("/favicon.ico")) errors.push(message.text());
+    if (message.type() === "error") errors.push(message.text());
   });
   // A generation error stops the page before it shows a seed, so stop
   // waiting as soon as one is thrown. The losing wait ends when the page
