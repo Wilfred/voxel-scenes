@@ -196,8 +196,9 @@ export const scenes: Record<string, Scene> = {
     generate: buildDesert,
     framing: ({ focus }) => ({
       focus,
-      thirds: true,
-      focusRadius: 26,
+      thirds: false,
+      focusRadius: 22,
+      pitch: 24,
       modelTarget: new THREE.Vector3(0, 2, 0),
       modelHeight: 30,
     }),
