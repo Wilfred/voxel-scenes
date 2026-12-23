@@ -76,7 +76,10 @@ export function contactRays(
     cellSize: { value: cell },
   };
   const material = mesh.material;
-  material.onBeforeCompile = shader => {
+  const compile = material.onBeforeCompile;
+  const key = material.customProgramCacheKey;
+  material.onBeforeCompile = (shader, renderer) => {
+    compile.call(material, shader, renderer);
     Object.assign(shader.uniforms, uniforms);
     const varyings = "varying vec3 rayPos; varying vec3 rayNormal;\n";
     shader.vertexShader =
@@ -112,8 +115,8 @@ export function contactRays(
   material.customProgramCacheKey = () => "voxel-contact-rays";
   material.needsUpdate = true;
   return () => {
-    material.onBeforeCompile = THREE.Material.prototype.onBeforeCompile;
-    material.customProgramCacheKey = THREE.Material.prototype.customProgramCacheKey;
+    material.onBeforeCompile = compile;
+    material.customProgramCacheKey = key;
     material.needsUpdate = true;
     volume.dispose();
   };

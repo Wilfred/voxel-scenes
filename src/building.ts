@@ -122,18 +122,22 @@ export function elevation(block: Blocks, x0: number, front: number, wallHeight: 
       i += w - 1;
     }
   }
-  // Give uninterrupted wall sections a single face. Separate columns
-  // can show fine vertical seams along their shared edges.
-  for (let i = 0; i < length;) {
-    let width = 1;
-    while (i + width < length && rows.every(({ pattern }) => pattern[i] === pattern[i + width])) width++;
-    let from = 0;
-    for (const [a, b] of gaps[i].sort((p, q) => p[0] - q[0])) {
-      if (a > from) fill(x0 + i, from, a, width);
-      from = Math.max(from, b);
+  // Split the wall into bands at the head and foot of every opening, and of
+  // the half-voxel trim and steps set flush in them. Each piece's sides then
+  // lie wholly against its neighbours or an opening, so the hidden ones can
+  // be left out.
+  const edges = gaps.flat().flatMap(([a, b]) => [a, a + 0.5, b - 0.5, b]);
+  const levels = [...new Set([0, wallHeight, ...edges])].filter(y => y <= wallHeight).sort((a, b) => a - b);
+  for (let k = 1; k < levels.length; k++) {
+    const from = levels[k - 1],
+      to = levels[k];
+    const open = (i: number) => gaps[i].some(([a, b]) => a < to && b > from);
+    for (let i = 0; i < length;) {
+      let width = 1;
+      while (i + width < length && open(i) === open(i + width)) width++;
+      if (!open(i)) fill(x0 + i, from, to, width);
+      i += width;
     }
-    if (from < wallHeight) fill(x0 + i, from, wallHeight, width);
-    i += width;
   }
 }
 

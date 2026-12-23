@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { buriedFaces, hideBuriedFaces } from "./buried-faces";
 
 export type Box = (
   x: number,
@@ -97,12 +98,19 @@ export function voxelBatch() {
     };
   }
   function buildMesh(): VoxelMesh {
-    const geometry = new THREE.BoxGeometry(),
-      material = new THREE.MeshLambertMaterial();
+    const material = new THREE.MeshLambertMaterial();
+    hideBuriedFaces(material);
+    const buried = buriedFaces(blocks);
     // Limit each draw so even a software WebGL driver can render dense landscapes.
     const batchSize = 8192;
     const count = blocks.length / 8;
-    const mesh = new THREE.InstancedMesh(geometry, material, Math.min(batchSize, count));
+    const batchFrom = (start: number) => {
+      const size = Math.min(batchSize, count - start);
+      const geometry = new THREE.BoxGeometry();
+      geometry.setAttribute("buried", new THREE.InstancedBufferAttribute(buried.subarray(start, start + size), 1));
+      return new THREE.InstancedMesh(geometry, material, size);
+    };
+    const mesh = batchFrom(0);
     let batch = mesh;
     const tint = new THREE.Color(),
       matrix = new THREE.Matrix4(),
@@ -110,7 +118,7 @@ export function voxelBatch() {
     for (let i = 0; i < blocks.length; i += 8) {
       const index = (i / 8) % batchSize;
       if (index === 0 && i > 0) {
-        const next = new THREE.InstancedMesh(geometry, material, Math.min(batchSize, count - i / 8));
+        const next = batchFrom(i / 8);
         next.castShadow = next.receiveShadow = true;
         mesh.add(next);
         mesh.addEventListener("dispose", () => next.dispose());

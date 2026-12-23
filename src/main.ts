@@ -4,6 +4,7 @@ import { terrainDensity } from "./density";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { lightScene, lightingPresets, sunToward, type LightingPreset } from "./lighting";
 import { skyColours } from "./palette";
+import { voxel } from "./scale";
 import * as THREE from "three";
 import { createWater, emptySwell, swellMap, type Swell } from "./water";
 import { createSmoke } from "./smoke";
@@ -119,7 +120,6 @@ if (!context) {
   const lightValue = document.querySelector("#light-value")!;
   let clearRays: (() => void) | undefined;
   sun.castShadow = true;
-  sun.shadow.normalBias = 0.035;
   const today = new Date();
   let seed = dailySeed(today);
   const requestedSeason = params.get("season");
@@ -384,6 +384,9 @@ if (!context) {
       sun.shadow.map?.dispose();
       sun.shadow.map = null;
     }
+    // Look up shadows a couple of texels off each surface, or the hidden
+    // sides of touching blocks smudge it, but less than the finest detail.
+    sun.shadow.normalBias = Math.min((2.3 * 2 * radius) / size, voxel / 2);
     Object.assign(sun.shadow.camera, {
       left: -radius,
       right: radius,
