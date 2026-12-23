@@ -13,9 +13,14 @@ const voxelTrace = `
         vec3 delta = 1.0 / max(abs(dir), vec3(0.00001));
         vec3 edge = mix(fract(pos), 1.0-fract(pos), step(vec3(0.0), dir)) * delta;
         float t = 0.0;
+        // Cells round surfaces to the nearest cell, so a ray can start just
+        // inside one. Let it out within a cell's length before it can hit.
+        bool outside = false;
         for (int i = 0; i < 80; i++) {
           if (any(lessThan(tile,ivec3(0))) || any(greaterThanEqual(tile,size)) || t*cellSize > reach) break;
-          if (texelFetch(occupancy,tile,0).r > 0.0) return t*cellSize;
+          if (texelFetch(occupancy,tile,0).r == 0.0) outside = true;
+          else if (outside) return t*cellSize;
+          else if (t > 1.0) return 0.0;
           if (edge.x <= edge.y && edge.x <= edge.z) { t=edge.x; edge.x+=delta.x; tile.x+=stepDir.x; }
           else if (edge.y <= edge.z) { t=edge.y; edge.y+=delta.y; tile.y+=stepDir.y; }
           else { t=edge.z; edge.z+=delta.z; tile.z+=stepDir.z; }
