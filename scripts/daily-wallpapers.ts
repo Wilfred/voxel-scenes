@@ -28,6 +28,10 @@ async function savePng(url: URL, path: string, date: Date) {
   try {
     page.setDefaultTimeout(300_000);
     await page.clock.setFixedTime(date);
+    // Saving draws its own frame, so turn off the animation loop, whose slow
+    // software-rendered frames would delay it. The clock replaces
+    // requestAnimationFrame, so do this after setting it.
+    await page.addInitScript("window.requestAnimationFrame = () => 0");
     await page.goto(url.href, { waitUntil: "domcontentloaded" });
     await page.locator("#seed").filter({ hasText: /\d+$/ }).waitFor({ state: "attached" });
     // The site's idle controls can be hidden by the time a headless render finishes.
