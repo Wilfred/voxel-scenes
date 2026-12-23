@@ -366,12 +366,12 @@ if (!context) {
     surface.sun.value.copy(light).normalize();
     surface.ripple.value = preset.ripple;
     surface.glitter.value = preset.onHorizon ? 1 : 0;
-    fitShadow(light.length() * density);
+    fitShadow(light);
     renderer.shadowMap.needsUpdate = true;
   }
   // Cover the land the camera sees clearly, at about ten shadow texels per
   // metre-sized crown block where the GPU allows.
-  function fitShadow(sunDistance: number) {
+  function fitShadow(light: THREE.Vector3) {
     const radius = camera === modelCamera ? 56 * density : 0.9 * distance();
     const size = THREE.MathUtils.clamp(
       THREE.MathUtils.ceilPowerOfTwo((2 * radius) / 0.1),
@@ -388,9 +388,22 @@ if (!context) {
       right: radius,
       top: radius,
       bottom: -radius,
-      far: sunDistance + 2 * radius,
+      far: light.length() * density + 2 * radius,
     });
+    // Line the shadow map's rows and columns up with edges along x and z.
+    // Edges at an angle to them are stored as steps, which scallop shadows
+    // such as those under eaves. Rows run along x, and a skew stands edges
+    // along z upright unless a low sun sees the two nearly in line.
+    const { up } = sun.shadow.camera;
+    up.crossVectors(light, new THREE.Vector3(1, 0, 0)).normalize();
+    const across = new THREE.Vector3().crossVectors(up, light).normalize();
+    const skew = Math.abs(across.z) < Math.abs(up.z) ? -across.z / up.z : 0;
     sun.shadow.camera.updateProjectionMatrix();
+    // Narrow the skewed map to keep the same land within it.
+    const narrow = 1 / Math.hypot(1, skew);
+    sun.shadow.camera.projectionMatrix.premultiply(
+      new THREE.Matrix4().set(narrow, narrow * skew, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1),
+    );
   }
   // Generate the selected scene and add it to the page.
   function generateLandscape(model: boolean): Landscape {
