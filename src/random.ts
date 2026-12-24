@@ -9,6 +9,12 @@ export function seededRandom(seed: number) {
   return () => uniformFloat64(generator);
 }
 
+// Hash the civil date rather than an elapsed interval spanning time-zone or
+// DST changes.
+export function dailySeed(date: Date) {
+  return murmurhash.v3([date.getFullYear(), date.getMonth() + 1, date.getDate()].join("-"));
+}
+
 // Separate streams keep wildlife, boats and gulls in flight from disturbing
 // the landscape, and each other, when one of them changes.
 export const wildlifeRandom = (seed: number) => seededRandom(seed ^ 0x67ab39);

@@ -13,7 +13,7 @@ import type { Generated } from "../src/landscape.ts";
 const server = await createServer({ server: { middlewareMode: true }, appType: "custom", logLevel: "error" });
 const load = (path: string) => server.ssrLoadModule(path);
 const { scenes } = (await load("/src/scenes.ts")) as typeof import("../src/scenes.ts");
-const { dailySeed } = (await load("/src/day.ts")) as typeof import("../src/day.ts");
+const { dailySeed } = (await load("/src/random.ts")) as typeof import("../src/random.ts");
 const { blockStride } = (await load("/src/surface.ts")) as typeof import("../src/surface.ts");
 const { VoxelMesh } = (await load("/src/voxels.ts")) as typeof import("../src/voxels.ts");
 

@@ -1,4 +1,4 @@
-import { dailySeed, daylight, daylightIndex, orchardSeason, type Season } from "./day";
+import { daylight, daylightIndex, orchardSeason, type Season } from "./day";
 import { contactRays } from "./contact-rays";
 import { terrainDensity } from "./density";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -6,6 +6,7 @@ import { lightScene, lightingPresets, sunToward, type LightingPreset } from "./l
 import { skyColours } from "./palette";
 import * as THREE from "three";
 import { createWater, emptySwell, swellMap, type Swell } from "./water";
+import { dailySeed } from "./random";
 import { createSmoke } from "./smoke";
 import { createSky } from "./sky";
 import { screenSize } from "./screen";
