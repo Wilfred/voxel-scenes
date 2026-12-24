@@ -32,7 +32,8 @@ file describes how to work on them.
   `http://localhost:5173/?scene=woods&framing=vista&light=midday&seed=123`,
   so the user sees the same composition.
 - Run `npm run format` before committing; CI rejects unformatted files.
-  CI also runs `npm run lint` (oxlint, configured in `.oxlintrc.json`).
+  CI also runs `npm run lint`: oxlint, configured in `.oxlintrc.json`, and
+  knip, which rejects unused exports, files and dependencies.
 - Run `npm run build` for code changes and `npm run check` for generator
   changes. Use an explicit seed and lighting stop when checking a saved PNG. The check builds every scene across a sweep of seeds and fails on
   generation errors, routes that climb more than one terrain layer per

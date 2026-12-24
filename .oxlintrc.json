@@ -4,5 +4,11 @@
   "categories": {
     "correctness": "error"
   },
+  "rules": {
+    "eslint/no-unused-vars": ["error", { "args": "all", "argsIgnorePattern": "^_$" }],
+    "eslint/no-useless-assignment": "error",
+    "eslint/no-useless-return": "error",
+    "eslint/no-unreachable-loop": "error"
+  },
   "ignorePatterns": ["dist"]
 }
