@@ -94,7 +94,8 @@ again at 00:00 for the new day and whenever the lighting stop changes. It uses
 a launchd agent on macOS, a systemd user timer on Linux and a Task Scheduler
 task on Windows, which also run at login to catch up. The launchd agent also
 checks every five minutes, so a Mac shows the right landscape soon after it
-wakes. Only the current wallpaper is kept.
+wakes. On Linux, a failed update, such as one while offline, is retried every
+five minutes. Only the current wallpaper is kept.
 
 Pass `--size 1920x1080` or `--size 1080x2424` to choose another size, and
 `--light midday` (or another stop) to pin the lighting:
