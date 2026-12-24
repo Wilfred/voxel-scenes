@@ -11,7 +11,7 @@ export function addBird(
   species: "gull" | "drake" | "hen" | "flying gull",
   altitude = 0,
 ) {
-  // The body sits partly below the waterline. Each part follows the same local X axis.
+  // The body sits partly below the waterline.
   const bird = turned(box, x, altitude, z, heading);
   const scale = 0.5;
   function part(forward: number, y: number, length: number, height: number, width: number, color: number, side = 0) {

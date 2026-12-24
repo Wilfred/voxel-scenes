@@ -334,10 +334,10 @@ export function buildCoast({
   // Trees keep back from the mill and the houses.
   for (const p of settled) clear.circle(p, 5);
 
-  // Fields lie on gentle ground near the tracks: a horse paddock by the
-  // cottage, cattle by the mill and sheep above the cottage. Each gate faces
-  // the nearest track, and the farmland gathers near the buildings and the
-  // other fields.
+  // Fields lie on gentle ground near the tracks: horses and sheep by the
+  // farm, or by the cottage where there is no farm, and cattle by the mill.
+  // Each gate faces the nearest track, and the farmland gathers near the
+  // buildings and the other fields.
   const fields = farmland(
     box,
     elevation,

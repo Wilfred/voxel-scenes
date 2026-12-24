@@ -80,7 +80,6 @@ for (const { density, seeds } of sweeps) {
           failures.push(`${label}: generation failed: ${error}`);
           continue;
         }
-        // Fingerprint the voxels only when asked; the check itself reads them once.
         const hash = hashOnly ? createHash("sha256") : undefined;
         const { blocks } = landscape.mesh;
         const count = blocks.length / blockStride;

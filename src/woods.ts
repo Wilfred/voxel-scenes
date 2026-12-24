@@ -220,8 +220,8 @@ export function buildWoods({ seed, model, density, designs = designsFor(seed) }:
       }
     }
   }
-  // Work in half-unit cubes for every trunk, branch and leaf. Check actual
-  // occupied cells so a sapling can grow beside a high canopy on a slope.
+  // Plant in random order. The planter compares whole tiers, so a sapling can
+  // grow beside a high canopy on a slope.
   while (candidates.length) {
     const index = Math.floor(random() * candidates.length);
     const { x, z, leafPatch } = candidates[index];
