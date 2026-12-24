@@ -132,9 +132,10 @@ function without(rect: Rect, u0: number, u1: number, v0: number, v1: number): Re
   return left;
 }
 
-// Faces overlap by a hair, as corners snap to a subpixel grid and would
-// otherwise leave pinholes where a long edge meets several short ones.
-const overlap = 0.004;
+// Extend faces by a hair within their own planes, so they cross at corners and
+// overlap elsewhere. Corners snap to a subpixel grid, which would otherwise
+// leave pinholes where a long edge meets several short ones.
+const overlap = 0.008;
 
 // Build the visible surface of a list of blocks. Limit each geometry so even
 // a software WebGL driver can draw dense landscapes, and so that they can all
@@ -183,7 +184,7 @@ export function surfaceGeometries(blocks: ArrayLike<number>) {
     let vertex = 4 * quads++;
     // Anticlockwise seen from outside.
     for (const [s, t] of side ? anticlockwise : clockwise) {
-      corner[axis] = plane + outward * overlap;
+      corner[axis] = plane;
       corner[(axis + 1) % 3] = s ? u1 + overlap : u0 - overlap;
       corner[(axis + 2) % 3] = t ? v1 + overlap : v0 - overlap;
       const dx = corner[0] - x,

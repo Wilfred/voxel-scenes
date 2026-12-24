@@ -75,7 +75,9 @@ export class VoxelMesh extends THREE.Mesh<THREE.BufferGeometry, THREE.MeshLamber
   readonly blocks: readonly number[];
   constructor(blocks: readonly number[]) {
     const [first, ...rest] = surfaceGeometries(blocks);
-    super(first, new THREE.MeshLambertMaterial({ vertexColors: true }));
+    // Cast shadows from the sides facing the sun. Cast from the far sides, a
+    // step's shadow starts a little way off, leaving a bright line at its foot.
+    super(first, new THREE.MeshLambertMaterial({ vertexColors: true, shadowSide: THREE.FrontSide }));
     this.blocks = blocks;
     this.castShadow = this.receiveShadow = true;
     for (const geometry of rest) {
