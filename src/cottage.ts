@@ -167,7 +167,6 @@ export function buildCottage(box: Box, design = 0) {
     const { x, z, walls, tiers } = wing;
     block(x[0], -3, z[0], x[1] - x[0], 3, z[1] - z[0], stone);
     range(block, x, z, walls, wing.front, wing.east ?? [], walling);
-    // Gable ends show the upper wall material.
     const roofX0 = x[0] - 1,
       roofX1 = wing.joinRight ? x[1] - 1 : x[1] + 1;
     const cx = (roofX0 + roofX1) / 2,

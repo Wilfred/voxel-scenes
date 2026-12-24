@@ -48,8 +48,8 @@ file describes how to work on them.
 
 ## Building scenes
 
-Woodland streams, hillsides, bays, and future floating islands should feel
-like places in the same game.
+Woodland streams, hillsides, bays and islands should feel like places in the
+same game.
 
 - Generate terrain first, choose an existing relatively flat site, and thin
   just enough trees for the building and access. Connect cottage paths to

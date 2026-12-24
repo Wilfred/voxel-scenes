@@ -35,7 +35,7 @@ could fit in one diorama. Vary the shape of the land from day to day.
 ## Camera and composition
 
 Frame a vista through a narrow perspective lens, with a 36° vertical field of view, looking
-down about 13° in the current sky study. Keep the focal building crisp and let haze close in on the
+down about 13° by default. Keep the focal building crisp and let haze close in on the
 far terrain until it dissolves into the sky. Show some sky above the land.
 Frame a rectangular model in parallel projection from higher up, so it reads
 as a miniature on its plain background, with room around its whole outline.
@@ -65,7 +65,7 @@ the sky distinct values so their broad shapes read clearly across the wallpaper.
   cottage garden. Coconut palms line every tropical beach: a curving trunk,
   fronds that arch up before they droop, and a heavy bunch of golden nuts
   below them. Give each palm the feature that names it, such as the royal
-  palm's pale crownshaft or the fan palm's skirt of dead fronds.
+  palm's green crownshaft or the fan palm's skirt of dead fronds.
 - Use one wood colour for living trunks and built timber. Let the warm roof
   tile be the main accent in a green landscape.
 - Around midday, let direct sun outweigh sky light about two to one so cast
@@ -114,7 +114,7 @@ direction to explore when a cottage has a cultivated patch to enclose.
 Give the daily views a range of light. Haze can soften the farthest ridge
 while leaving the near slopes crisp.
 
-The current sky study uses distant banks with flat bases, stepped outlines
+Vista skies use distant banks with flat bases, stepped outlines
 and a cooler underside. Leave gaps above the horizon and between banks.
 Use the same sun direction for lit faces, cast shadows and water highlights.
 Sunrise can pick out a cool ridge against a
@@ -122,10 +122,10 @@ peach horizon. Late light should catch the opposite faces.
 
 At particular times of year, let the season influence the whole landscape.
 The orchard already blossoms in spring.
-The Christmas cottage lies deep in snow: a half-unit of it over the fields,
-on every roof and on each tier of the firs, with a frozen pond below the door.
-The outdoor fir can rise above the cottage ridge. Only its lights and star
-shine unlit, so they glow at dusk. A snowman rewards a closer look.
+The Christmas hamlet lies deep in snow: a half-unit of it over the fields,
+on every roof and on each tier of the firs. Its houses face a round green
+beside a frozen pond. The decorated tree on the green can rise above the
+roofs. Only its lights and star shine unlit, so they glow at dusk. A snowman rewards a closer look.
 Further cues are still to come: around Halloween, low light
 might throw long tree shadows across a clearing, and a pumpkin lantern might
 stand by a cottage door. Keep them small enough to belong in the scene at its

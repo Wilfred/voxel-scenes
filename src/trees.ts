@@ -164,8 +164,8 @@ const freeForms: Record<"palm" | "tropical" | "shrub", (Builder | [Profile, Prof
       if (!sapling) coconuts(parts, top, height);
       return parts;
     },
-    // Royal palm: a tall, straight, pale grey trunk, a smooth, paler crownshaft and a
-    // plume of fronds that rise before they arch over. Old fronds drop
+    // Royal palm: a tall, straight, white trunk, a smooth, green crownshaft
+    // and a plume of fronds that rise before they arch over. Old fronds drop
     // cleanly, so nothing hangs below the crownshaft.
     sapling => {
       const parts: Part[] = [];
@@ -211,7 +211,7 @@ const freeForms: Record<"palm" | "tropical" | "shrub", (Builder | [Profile, Prof
       if (!sapling) parts.push({ x: 1, y: height - 1, z: 0, width: 1, height: 2, depth: 1, part: "fruit" });
       return parts;
     },
-    // Breadfruit: a dense, glossy dome hung with round green fruit.
+    // Breadfruit: a dense, glossy dome hung with yellow fruit.
     sapling => {
       const tiers: Tier[] = sapling ? [[1,2,1],[5,2,5],[3,1,3]] : [[1,4,1],[7,1,7],[9,4,9],[7,2,7],[3,1,3]];
       const parts = stack(tiers, false);
@@ -352,7 +352,8 @@ export function treePlanter(box: Box, designs: Designs, seed = 0, snow = false) 
   type CrownBox = { x: number; y: number; z: number; width: number; height: number; depth: number };
   const stands = new Map<string, CrownBox[]>();
   const adultRoots = new Set<string>();
-  // Bin roots into patches as wide as the widest crown.
+  // Bin roots into patches for the neighbour checks below. Coconut palms
+  // reach further than a patch, so two can still meet across one.
   const patchSize = 11;
   // Pines, broadleaves and palms take the seed's design unless the caller
   // names one. Tropical trees and shrubs fill different roles, so callers
@@ -405,8 +406,8 @@ export function treePlanter(box: Box, designs: Designs, seed = 0, snow = false) 
       height: p.height,
       depth: p.depth,
     }));
-    // Only roots in adjoining patches can intersect; check whole tiers
-    // instead of storing every leaf cell.
+    // Check whole tiers against trees rooted in adjoining patches, instead
+    // of storing every leaf cell.
     for (let dz = -1; dz <= 1; dz++) {
       for (let dx = -1; dx <= 1; dx++) {
         const neighbors = stands.get(cellKey(patchX + dx, patchZ + dz));

@@ -2,7 +2,8 @@
 
 Generate a cosy voxel landscape in the browser and save it as a desktop wallpaper.
 Choose Lagoon island, Crescent bay, Island chain, Winter skerries, Woodland stream,
-Orchard millpond, Hillside falls, Coast and valley or Christmas cottage.
+Orchard millpond, Hillside falls, Coast and valley, Christmas cottage,
+Lighthouse cliffs or Desert oasis.
 [Open the generator](https://www.wilfred.me.uk/voxel-scenes/) or
 [rotate the models in the asset library](https://www.wilfred.me.uk/voxel-scenes/assets.html).
 
@@ -23,7 +24,7 @@ that each builds and that its paths climb at most one terrain layer per step.
 Voxel density controls how many terrain cells fit across the wallpaper.
 The range is 0.6× to 4× in 0.2 steps, with 1× as the default. The scene updates
 when you release the slider. The export size stays the same.
-Each landscape draws from four cottages, four pines, four broadleaves and three
+Each landscape draws from five cottages, four pines, four broadleaves and three
 palms using its seed, so
 every design appears across the days. The asset library shows them all, each
 tree with its adult and sapling. Scroll or pinch over the preview, or use the

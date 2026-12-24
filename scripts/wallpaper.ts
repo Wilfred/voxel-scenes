@@ -108,7 +108,6 @@ function setWallpaper(path: string) {
       { VOXEL_SCENES_WALLPAPER: path },
     );
   } else {
-    // GNOME only reloads the wallpaper when the URI changes, and each export has its own filename.
     const uri = pathToFileURL(path).href;
     const gsettings = (key: string, value: string) =>
       execFileSync("gsettings", ["set", "org.gnome.desktop.background", key, value], { stdio: "inherit" });

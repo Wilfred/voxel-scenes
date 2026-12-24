@@ -198,7 +198,6 @@ export function buildCliff({ seed, model, density, designs = designsFor(seed) }:
           ? palette.stone
           : grassShade((h - 4) / 10 + 0.25 * relief(x - 29, z + 47));
     turf(x, h - 0.25, z, 1, 0.5, 1, color);
-    // Woods grow behind the headland, thinning toward the windy edge.
     const exposure = seaward(x, z);
     if (exposure < 4 || clear.covers(x, z) || Math.abs(x) >= radiusX - 1 || Math.abs(z) >= radiusZ - 1) return;
     plantStand(plant, x, h, z, cover(x, z), chance, () => sapling < 0.3);

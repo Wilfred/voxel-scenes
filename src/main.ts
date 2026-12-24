@@ -368,8 +368,8 @@ if (!context) {
     fitShadow(light);
     renderer.shadowMap.needsUpdate = true;
   }
-  // Cover the land the camera sees clearly, at about twenty shadow texels per
-  // metre-sized crown block where the GPU allows.
+  // Cover the land the camera sees clearly, at about five shadow texels per
+  // voxel where the GPU allows.
   function fitShadow(light: THREE.Vector3) {
     const radius = camera === modelCamera ? 56 * density : 0.9 * distance();
     const size = THREE.MathUtils.clamp(
