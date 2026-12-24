@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { besideAny } from "./cells";
 import { clearings } from "./clearings";
 import { placeCottage } from "./cottage";
 import { designsFor } from "./designs";
@@ -179,7 +180,7 @@ export function buildCliff({ seed, model, density, designs = designsFor(seed) }:
     if (wet(x, z)) {
       land.cell(x, z, h, palette.silt, { water: 0 });
       // Surf breaks white along the foot of the cliffs and the stacks.
-      if ([dry(x + 1, z), dry(x - 1, z), dry(x, z + 1), dry(x, z - 1)].some(Boolean)) sea.surf(x, z, 0);
+      if (besideAny(x, z, dry)) sea.surf(x, z, 0);
       return;
     }
     // Rock shows in bands from the floor to the turf, so a cliff face
