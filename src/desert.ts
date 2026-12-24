@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { raised, range, shifted, voxelBlocks } from "./building";
+import { besideAny } from "./cells";
 import { clearings } from "./clearings";
 import { designNames, designsFor } from "./designs";
 import type { GenerateOptions, Generated } from "./landscape";
@@ -164,7 +165,7 @@ export function buildDesert({ seed, model, density, designs = designsFor(seed) }
         (cx, cz, h) => h < 0.5 || h > 2 || greenery(cx, cz),
       );
       if (!range) return Infinity;
-      return (range.high - range.low) * 8 + Math.abs(Math.hypot((x - pool.x) / 1.4, z - pool.z) - 7);
+      return (range.high - range.low) * 8 + Math.abs(fromPool(x, z) - 7);
     });
   const house = houseSite(6) ?? houseSite(12) ?? houseSite(20) ?? houseSite(32)!;
   const floor = natural(house.x, house.z + 2);
@@ -190,9 +191,7 @@ export function buildDesert({ seed, model, density, designs = designsFor(seed) }
   );
   // The path ends on the dry margin of the pool nearest the house.
   const landing = findSite(pool.x - 8, pool.x + 8, pool.z - 6, pool.z + 6, 1, (x, z) =>
-    !wet(x, z) && [wet(x + 1, z), wet(x - 1, z), wet(x, z + 1), wet(x, z - 1)].some(Boolean)
-      ? Math.hypot(x - door.x, z - door.z)
-      : Infinity,
+    !wet(x, z) && besideAny(x, z, wet) ? Math.hypot(x - door.x, z - door.z) : Infinity,
   );
   if (landing)
     trail.tryRoute([
