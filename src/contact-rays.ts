@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { blockBounds, blockStride } from "./surface";
+import { blockBounds, blocksExtent, blockStride } from "./surface";
 import type { VoxelMesh } from "./voxels";
 
 const voxelTrace = `
@@ -34,9 +34,8 @@ const voxelTrace = `
 // the landscape would exceed the largest volume the GPU accepts. Thin details
 // smaller than a cell keep their ordinary raster lighting.
 export function contactRays({ blocks, material }: VoxelMesh, density?: number, maxCells = 256) {
-  const bounds = new THREE.Box3(),
+  const bounds = blocksExtent(blocks),
     block = new THREE.Box3();
-  for (let at = 0; at < blocks.length; at += blockStride) bounds.union(blockBounds(blocks, at, block));
   const extent = bounds.getSize(new THREE.Vector3());
   const cell =
     density === undefined

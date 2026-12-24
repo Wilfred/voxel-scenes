@@ -73,8 +73,8 @@ export function lattice(box: Box, unit: number) {
 export class VoxelMesh extends THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial> {
   // The blocks as drawn, eight numbers each (see surface.ts).
   readonly blocks: readonly number[];
-  constructor(blocks: readonly number[]) {
-    const [first, ...rest] = surfaceGeometries(blocks);
+  constructor(blocks: readonly number[], overlap?: number) {
+    const [first, ...rest] = surfaceGeometries(blocks, overlap);
     // Cast shadows from the sides facing the sun. Cast from the far sides, a
     // step's shadow starts a little way off, leaving a bright line at its foot.
     super(first, new THREE.MeshLambertMaterial({ vertexColors: true, shadowSide: THREE.FrontSide }));
@@ -116,8 +116,8 @@ export function voxelBatch() {
       }
     };
   }
-  const buildMesh = () => new VoxelMesh(blocks);
-  return { box, terrainLayer, buildMesh };
+  const buildMesh = (overlap?: number) => new VoxelMesh(blocks, overlap);
+  return { box, terrainLayer, buildMesh, blocks };
 }
 
 // Boxes drawn unlit and casting no shadow, so lamps and fairy lights shine

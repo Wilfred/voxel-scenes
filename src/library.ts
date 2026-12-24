@@ -5,6 +5,7 @@ import { christmasTree, snowman } from "./christmas";
 import { buildOutbuilding, buildingNames } from "./outbuildings";
 import { windmillAtRest } from "./windmill";
 import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { buildCottage } from "./cottage";
 import { designNames } from "./designs";
 import { addBird, swan } from "./waterbirds";
@@ -15,6 +16,7 @@ import { lightScene } from "./lighting";
 import { skyColours, palette } from "./palette";
 import { firewood, footbridge, pier, shoreStairs, stairTreads, waypost } from "./trail-details";
 import { lighthouse } from "./lighthouse";
+import { blocksExtent } from "./surface";
 import { treeStudy, type Species } from "./trees";
 import { voxelBatch, type Box } from "./voxels";
 
@@ -30,6 +32,17 @@ const metresPerUnit = 2;
 // its size ratio, so smaller models stay smaller without becoming tiny.
 const sharedScaleRatio = 0.6,
   sizeHint = 1 / 3;
+
+const expandIcon = `<svg viewBox="0 0 16 16" aria-hidden="true">
+  <path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" fill="none" stroke="currentColor" stroke-width="1.6" />
+</svg>`;
+// Room left around a model's bounding sphere.
+const margin = 1.04;
+// How far a model's faces overlap, as a share of its radius: under a pixel
+// even when zoomed in.
+const overlapShare = 1e-4;
+
+type Study = { name: string; mesh: THREE.Mesh; ground: THREE.Object3D; sphere: THREE.Sphere };
 
 type Asset = { name: string; draw: (box: Box) => void };
 
@@ -54,12 +67,117 @@ function groundGrid(bounds: THREE.Box3, reach: number) {
   return grid;
 }
 
+// Look at a point from an angle, `distance` away.
+function aim(camera: THREE.Camera, target: THREE.Vector3, yaw: number, pitch: number, distance: number) {
+  const horizontal = Math.cos(pitch);
+  camera.position
+    .set(Math.sin(yaw) * horizontal, Math.sin(pitch), Math.cos(yaw) * horizontal)
+    .multiplyScalar(distance)
+    .add(target);
+  camera.lookAt(target);
+}
+
+// One model filling the screen, to rotate, pan and zoom. Browsers without
+// element fullscreen, such as Safari on iPhone, show it over the whole page.
+function fullScreenViewer(draw: (canvas: HTMLCanvasElement, camera: THREE.Camera, study: Study) => void) {
+  const dialog = document.createElement("dialog");
+  dialog.className = "viewer";
+  const screen = document.createElement("div");
+  const canvas = document.createElement("canvas");
+  canvas.tabIndex = 0;
+  canvas.title =
+    "Drag or use the arrow keys to rotate. Use two fingers to pan. Scroll or pinch to zoom. Double-click to reset.";
+  const caption = document.createElement("p");
+  const close = document.createElement("button");
+  close.textContent = "×";
+  close.ariaLabel = close.title = "Close full screen";
+  screen.append(canvas, caption, close);
+  dialog.append(screen);
+  document.body.append(dialog);
+
+  const camera = new THREE.OrthographicCamera();
+  const orbit = new OrbitControls(camera, canvas);
+  orbit.minZoom = 1;
+  orbit.maxZoom = 12;
+  let study: Study | undefined;
+  let frame = 0;
+  function redraw() {
+    frame ||= requestAnimationFrame(() => {
+      frame = 0;
+      if (study) draw(canvas, camera, study);
+    });
+  }
+  orbit.addEventListener("change", redraw);
+
+  // Fit the model to the shorter side of the screen.
+  function fit() {
+    if (!study || !canvas.clientWidth || !canvas.clientHeight) return;
+    canvas.width = Math.round(canvas.clientWidth * devicePixelRatio);
+    canvas.height = Math.round(canvas.clientHeight * devicePixelRatio);
+    const scale = (study.sphere.radius * margin) / Math.min(canvas.width, canvas.height);
+    camera.right = canvas.width * scale;
+    camera.top = canvas.height * scale;
+    camera.left = -camera.right;
+    camera.bottom = -camera.top;
+    camera.updateProjectionMatrix();
+    redraw();
+  }
+  new ResizeObserver(fit).observe(canvas);
+
+  canvas.ondblclick = () => orbit.reset();
+  canvas.onkeydown = e => {
+    const steps: Record<string, () => void> = {
+      ArrowLeft: () => orbit.rotateLeft(0.2),
+      ArrowRight: () => orbit.rotateLeft(-0.2),
+      ArrowUp: () => orbit.rotateUp(0.15),
+      ArrowDown: () => orbit.rotateUp(-0.15),
+    };
+    if (!steps[e.key]) return;
+    e.preventDefault();
+    steps[e.key]();
+  };
+  close.onclick = () => dialog.close();
+  dialog.onclose = () => {
+    study = undefined;
+    if (document.fullscreenElement) void document.exitFullscreen();
+  };
+  // Leaving fullscreen with Escape or the back gesture closes the viewer.
+  screen.onfullscreenchange = () => {
+    if (!document.fullscreenElement) dialog.close();
+  };
+
+  return (next: Study) => {
+    study = next;
+    caption.textContent = canvas.ariaLabel = next.name;
+    orbit.target.copy(next.sphere.center);
+    aim(camera, orbit.target, defaultYaw, defaultPitch, next.sphere.radius * 4);
+    camera.zoom = 1;
+    orbit.update();
+    orbit.saveState();
+    dialog.showModal();
+    canvas.focus();
+    fit();
+    // A refused request leaves the dialog covering the page.
+    screen.requestFullscreen?.().catch(() => {});
+  };
+}
+
 function library(renderer: THREE.WebGLRenderer) {
   const collection = document.querySelector<HTMLElement>("#collection")!;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(skyColours.forestSky);
   lightScene(scene);
   const camera = new THREE.OrthographicCamera();
+  const size = new THREE.Vector2();
+  function draw(canvas: HTMLCanvasElement, camera: THREE.Camera, { mesh, ground }: Study) {
+    renderer.getSize(size);
+    if (size.x !== canvas.width || size.y !== canvas.height) renderer.setSize(canvas.width, canvas.height, false);
+    scene.add(mesh, ground);
+    renderer.render(scene, camera);
+    canvas.getContext("2d")!.drawImage(renderer.domElement, 0, 0);
+    scene.remove(mesh, ground);
+  }
+  const openViewer = fullScreenViewer(draw);
   const draws = new Map<Element, () => void>();
   const observer = new IntersectionObserver(
     entries => {
@@ -85,12 +203,13 @@ function library(renderer: THREE.WebGLRenderer) {
     collection.append(section);
 
     const models = assets.map(({ name, draw }) => {
-      const { box, buildMesh } = voxelBatch();
+      const { box, buildMesh, blocks } = voxelBatch();
       draw(box);
-      const mesh = buildMesh();
+      const bounds = blocksExtent(blocks);
+      const sphere = bounds.getBoundingSphere(new THREE.Sphere());
+      const mesh = buildMesh(sphere.radius * overlapShare);
       contactRays(mesh);
-      const bounds = new THREE.Box3().setFromObject(mesh);
-      return { name, mesh, bounds, sphere: bounds.getBoundingSphere(new THREE.Sphere()) };
+      return { name, mesh, bounds, sphere };
     });
     const largest = Math.max(...models.map(model => model.sphere.radius));
     const shared = Math.min(...models.map(model => model.sphere.radius)) >= largest * sharedScaleRatio;
@@ -101,36 +220,32 @@ function library(renderer: THREE.WebGLRenderer) {
       const canvas = document.createElement("canvas");
       const caption = document.createElement("figcaption");
       caption.textContent = name;
-      const ground = groundGrid(bounds, viewRadius * 1.6);
+      const study = { name, mesh, sphere, ground: groundGrid(bounds, viewRadius * 1.6) };
       canvas.tabIndex = 0;
       canvas.setAttribute("aria-label", name);
       canvas.width = 480;
       canvas.height = 360;
-      figure.append(canvas, caption);
+      const expand = document.createElement("button");
+      expand.innerHTML = expandIcon;
+      expand.title = "Full screen";
+      expand.ariaLabel = `View ${name} full screen`;
+      expand.onclick = () => openViewer(study);
+      figure.append(canvas, expand, caption);
       grid.append(figure);
-      const context = canvas.getContext("2d")!;
       let yaw = defaultYaw,
         pitch = defaultPitch;
       let settleTimer = 0,
         settleFrame = 0,
         held = false;
       function render() {
-        const radius = viewRadius * 1.04;
-        const horizontal = Math.cos(pitch);
-        camera.position
-          .set(Math.sin(yaw) * horizontal, Math.sin(pitch), Math.cos(yaw) * horizontal)
-          .multiplyScalar(radius * 3)
-          .add(sphere.center);
-        camera.lookAt(sphere.center);
+        const radius = viewRadius * margin;
+        aim(camera, sphere.center, yaw, pitch, radius * 3);
         camera.top = radius;
         camera.bottom = -radius;
         camera.right = (radius * 4) / 3;
         camera.left = -camera.right;
         camera.updateProjectionMatrix();
-        scene.add(mesh, ground);
-        renderer.render(scene, camera);
-        context.drawImage(renderer.domElement, 0, 0);
-        scene.remove(mesh, ground);
+        draw(canvas, camera, study);
       }
       function settle() {
         if (held) {
@@ -318,7 +433,6 @@ const canvas = document.createElement("canvas");
 const context = canvas.getContext("webgl2", { antialias: true });
 if (context) {
   const renderer = new THREE.WebGLRenderer({ canvas, context });
-  renderer.setSize(480, 360, false);
   library(renderer);
 } else {
   document.querySelector("#collection")!.textContent =

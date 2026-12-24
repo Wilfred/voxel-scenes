@@ -15,6 +15,14 @@ export function blockBounds(blocks: ArrayLike<number>, at: number, bounds: THREE
   return bounds;
 }
 
+// The upright box around a list of blocks.
+export function blocksExtent(blocks: ArrayLike<number>) {
+  const extent = new THREE.Box3(),
+    block = new THREE.Box3();
+  for (let at = 0; at < blocks.length; at += blockStride) extent.union(blockBounds(blocks, at, block));
+  return extent;
+}
+
 // A rectangle on a face, as its extent along the face's two axes.
 type Rect = [u0: number, u1: number, v0: number, v1: number];
 
@@ -134,13 +142,14 @@ function without(rect: Rect, u0: number, u1: number, v0: number, v1: number): Re
 
 // Extend faces by a hair within their own planes, so they cross at corners and
 // overlap elsewhere. Corners snap to a subpixel grid, which would otherwise
-// leave pinholes where a long edge meets several short ones.
-const overlap = 0.008;
+// leave pinholes where a long edge meets several short ones. This suits a
+// landscape; a model seen closer needs less, or the hair shows.
+const landscapeOverlap = 0.008;
 
 // Build the visible surface of a list of blocks. Limit each geometry so even
 // a software WebGL driver can draw dense landscapes, and so that they can all
 // share one list of 16-bit indices.
-export function surfaceGeometries(blocks: ArrayLike<number>) {
+export function surfaceGeometries(blocks: ArrayLike<number>, overlap = landscapeOverlap) {
   const maxQuads = 16384;
   const geometries: THREE.BufferGeometry[] = [];
   const indices = new Uint16Array(6 * maxQuads);

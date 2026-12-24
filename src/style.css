@@ -74,7 +74,58 @@ header a,
   gap: 1rem;
 }
 .asset-grid figure {
+  position: relative;
   margin: 0;
+}
+.asset-grid button,
+.viewer button {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.4rem;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  background: rgb(249 249 240 / 80%);
+}
+.asset-grid button svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+.viewer {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 0;
+}
+.viewer div {
+  position: relative;
+  height: 100%;
+}
+.viewer canvas {
+  height: 100%;
+  aspect-ratio: auto;
+  cursor: grab;
+}
+.viewer canvas:active {
+  cursor: grabbing;
+}
+.viewer button {
+  top: max(0.6rem, env(safe-area-inset-top));
+  right: max(0.6rem, env(safe-area-inset-right));
+  font-size: 1.5rem;
+  line-height: 1;
+}
+.viewer p {
+  position: absolute;
+  left: max(1rem, env(safe-area-inset-left));
+  bottom: max(0.6rem, env(safe-area-inset-bottom));
+  margin: 0;
+  color: #293c33;
+  pointer-events: none;
 }
 .asset-grid canvas {
   aspect-ratio: 4 / 3;
