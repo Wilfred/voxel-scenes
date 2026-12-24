@@ -375,7 +375,7 @@ export function buildCoast({
     const fit = orchardCells({ x, z }, 3, 4).filter(p => plantable(p.x, p.z, elevation(x, z))).length;
     return fit >= 8 ? 12 - fit + Math.hypot(x - millDoor.x, z - millDoor.z) * 0.1 : Infinity;
   });
-  const trees = orchard(
+  const inOrchard = orchard(
     box,
     elevation,
     orchardSite ? orchardCells(orchardSite, 3, 4) : [],
@@ -383,7 +383,6 @@ export function buildCoast({
     season === "blossom",
     random,
   );
-  const inOrchard = trees.near;
   clear.add((x, z) => inOrchard(x, z, 1.5));
 
   const yard = villageYard(
@@ -410,9 +409,8 @@ export function buildCoast({
   waterfowl(box, pondX, pondZ, phase, millpond, wildlife, Math.ceil(6 * density), undefined, head);
   const landing = { x: end.x, z: end.z + 1.25 };
   const home = { x: cabinX, z: cabinZ };
-  const buildings = settled;
   const awayFromBuildings = (x: number, z: number, distance: number) =>
-    buildings.every(b => Math.hypot(x - b.x, z - b.z) > distance);
+    settled.every(b => Math.hypot(x - b.x, z - b.z) > distance);
   const beachfront = reservoir<{ x: number; z: number }>(wildlife);
   for (let x = -radiusX + 4; x <= radiusX - 4; x++) {
     const z = Math.round(coastZ(x)) + 2;
@@ -435,7 +433,7 @@ export function buildCoast({
     tidal,
     harbour,
     [
-      ...buildings.map(b => ({ ...b, radius: 28 * density })),
+      ...settled.map(b => ({ ...b, radius: 28 * density })),
       { ...landing, radius: 12 * density },
       { ...raft, radius: 16 * density },
       ...(moored ? [{ ...moored, radius: 4 }] : []),
@@ -453,7 +451,7 @@ export function buildCoast({
     (x, z) => {
       if (!dry(x, z) || !awayFromBuildings(x, z, 16 * density) || Math.hypot(x - raft.x, z - raft.z) < 16 * density)
         return 0;
-      const distance = Math.min(1, Math.min(...buildings.map(b => Math.hypot(x - b.x, z - b.z))) / (40 * density));
+      const distance = Math.min(1, Math.min(...settled.map(b => Math.hypot(x - b.x, z - b.z))) / (40 * density));
       return distance * distance;
     },
     harbour,

@@ -4,7 +4,7 @@ import { cellNoise } from "./random";
 import { voxelBatch } from "./voxels";
 
 // Flat and falling water surfaces built cell by cell, as triangle lists.
-export function waterSheets() {
+function waterSheets() {
   const vertices: number[] = [];
   return {
     // The flat surface over one cell, at height zero.
@@ -31,7 +31,7 @@ export function waterSheets() {
 }
 
 // Whitewater floats as translucent blocks over the water surfaces.
-export function foamMesh(spray: ReturnType<typeof voxelBatch>) {
+function foamMesh(spray: ReturnType<typeof voxelBatch>) {
   const foam = spray.buildMesh();
   foam.material.transparent = true;
   foam.material.opacity = 0.55;
@@ -46,7 +46,7 @@ export function foamMesh(spray: ReturnType<typeof voxelBatch>) {
 // churned pad at the foot, optionally trailing a few loose blocks
 // downstream. `noise` gives repeatable per-cell values, and `reach` the
 // shortest strand and its spread as fractions of the drop.
-export function fallFoam(
+function fallFoam(
   spray: ReturnType<typeof voxelBatch>,
   x: number,
   faceZ: number,

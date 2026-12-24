@@ -107,7 +107,7 @@ function stag(box: Box, winter: boolean, bounding = false) {
 }
 export const deer: Model = box => stag(box, false);
 // A dark winter coat with a pale neck and a red nose that glows at dusk.
-export const reindeer: Model = (box, glow = box) => {
+const reindeer: Model = (box, glow = box) => {
   stag(box, true);
   lattice(glow, voxel / 4)(6, 14, -1, 8, 16, 1, a.mark.red);
 };

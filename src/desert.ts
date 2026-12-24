@@ -251,9 +251,7 @@ export function buildDesert({ seed, model, density, designs = designsFor(seed) }
               ? oasis
               : weathered.rocky(x, z, natural)
                 ? palette.stone
-                : h > 0.5
-                  ? crust
-                  : palette.sand;
+                : palette.sand;
     land.cell(x, z, h, color, { water: h < 0 ? 0 : undefined, bedrock: h - 1.5, solid: true });
     // Fan palms crowd the spring and thin out across the green.
     if (h < 0.5 || !greenery(x, z) || clear.covers(x, z) || Math.abs(x) >= radiusX - 1 || Math.abs(z) >= radiusZ - 1)

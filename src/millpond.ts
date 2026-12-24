@@ -168,7 +168,7 @@ export function buildMillpond({
   clear.add((x, z) => fields.inField(x, z, 1.5));
 
   const rows = Math.min(6, 2 + Math.floor(2 * density));
-  const trees = orchard(
+  const inOrchard = orchard(
     box,
     elevation,
     orchardCells({ x: orchardX, z: orchardZ }, rows, 4, -3),
@@ -183,7 +183,7 @@ export function buildMillpond({
     season === "blossom",
     random,
   );
-  clear.add((x, z) => trees.near(x, z, 1.5));
+  clear.add((x, z) => inOrchard(x, z, 1.5));
   const ducks = waterfowl(box, pondX, pondZ, phase, (x, z) => -level(x, z), wildlife, Math.ceil(10 * density));
   swanPair(box, pondX, pondZ, (x, z) => -level(x, z), wildlife, Math.ceil(10 * density), ducks);
   const plant = treePlanter(box, designs, seed);

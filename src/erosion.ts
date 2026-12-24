@@ -4,9 +4,9 @@ import { terrainField } from "./terrain";
 
 // Hardness of the bedrock at a point and depth, from 0 (crumbling) to 1
 // (resistant).
-export type Hardness = (x: number, y: number, z: number) => number;
+type Hardness = (x: number, y: number, z: number) => number;
 
-export type Weathered = {
+type Weathered = {
   // The ground surface: bedrock and the loose cover over it.
   surface: Field;
   // The depth of loose cover: soil, scree and drift over the rock.
@@ -23,13 +23,13 @@ export type Weathered = {
 // edge of the grid and the `fixed` cells, such as water, stay as they are,
 // and loose cover reaching them is carried away. Points off the grid take
 // the nearest edge cell.
-export function weather(
+function weather(
   initial: Field,
   hardness: Hardness,
   radius: number,
-  fixed: (x: number, z: number) => boolean = () => false,
-  iterations = 100,
+  fixed: (x: number, z: number) => boolean,
 ): Weathered {
+  const iterations = 100;
   const half = Math.ceil(radius),
     span = 2 * half + 1,
     cells = span * span;
@@ -148,7 +148,7 @@ export function weather(
 // The bedrock under every scene: hard beds, a fifth of a five-unit cycle
 // thick, between softer ones, dipping gently and warped, and broken by
 // joints into blocks that wear like the softer rock.
-export function beddedRock(seed: number): Hardness {
+function beddedRock(seed: number): Hardness {
   const relief = terrainField(seed ^ 0x2f6b);
   const smooth = THREE.MathUtils.smoothstep;
   return (x, y, z) => {
@@ -162,12 +162,7 @@ export function beddedRock(seed: number): Hardness {
 // Weather the land of a scene within `radius` cells of the origin, from its
 // unweathered `landform`, leaving the `fixed` cells, such as water, as they
 // are. Off the grid the land keeps its landform.
-export function weatheredLand(
-  seed: number,
-  radius: number,
-  landform: Field,
-  fixed: (x: number, z: number) => boolean = () => false,
-) {
+export function weatheredLand(seed: number, radius: number, landform: Field, fixed: (x: number, z: number) => boolean) {
   const half = Math.ceil(radius);
   const { surface, cover } = weather(landform, beddedRock(seed), half, fixed);
   const onGrid = (x: number, z: number) => Math.abs(Math.round(x)) < half && Math.abs(Math.round(z)) < half;

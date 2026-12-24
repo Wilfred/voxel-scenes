@@ -2,7 +2,7 @@ import { tropicalGrove, type Species } from "./trees";
 
 // The outline and planting of one kind of island. Heights are in world
 // units on the island's half-unit terrain lattice; zero is sea level.
-export type IslandShape = {
+type IslandShape = {
   // World units per unit of the outline, in which the island's shape,
   // cove and search area are drawn.
   scale: number;

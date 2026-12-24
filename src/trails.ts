@@ -1,5 +1,6 @@
 import TinyQueue from "tinyqueue";
 import { cardinal, cellKey, parseCell } from "./cells";
+import type { Route } from "./landscape";
 import type { Field } from "./sites";
 
 type Point = [number, number];
@@ -63,8 +64,7 @@ function connect(
 export function terrainTrail(elevation: Field, dry: (x: number, z: number) => boolean) {
   const verge = new Set<string>();
   const tiles = new Map<string, number>();
-  // Each walked route as surface points, for checking rises between treads.
-  const routes: { x: number; z: number; y: number }[][] = [];
+  const routes: Route[] = [];
   // Lay a route where the terrain allows one, and report whether it could.
   function tryRoute(waypoints: Point[]) {
     const route = [waypoints[0]];

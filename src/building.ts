@@ -23,7 +23,7 @@ export function swapped(block: Blocks, cx: number, cz: number): Blocks {
 
 // Turn a front elevation, built along x facing +z, onto the east wall
 // facing +x. Its left end is the front corner.
-export function eastward(block: Blocks): Blocks {
+function eastward(block: Blocks): Blocks {
   return (u, y, v, w, h, d, c) => block(v, y, -u - w, d, h, w, c);
 }
 
@@ -48,7 +48,7 @@ export function drum(block: Blocks, y: number, h: number, half: number, color: n
 // The opening replaces the outer wall voxel. A half-voxel reveal catches
 // light under the head and along the jambs, even in a small facade. A
 // window one voxel wide is all pane between the wall either side.
-export function casement(
+function casement(
   block: Blocks,
   x: number,
   y: number,

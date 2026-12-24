@@ -39,7 +39,7 @@ function hull(cell: ReturnType<typeof hullLattice>, beam: number[], colours: { h
 
 // A clinker rowing boat about three and a half metres long, with a thwart
 // and a pair of oars shipped along the sides.
-export function rowingBoat(box: Box, x: number, y: number, z: number, heading = 0) {
+function rowingBoat(box: Box, x: number, y: number, z: number, heading = 0) {
   const cell = hullLattice(box, x, y, z, heading);
   hull(cell, [2, 3, 3, 3, 3, 3, 3, 3, 3, 2, 2, 1], { hull: palette.wood, trim: palette.tan });
   cell(0, 1, -2, 2, 2, 2, palette.tan);
@@ -48,7 +48,7 @@ export function rowingBoat(box: Box, x: number, y: number, z: number, heading = 
 }
 
 // A small sailing dinghy with a single tan sail sheeted along its boom.
-export function sailingDinghy(box: Box, x: number, y: number, z: number, heading = 0) {
+function sailingDinghy(box: Box, x: number, y: number, z: number, heading = 0) {
   const cell = hullLattice(box, x, y, z, heading);
   hull(cell, [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 2, 2, 2, 1, 1], { hull: assetColours.boat.hull, trim: palette.wood });
   cell(1, 1, -2, 3, 2, 2, palette.tan);
@@ -115,17 +115,16 @@ export function dinghyOffshore(
   random: () => number,
   avoid: { x: number; z: number; radius: number }[],
   outward: (x: number, z: number) => [number, number],
-  view: Field = () => 1,
-  clearance = 6,
+  view: Field,
+  clearance: number,
 ) {
   // The dinghy only sails where open water runs well ahead of its bow, a
   // lane two boat-widths across and as long as its clearance, so it never
   // heads for land or ice.
-  const lane = clearance;
   const clearAhead = (x: number, z: number, heading: number) => {
     const dx = Math.cos(heading),
       dz = -Math.sin(heading);
-    for (let s = 0; s <= lane; s += 0.5)
+    for (let s = 0; s <= clearance; s += 0.5)
       for (const side of [-1, 0, 1]) if (depth(x + dx * s - dz * side, z + dz * s + dx * side) < 0.6) return false;
     return true;
   };

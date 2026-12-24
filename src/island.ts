@@ -23,7 +23,7 @@ import { depthTexture } from "./water";
 
 export function buildIsland(
   { seed, model, density, designs = designsFor(seed) }: GenerateOptions,
-  kind: IslandKind = "tropical",
+  kind: IslandKind,
 ): Generated {
   const bounds = { x: 0, z: 0, width: 76 * density, depth: 56 * density };
   const depthExtent = 128 * density;
