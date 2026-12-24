@@ -136,6 +136,8 @@ if (!context) {
   const home = new THREE.Spherical(0);
   const orbit = new OrbitControls<THREE.Camera>(camera, canvas);
   orbit.enableZoom = orbit.enablePan = false;
+  // Two fingers pan and zoom instead of rotating.
+  orbit.touches.TWO = null;
   let started = 0;
   let frame = 0;
   let cameraMoved = false;
@@ -271,28 +273,47 @@ if (!context) {
     },
     { passive: false },
   );
-  // Two fingers pinch to zoom. The orbit controls ignore a second touch
-  // because their own zoom and pan are off.
+  // Two fingers pinch to zoom and swipe to pan, keeping the point of the
+  // image between them there as they move.
   const touches = new Map<number, { x: number; y: number }>();
-  let pinch: { distance: number; zoom: number } | undefined;
-  function touchSpread() {
+  let gesture: { distance: number; zoom: number; x: number; y: number } | undefined;
+  // The distance between two touches, and how far their midpoint lies from
+  // the canvas centre, in half-frames.
+  function touchPair() {
     const [a, b] = [...touches.values()];
-    return Math.hypot(a.x - b.x, a.y - b.y);
+    const { left, top, width, height } = canvas.getBoundingClientRect();
+    return {
+      distance: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)),
+      x: (a.x + b.x - 2 * left) / width - 1,
+      y: 1 - (a.y + b.y - 2 * top) / height,
+    };
+  }
+  function startGesture() {
+    gesture = undefined;
+    if (touches.size !== 2) return;
+    const { distance, x, y } = touchPair();
+    gesture = { distance, zoom, x: pan.x + x / camera.zoom, y: pan.y + y / camera.zoom };
   }
   canvas.addEventListener("pointerdown", event => {
     if (event.pointerType !== "touch") return;
     touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    if (touches.size === 2) pinch = { distance: touchSpread(), zoom };
+    startGesture();
   });
   canvas.addEventListener("pointermove", event => {
     if (!touches.has(event.pointerId)) return;
     touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    if (pinch && touches.size === 2) setZoom((pinch.zoom * touchSpread()) / pinch.distance);
+    if (!gesture) return;
+    const { distance, x, y } = touchPair();
+    zoom = THREE.MathUtils.clamp((gesture.zoom * distance) / gesture.distance, minZoom, maxZoom);
+    pan.x = gesture.x - x / (zoom * fit.zoom);
+    pan.y = gesture.y - y / (zoom * fit.zoom);
+    applyZoom();
+    redraw();
   });
   for (const type of ["pointerup", "pointercancel"]) {
     canvas.addEventListener(type, event => {
       touches.delete((event as PointerEvent).pointerId);
-      if (touches.size < 2) pinch = undefined;
+      startGesture();
     });
   }
   canvas.ondblclick = resetView;

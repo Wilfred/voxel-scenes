@@ -29,7 +29,7 @@ palms using its seed, so
 every design appears across the days. The asset library shows them all, each
 tree with its adult and sapling. Scroll or pinch over the preview, or use the
 − and + buttons, to zoom from 50% to 500%,
-and press W, A, S or D to pan. Press R, click Reset, or double-click
+and press W, A, S or D or swipe with two fingers to pan. Press R, click Reset, or double-click
 the preview to restore the opening view. Home also works when the preview has focus.
 The controls fade after a few idle seconds and return when you move. Press Space
 or Escape, or tap the preview on a touch screen, to toggle them at any time.
