@@ -1,5 +1,6 @@
+import type { Cell } from "./cells";
 import { voxel } from "./scale";
-import { weightedSite, type Field } from "./sites";
+import { weightedSite, type Field, type Search } from "./sites";
 import { assetColours, palette } from "./palette";
 import { lattice, turned, type Box } from "./voxels";
 
@@ -55,11 +56,11 @@ export function waterfowl(
   random: () => number,
   radius = 4,
   // Gulls float in a loose raft along the shore, clear of these points.
-  gulls?: { avoid: { x: number; z: number }[] },
+  gulls?: { avoid: Cell[] },
   // The height of the water surface the birds float on.
   level = 0,
 ) {
-  const placed: { x: number; z: number }[] = [];
+  const placed: Cell[] = [];
   for (let i = 0; i < (gulls ? 6 : 3); i++) {
     // Pick the first bird by habitat, then keep companions within swimming
     // distance.
@@ -125,7 +126,7 @@ export function swanPair(
   depth: Field,
   random: () => number,
   radius: number,
-  avoid: { x: number; z: number }[],
+  avoid: Cell[],
 ) {
   const site = weightedSite(
     x - radius,
@@ -161,13 +162,13 @@ export function swanPair(
 // the scene.
 export function gullsInFlight(
   box: Box,
-  bounds: { left: number; right: number; back: number; front: number },
+  bounds: Search,
   ground: Field,
   habitat: Field,
   random: () => number,
   count: number,
 ) {
-  const placed: { x: number; z: number }[] = [];
+  const placed: Cell[] = [];
   for (let i = 0; i < count; i++) {
     const site = weightedSite(
       bounds.left,

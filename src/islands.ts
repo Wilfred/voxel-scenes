@@ -1,3 +1,5 @@
+import type { Search } from "./sites";
+import type { Cell } from "./cells";
 import { tropicalGrove, type Species } from "./trees";
 
 // The outline and planting of one kind of island. Heights are in world
@@ -8,9 +10,9 @@ type IslandShape = {
   scale: number;
   height: (x: number, z: number) => number;
   // A sheltered water point, in scale units, that the cottage stairs should reach.
-  cove: { x: number; z: number };
+  cove: Cell;
   // The area to search for a cottage terrace, in world units.
-  search: { left: number; right: number; back: number; front: number };
+  search: Search;
   // An extra cost for a cottage terrace, such as distance from a headland.
   siteBias: (x: number, z: number) => number;
   // The chance of a tree in a grass or sand cell, and which kind grows there,
