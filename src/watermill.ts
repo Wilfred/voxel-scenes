@@ -15,7 +15,6 @@ export function watermill(x: number, floor: number, z: number) {
   return {
     x,
     z,
-    wheelX,
     // The cell in front of the door.
     door: { x: Math.round(x - 1), z: z + 2 },
     // The mill and the yard round its door.
@@ -56,9 +55,6 @@ export function orchard(
 ) {
   const trees = cells.filter(p => plantable(p.x, p.z));
   for (const p of trees) appleTree(at(box, p.x, elevation(p.x, p.z), p.z, random() < 0.5), blossom);
-  return {
-    trees,
-    near: (x: number, z: number, margin: number) =>
-      trees.some(p => Math.abs(x - p.x) <= 1 + margin && Math.abs(z - p.z) <= 1 + margin),
-  };
+  return (x: number, z: number, margin: number) =>
+    trees.some(p => Math.abs(x - p.x) <= 1 + margin && Math.abs(z - p.z) <= 1 + margin);
 }

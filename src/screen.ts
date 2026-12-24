@@ -4,7 +4,7 @@
 // 1080 × 2424 panel reports 412 × 924 CSS pixels, or 1081.5 × 2425.5. Panels
 // are nearly always a multiple of eight pixels a side, so take the side within
 // a CSS pixel of the estimate with the most factors of two, up to eight.
-export function devicePixels(cssPixels: number, ratio: number) {
+function devicePixels(cssPixels: number, ratio: number) {
   const estimate = cssPixels * ratio;
   if (Number.isInteger(ratio)) return Math.round(estimate);
   const twos = (side: number) => Math.min(3, 31 - Math.clz32(side & -side));

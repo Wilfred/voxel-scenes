@@ -135,7 +135,6 @@ export function buildYuletide({ seed, model, density, designs = designsFor(seed)
   // Two neighbours face the green: one in a row beside the cottage, the
   // other turned to face across it from the far side, none in front of the
   // ice, so every house shows from the camera.
-  const green = centre;
   const facings: [number, number][] = [
     [0, 1],
     [1, 0],
@@ -148,8 +147,8 @@ export function buildYuletide({ seed, model, density, designs = designsFor(seed)
     for (const forward of facings) {
       const [fx, fz] = forward;
       const cost = (x: number, z: number) => {
-        const dx = x - green.x,
-          dz = z - green.z;
+        const dx = x - centre.x,
+          dz = z - centre.z;
         // The front faces the green: from its side, or from beside the
         // cottage in a row along its back.
         if (fz ? Math.abs(z - cabinZ) > 3 || Math.abs(dx) < 5 : fx * dx > -Math.abs(dz) || Math.abs(dz) > 5)
@@ -177,10 +176,10 @@ export function buildYuletide({ seed, model, density, designs = designsFor(seed)
         );
       };
       const site = findSite(
-        green.x - 14,
-        green.x + 14,
-        green.z - 12,
-        Math.max(green.z + 2, Math.round(pond.z)),
+        centre.x - 14,
+        centre.x + 14,
+        centre.z - 12,
+        Math.max(centre.z + 2, Math.round(pond.z)),
         1,
         cost,
       );
@@ -373,7 +372,7 @@ export function buildYuletide({ seed, model, density, designs = designsFor(seed)
     // whole unit or more, the snow caps bare rock.
     const steep = !trodden && slope >= 1;
     land.cell(x, z, h, color, { bedrock: steep ? h - 0.5 : h - 2.5 + 2 * relief(x + 76, z - 43), solid: !steep });
-    if (Math.abs(x) >= radiusX - 1 || Math.abs(z) >= radiusZ - 1 || clear.covers(x, z) || frozen(x, z)) return;
+    if (Math.abs(x) >= radiusX - 1 || Math.abs(z) >= radiusZ - 1 || clear.covers(x, z)) return;
     // Keep the banks open so the ice shows from the cottage.
     if (pondEdge(x, z) < 0.5) return;
     // Clusters of spruces stand laden with snow, more of them up the hills.
@@ -394,8 +393,7 @@ export function buildYuletide({ seed, model, density, designs = designsFor(seed)
 
 // A flying sleigh catches the scene's haze, a share of the way to the
 // fog colour, so it reads as out in the misty air above the dell.
-function flying(mesh: THREE.Mesh, mist = 0.3) {
-  mesh.castShadow = mesh.receiveShadow = true;
+function flying(mesh: THREE.Mesh, mist: number) {
   if (!mist) return mesh;
   for (const material of [mesh.material].flat()) {
     const compile = material.onBeforeCompile;

@@ -165,7 +165,7 @@ export function gullsInFlight(
   ground: Field,
   habitat: Field,
   random: () => number,
-  count = 2,
+  count: number,
 ) {
   const placed: { x: number; z: number }[] = [];
   for (let i = 0; i < count; i++) {

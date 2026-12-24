@@ -158,7 +158,7 @@ export function cottageDoor(design: number) {
   return 0;
 }
 
-export function buildCottage(box: Box, design = 0) {
+export function buildCottage(box: Box, design: number) {
   const house = houses[design];
   const { walling, covering } = house;
   const block = voxelBlocks(box);
@@ -199,7 +199,7 @@ export function buildCottage(box: Box, design = 0) {
 
 type Clearings = ReturnType<typeof clearings>;
 
-export type Cottage = Cell & {
+type Cottage = Cell & {
   // The cell in front of the door, where paths start, and the floor height there.
   door: Cell;
   // The direction the front faces.

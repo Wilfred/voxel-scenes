@@ -39,7 +39,7 @@ export function cachedLattice(field: Field, radius: number): Field {
 export type Bounds = { x: number; z: number; width: number; depth: number };
 
 // The cells from -halfX to halfX and -halfZ to halfZ.
-export const boundsAround = (halfX: number, halfZ: number): Bounds => ({
+const boundsAround = (halfX: number, halfZ: number): Bounds => ({
   x: 0,
   z: 0,
   width: 2 * halfX + 1,
@@ -56,7 +56,7 @@ export function sceneExtent(density: number, model: boolean, reach: number, [hal
     radiusZ = model ? Math.round(halfZ * density) : radius;
   return { radius, radiusX, radiusZ, bounds: boundsAround(radiusX, radiusZ) };
 }
-export type Extent = ReturnType<typeof sceneExtent>;
+type Extent = ReturnType<typeof sceneExtent>;
 
 // Visit each cell of the extent with two draws from `random`, a chance and a
 // sapling draw. Every cell of the vista takes its draws, inside a model or
@@ -85,7 +85,7 @@ export function insideBounds({ x, z, width, depth }: Bounds, px: number, pz: num
 
 // Whether a cell lies on the outer ring of the bounds, where a rectangular
 // model shows its cut faces.
-export function onBoundsRim({ x, z, width, depth }: Bounds, px: number, pz: number) {
+function onBoundsRim({ x, z, width, depth }: Bounds, px: number, pz: number) {
   const left = x - width / 2,
     back = z - depth / 2;
   return px - 0.5 === left || px + 0.5 === left + width || pz - 0.5 === back || pz + 0.5 === back + depth;

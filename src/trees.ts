@@ -53,7 +53,7 @@ type Part = {
   height: number;
   depth: number;
   // Dead fronds hang as a pale skirt below a fan palm's head.
-  part: "trunk" | "leaf" | "tip" | "fruit" | "dead";
+  part: "trunk" | "leaf" | "fruit" | "dead";
   round?: boolean;
 };
 
@@ -67,8 +67,7 @@ function frond(parts: Part[], top: [number, number], y: number, dx: number, dz: 
     const bottom = y - Math.max(drop, fall[i + 1] ?? drop);
     const upper = y + 1 - drop;
     const cell = { y: (upper + bottom) / 2, width: 1, height: upper - bottom, depth: 1 };
-    const part = i === fall.length - 1 ? "tip" : "leaf";
-    parts.push({ x: top[0] + dx * step, z: top[1] + dz * step, ...cell, part });
+    parts.push({ x: top[0] + dx * step, z: top[1] + dz * step, ...cell, part: "leaf" });
     // Diagonal fronds fill the inside corner of each step so they read as
     // one leaf rather than a dotted line.
     if (dx && dz) parts.push({ x: top[0] + dx * step, z: top[1] + dz * (step - 1), ...cell, part: "leaf" });
@@ -94,7 +93,7 @@ function palmTrunk(parts: Part[], height: number, lean: number[]): [number, numb
 // axes and `short` ones along the diagonals, each listing its drop per step.
 function palmCrown(parts: Part[], top: [number, number], y: number, long: number[], short: number[]) {
   parts.push({ x: top[0], y: y + 0.5, z: top[1], width: 3, height: 1, depth: 3, part: "leaf" });
-  parts.push({ x: top[0], y: y + 1.5, z: top[1], width: 1, height: 1, depth: 1, part: "tip" });
+  parts.push({ x: top[0], y: y + 1.5, z: top[1], width: 1, height: 1, depth: 1, part: "leaf" });
   for (const [dx, dz] of cardinal) frond(parts, top, y, dx, dz, long);
   for (const [dx, dz] of diagonal) frond(parts, top, y, dx, dz, short);
 }
@@ -125,7 +124,7 @@ function fan(parts: Part[], y: number, dx: number, dz: number, fall: number[]) {
       width: 1,
       height: 1,
       depth: 1,
-      part: "tip",
+      part: "leaf",
     });
 }
 
@@ -143,7 +142,7 @@ function bananaLeaves(parts: Part[], y: number, length: number) {
         width: dx ? 1 : 2,
         height: 1,
         depth: dz ? 1 : 2,
-        part: i === length ? "tip" : "leaf",
+        part: "leaf",
       });
     }
   }
@@ -172,7 +171,7 @@ const freeForms: Record<"palm" | "tropical" | "shrub", (Builder | [Profile, Prof
       const height = sapling ? 3 : 12;
       const shaft = sapling ? 2 : 3;
       palmTrunk(parts, height, []);
-      parts.push({ x: 0, y: height + shaft / 2, z: 0, width: 1, height: shaft, depth: 1, part: "tip" });
+      parts.push({ x: 0, y: height + shaft / 2, z: 0, width: 1, height: shaft, depth: 1, part: "leaf" });
       const crown = height + shaft;
       palmCrown(parts, [0, 0], crown, sapling ? [-2, -1, 0] : [-3, -2, -1, 0, 1, 2], sapling ? [-1, 0] : [-2, -1, 0, 1, 2]);
       return parts;
@@ -185,7 +184,7 @@ const freeForms: Record<"palm" | "tropical" | "shrub", (Builder | [Profile, Prof
       parts.push({ x: 0, y: height / 2, z: 0, width: 1, height, depth: 1, part: "trunk" });
       if (!sapling) parts.push({ x: 0, y: height - 2, z: 0, width: 3, height: 4, depth: 3, part: "dead" });
       parts.push({ x: 0, y: height + 1, z: 0, width: 3, height: 2, depth: 3, part: "leaf" });
-      parts.push({ x: 0, y: height + 2.5, z: 0, width: 1, height: 1, depth: 1, part: "tip" });
+      parts.push({ x: 0, y: height + 2.5, z: 0, width: 1, height: 1, depth: 1, part: "leaf" });
       if (sapling) {
         for (const [dx, dz] of cardinal) fan(parts, height + 1, dx, dz, [-1]);
         return parts;
@@ -206,7 +205,7 @@ const freeForms: Record<"palm" | "tropical" | "shrub", (Builder | [Profile, Prof
       const parts: Part[] = [];
       const height = sapling ? 2 : 4;
       parts.push({ x: 0, y: height / 2, z: 0, width: 1, height, depth: 1, part: "leaf" });
-      parts.push({ x: 0, y: height + 1, z: 0, width: 1, height: 2, depth: 1, part: "tip" });
+      parts.push({ x: 0, y: height + 1, z: 0, width: 1, height: 2, depth: 1, part: "leaf" });
       bananaLeaves(parts, height, sapling ? 2 : 4);
       if (!sapling) parts.push({ x: 1, y: height - 1, z: 0, width: 1, height: 2, depth: 1, part: "fruit" });
       return parts;
@@ -450,43 +449,35 @@ export function treePlanter(box: Box, designs: Designs, seed = 0, snow = false) 
   };
 }
 
+const lush: Record<Part["part"], number> = {
+  trunk: palette.wood,
+  leaf: palette.green,
+  fruit: palette.yellow,
+  dead: palette.tan,
+};
+
 const colours: Record<Species, Record<Part["part"], number>> = {
   pine: {
     trunk: palette.wood,
     leaf: palette.darkGreen,
-    tip: palette.darkGreen,
     fruit: palette.wood,
     dead: palette.tan,
   },
   broadleaf: {
     trunk: palette.wood,
     leaf: palette.green,
-    tip: palette.green,
     fruit: palette.wood,
     dead: palette.tan,
   },
   palm: {
     trunk: palette.wood,
     leaf: palette.lightGreen,
-    tip: palette.lightGreen,
     fruit: assetColours.harvest.coconut,
     dead: palette.tan,
   },
-  tropical: {
-    trunk: palette.wood,
-    leaf: palette.green,
-    tip: palette.green,
-    fruit: palette.yellow,
-    dead: palette.tan,
-  },
-  // Shrubs share the broadleaves' greens; gorse is darker, below.
-  shrub: {
-    trunk: palette.wood,
-    leaf: palette.green,
-    tip: palette.green,
-    fruit: palette.yellow,
-    dead: palette.tan,
-  },
+  tropical: lush,
+  // The planter gives gorse the darker pine greens.
+  shrub: lush,
 };
 
 // Stack a profile's tiers from the ground, or draw a free-form model.
@@ -501,7 +492,7 @@ function stack(model: Profile, crowded: boolean, round = true): Part[] {
   let base = 0;
   return model.map(([width, layers, depth], i) => {
     const top = i === model.length - 1;
-    const part = i === 0 || (!top && width === 1 && depth === 1) ? "trunk" : top ? "tip" : "leaf";
+    const part = i === 0 || (!top && width === 1 && depth === 1) ? "trunk" : "leaf";
     const height = layers + (i === 0 && crowded ? 2 : 0);
     const bottom = base;
     base += height;
