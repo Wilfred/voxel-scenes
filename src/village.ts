@@ -112,7 +112,7 @@ const reindeer: Model = (box, glow = box) => {
   lattice(glow, voxel / 4)(6, 14, -1, 8, 16, 1, a.mark.red);
 };
 
-// A sleigh facing +x behind a team of two reindeer in single file, flying
+// A sleigh facing +x behind a team of three reindeer in single file, flying
 // with daylight under the runners. Santa holds the reins, with a sack of
 // gifts behind his seat. Only the leader's nose goes to the glow mesh.
 export const flyingSleigh: Model = (box, glow = box) => {
@@ -141,7 +141,7 @@ export const flyingSleigh: Model = (box, glow = box) => {
   // one behind, legs outstretched.
   let hitch = -6;
   let lift = 0;
-  for (const x of [4, 18]) {
+  for (const x of [4, 18, 32]) {
     lift++;
     stag(at(box, x * step, lift * step, 0), true, true);
     for (const z of [-1.5, 1]) {
@@ -150,7 +150,7 @@ export const flyingSleigh: Model = (box, glow = box) => {
     }
     hitch = x + 1;
   }
-  lattice(glow, step)(21, 7 + lift, -0.5, 22, 8 + lift, 0.5, p.red);
+  lattice(glow, step)(hitch + 2, 7 + lift, -0.5, hitch + 3, 8 + lift, 0.5, p.red);
 };
 // Santa seated on half-voxel cells, facing +x with his seat at the origin: a
 // red coat trimmed in white, a full white beard, and a red cap that flops
