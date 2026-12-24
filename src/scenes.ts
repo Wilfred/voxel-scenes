@@ -9,7 +9,7 @@ import type { GenerateOptions, Generated } from "./landscape";
 import { buildMillpond } from "./millpond";
 import { palette } from "./palette";
 import { buildWoods } from "./woods";
-import { buildYuletide } from "./yuletide";
+import { buildYuletide, yuletideFraming } from "./yuletide";
 
 // How the opening view frames a generated landscape.
 export type Framing = {
@@ -165,10 +165,9 @@ export const scenes: Record<string, Scene> = {
       // sky above the crags.
       thirds: false,
       focusRadius: 22,
-      pitch: 24,
+      ...yuletideFraming,
       focusDrop: 0.55,
       modelTarget: new THREE.Vector3(-1, 3, 0),
-      modelHeight: 26,
     }),
     waterPlane: false,
     coastal: false,

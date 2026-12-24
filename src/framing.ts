@@ -3,6 +3,11 @@ import type { Cell } from "./cells";
 import { blockBounds, blockStride } from "./surface";
 import type { VoxelMesh } from "./voxels";
 
+// The vista camera stands back from its focus in proportion to the scene's
+// model frame and the voxel density, so a denser landscape shows more land
+// at the same apparent size.
+export const vistaReach = (modelHeight: number, density: number) => 3.1 * modelHeight * density;
+
 // The opening camera stands off the focus to the front and side of the
 // facade, an azimuth from +z.
 export function openingOffset(facade: number, rise: number) {

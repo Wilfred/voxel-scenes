@@ -9,7 +9,7 @@ import { createWater, emptySwell, swellMap, type Swell } from "./water";
 import { createSmoke } from "./smoke";
 import { createSky } from "./sky";
 import { screenSize } from "./screen";
-import { framingPoints, openingOffset, zoomToFit } from "./framing";
+import { framingPoints, openingOffset, vistaReach, zoomToFit } from "./framing";
 import { clearView } from "./sightline";
 import type { Generated } from "./landscape";
 import { scenes, type Framing, type Scene } from "./scenes";
@@ -20,10 +20,7 @@ const toolbox = document.querySelector<HTMLElement>(".toolbox")!;
 const context = canvas.getContext("webgl2", { antialias: true });
 const params = new URLSearchParams(location.search);
 
-// The vista camera stands back from its focus in proportion to the scene's
-// model frame and the voxel density, so a denser landscape shows more land
-// at the same apparent size. It uses the model's viewing direction through a narrow lens.
-const vistaDistance = 3.1;
+// The vista's vertical field of view, in degrees.
 const vistaFov = 36;
 // The highest the horizon may sit in a vista, in clip space. Distant land
 // reaches a little below it, leaving the sky about a fifth of the frame.
@@ -334,7 +331,7 @@ if (!context) {
   // How far the vista camera stands from its target.
   function distance() {
     const scale = framing.value === "close" ? closeup.distance : 1;
-    return scale * vistaDistance * (landscape?.framing.modelHeight ?? 26) * density;
+    return scale * vistaReach(landscape?.framing.modelHeight ?? 26, density);
   }
   function applyLighting() {
     const { key, label } = daylight[lightSlider.valueAsNumber];
