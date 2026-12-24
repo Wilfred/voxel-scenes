@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { dinghyOffshore, mooredBoat } from "./boats";
 import { snowOnRoofs } from "./building";
-import { besideAny, cardinal, cellKey } from "./cells";
+import { besideAny, cardinal, cellKey, type Cell } from "./cells";
 import { buildCottage, cottageDoor } from "./cottage";
 import { designsFor } from "./designs";
 import { cameraSide, towardCamera as cameraDirection } from "./framing";
@@ -58,7 +58,7 @@ export function buildIsland(
 
   // Survey water cells touching dry land. Ranking the nearest one for each
   // shelf lets the house face a short, visible route into the sheltered cove.
-  const shoreline: { x: number; z: number }[] = [];
+  const shoreline: Cell[] = [];
   for (let z = -Math.ceil(30 * density); z <= 30 * density; z += unit) {
     for (let x = -Math.ceil(40 * density); x <= 40 * density; x += unit) {
       if (naturalHeight(x, z) >= 0) continue;
@@ -72,7 +72,7 @@ export function buildIsland(
   const navigable = (x: number, z: number) =>
     Math.abs(x) <= surveyX && Math.abs(z) <= surveyZ && naturalHeight(x, z) <= -2 * unit;
   const seaward = new Set<string>();
-  const flood: { x: number; z: number }[] = [];
+  const flood: Cell[] = [];
   for (let x = -surveyX; x <= surveyX; x += unit) for (const z of [-surveyZ, surveyZ]) flood.push({ x, z });
   for (let z = -surveyZ; z <= surveyZ; z += unit) for (const x of [-surveyX, surveyX]) flood.push({ x, z });
   while (flood.length) {
@@ -104,7 +104,7 @@ export function buildIsland(
   }
   // The stairs leave the front of the house and step toward the shore,
   // along whichever axis has further to go.
-  function stairRoute(houseX: number, houseZ: number, shore: { x: number; z: number }) {
+  function stairRoute(houseX: number, houseZ: number, shore: Cell) {
     const dx = shore.x - houseX,
       dz = shore.z - houseZ;
     const forwardX = Math.abs(dx) > Math.abs(dz) ? Math.sign(dx) : 0;
@@ -209,7 +209,7 @@ export function buildIsland(
 
   // Follow a walkable contour inland from the shore stairs before looking
   // for a loft site. The selected approach becomes the path to its door.
-  type Approach = { x: number; z: number; approach: { x: number; z: number }[] };
+  type Approach = Cell & { approach: Cell[] };
   const approaches: Approach[] = route.map(p => ({ ...p, approach: [] }));
   const surveyed = new Set(stairs);
   for (let i = 0; density >= 1.5 && i < approaches.length; i++) {
@@ -399,7 +399,7 @@ export function buildIsland(
   // Sea ice drifts in floes across the open water, clear of the land and
   // the landing. Each floe is a ragged disc of whole terrain cells.
   const floes = new Set<string>();
-  const floeCells: { x: number; z: number }[] = [];
+  const floeCells: Cell[] = [];
   if (shape.polar) {
     const ice = terrainLayer();
     const spanX = model ? bounds.width / 2 - 1 : 48 * density,
@@ -410,7 +410,7 @@ export function buildIsland(
       const cz = Math.round(((random() * 2 - 1) * spanZ) / unit) * unit;
       const radius = 0.75 + random() * random() * 2.5;
       const turn = random() * Math.PI * 2;
-      const cells: { x: number; z: number }[] = [];
+      const cells: Cell[] = [];
       // Keep the cells on the terrain lattice so `onFloe` finds them.
       const span = Math.ceil(radius / unit) * unit;
       for (let z = cz - span; z <= cz + span; z += unit)
@@ -419,7 +419,7 @@ export function buildIsland(
           const edge = radius * (1 + 0.2 * Math.sin(3 * angle + turn) + 0.12 * Math.cos(5 * angle - turn));
           if (Math.hypot(x - cx, z - cz) <= edge) cells.push({ x, z });
         }
-      const clear = ({ x, z }: { x: number; z: number }) =>
+      const clear = ({ x, z }: Cell) =>
         Math.abs(x) <= spanX &&
         Math.abs(z) <= spanZ &&
         [-1, 0, 1].every(i =>
@@ -447,7 +447,7 @@ export function buildIsland(
   const facingCamera = cameraSide(facadeAngle, { x: 0, z: 0 }, 0.2);
   // Gulls float in the shallows along a stretch of shore away from the
   // cottage and its landing.
-  const resting = reservoir<{ x: number; z: number }>(wildlife);
+  const resting = reservoir<Cell>(wildlife);
   for (const cell of shoreline)
     resting.offer(
       cell,

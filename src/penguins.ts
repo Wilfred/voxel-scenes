@@ -1,5 +1,6 @@
+import type { Cell } from "./cells";
 import { voxel } from "./scale";
-import { weightedSite, type Field } from "./sites";
+import { weightedSite, type Field, type Search } from "./sites";
 import { assetColours } from "./palette";
 import type { Box } from "./voxels";
 
@@ -53,7 +54,7 @@ export function addPenguin(box: Box, x: number, y: number, z: number, heading = 
 // it, each with room for its silhouette, and face roughly the same way.
 export function penguinColony(
   box: Box,
-  area: { left: number; right: number; back: number; front: number },
+  area: Search,
   habitat: Field,
   standing: Field,
   random: () => number,
@@ -61,7 +62,7 @@ export function penguinColony(
   // The colony's general facing, turned a little for each bird.
   facing: number,
 ) {
-  const placed: { x: number; z: number }[] = [];
+  const placed: Cell[] = [];
   const heading = facing + (random() - 0.5) * 1.2;
   for (let i = 0; i < count; i++) {
     const centre = placed[0];

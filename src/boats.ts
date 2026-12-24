@@ -1,5 +1,6 @@
+import type { Cell } from "./cells";
 import { voxel } from "./scale";
-import { weightedSite, type Field } from "./sites";
+import { weightedSite, type Field, type Search } from "./sites";
 import { assetColours, palette } from "./palette";
 import { lattice, turned, type Box } from "./voxels";
 
@@ -77,7 +78,7 @@ const draught = -0.0625;
 // lying out across the water. It takes the first berth with open water under
 // the whole hull and a margin round it. `landing` is the middle of the deck
 // and `along` its direction, out from the shore.
-export function mooredBoat(box: Box, landing: { x: number; z: number }, along: [number, number], depth: Field) {
+export function mooredBoat(box: Box, landing: Cell, along: [number, number], depth: Field) {
   const [dx, dz] = along;
   // The deck reaches 0.75 either side of its middle and 0.5 to each side.
   // The bow reaches 0.75 ahead of the hull's centre, with a hand's breadth
@@ -110,7 +111,7 @@ export function mooredBoat(box: Box, landing: { x: number; z: number }, along: [
 // stays at least `clearance` away all round.
 export function dinghyOffshore(
   box: Box,
-  bounds: { left: number; right: number; back: number; front: number },
+  bounds: Search,
   depth: Field,
   random: () => number,
   avoid: { x: number; z: number; radius: number }[],

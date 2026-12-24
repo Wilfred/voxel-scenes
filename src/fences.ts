@@ -1,4 +1,4 @@
-import { cellKey } from "./cells";
+import { cellKey, type Cell } from "./cells";
 import { palette } from "./palette";
 import { voxel } from "./scale";
 import { findSite, footprintRange, type Field, type Search } from "./sites";
@@ -48,14 +48,7 @@ export function fenceBuilder(box: Box, elevation: Field) {
 
 // Fence a square field reaching `half` cells either side of its centre in
 // two-cell bays, and hang the gate in the bay nearest the track.
-function fencedField(
-  box: Box,
-  floor: number,
-  elevation: Field,
-  centre: { x: number; z: number },
-  half: number,
-  track: { x: number; z: number }[],
-) {
+function fencedField(box: Box, floor: number, elevation: Field, centre: Cell, half: number, track: Cell[]) {
   const { x, z } = centre;
   const corners: [number, number][] = [];
   for (let i = -half; i < half; i += 2) corners.push([i, -half]);
@@ -96,9 +89,9 @@ function stockedField(
   box: Box,
   floor: number,
   elevation: Field,
-  centre: { x: number; z: number },
+  centre: Cell,
   half: number,
-  track: { x: number; z: number }[],
+  track: Cell[],
   stock: Stock,
   seed: number,
 ) {
@@ -131,9 +124,9 @@ type Enclosure = { x: number; z: number; half: number; floor: number };
 export function farmland(
   box: Box,
   elevation: Field,
-  track: { x: number; z: number }[],
+  track: Cell[],
   seed: number,
-  anchors: { x: number; z: number }[],
+  anchors: Cell[],
   blocked: (x: number, z: number, h: number) => boolean,
   spacing: number,
   weights: { maxRise: number; rise: number; target: number; anchor: number },
@@ -144,8 +137,8 @@ export function farmland(
   // The turf, fence posts and livestock all stand on the same terrace.
   const height = (x: number, z: number) =>
     fields.find(f => Math.abs(x - f.x) <= f.half && Math.abs(z - f.z) <= f.half)?.floor;
-  function field(search: Search, half: number, target: { x: number; z: number }, stock: Stock) {
-    const rejected: { x: number; z: number }[] = [];
+  function field(search: Search, half: number, target: Cell, stock: Stock) {
+    const rejected: Cell[] = [];
     for (let attempt = 0; attempt < 4; attempt++) {
       const site = findSite(search.left, search.right, search.back, search.front, 1, (x, z) => {
         if (rejected.some(r => Math.hypot(x - r.x, z - r.z) < 2)) return Infinity;

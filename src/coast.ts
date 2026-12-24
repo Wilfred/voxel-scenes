@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { Cell } from "./cells";
 import { dinghyOffshore, mooredBoat } from "./boats";
 import { clearings } from "./clearings";
 import { placeCottage } from "./cottage";
@@ -355,7 +356,7 @@ export function buildCoast({
     2,
     { maxRise: 1, rise: 6, target: 0.3, anchor: 0.2 },
   );
-  const paddock = (near: { x: number; z: number }, reach: number, half: number, stock: Stock) =>
+  const paddock = (near: Cell, reach: number, half: number, stock: Stock) =>
     fields.field(
       { left: near.x - reach, right: near.x + reach, back: near.z - reach, front: near.z + reach },
       half,
@@ -411,7 +412,7 @@ export function buildCoast({
   const home = { x: cabinX, z: cabinZ };
   const awayFromBuildings = (x: number, z: number, distance: number) =>
     settled.every(b => Math.hypot(x - b.x, z - b.z) > distance);
-  const beachfront = reservoir<{ x: number; z: number }>(wildlife);
+  const beachfront = reservoir<Cell>(wildlife);
   for (let x = -radiusX + 4; x <= radiusX - 4; x++) {
     const z = Math.round(coastZ(x)) + 2;
     const open =

@@ -1,3 +1,4 @@
+import type { Cell } from "./cells";
 import { voxel } from "./scale";
 import { findSite, type Field } from "./sites";
 import { palette } from "./palette";
@@ -71,8 +72,6 @@ export function footbridge(box: Box, west: number, east: number, bridgeZ: number
   }
   return deck;
 }
-
-type Cell = { x: number; z: number };
 
 // Stairs from a cottage's foundation down `route` to the shore, which fall
 // `risers` terrain layers of half a unit. Each cell is a whole stone block
