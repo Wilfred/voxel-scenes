@@ -1,6 +1,7 @@
 import { voxel } from "./scale";
 import { findSite, type Field } from "./sites";
 import { palette } from "./palette";
+import type { Route } from "./landscape";
 import type { Box } from "./voxels";
 
 // Stagger successive rows so each log rests between the two below it.
@@ -75,18 +76,17 @@ export function footbridge(box: Box, west: number, east: number, bridgeZ: number
 type Cell = { x: number; z: number };
 
 // Stairs from a cottage's foundation down `route` to the shore, which fall
-// `risers` terrain layers of half a unit. Each cell is a whole stone block
+// half a unit, one terrain layer, at a time. Each cell is a whole stone block
 // under a timber tread. A cell that drops a layer carries a timber step a
 // voxel high and a voxel deep on the side nearer the previous cell, so the
 // flight keeps the shared voxel.
-export function shoreStairs(box: Box, route: Cell[], foundationTop: number, risers: number) {
+export function shoreStairs(box: Box, route: Route) {
   const unit = 0.5;
-  const tops = route.map((_, i) => foundationTop - unit * Math.floor((i * risers) / (route.length - 1)));
   route.forEach((p, i) => {
-    const top = tops[i];
+    const top = p.y;
     box(p.x, (top - voxel - unit) / 2, p.z, unit, top - voxel + unit, unit, palette.stone);
     box(p.x, top - voxel / 2, p.z, unit, voxel, unit, palette.wood);
-    if (!i || tops[i - 1] === top) return;
+    if (!i || route[i - 1].y === top) return;
     const previous = route[i - 1];
     const dx = Math.sign(previous.x - p.x),
       dz = Math.sign(previous.z - p.z);
@@ -100,6 +100,12 @@ export function shoreStairs(box: Box, route: Cell[], foundationTop: number, rise
       palette.wood,
     );
   });
+}
+
+// The treads of stairs from a foundation down `route`, falling `risers`
+// terrain layers of half a unit.
+export function stairTreads(route: Cell[], foundationTop: number, risers: number): Route {
+  return route.map((p, i) => ({ ...p, y: foundationTop - 0.5 * Math.floor((i * risers) / (route.length - 1)) }));
 }
 
 export function pier(box: Box, end: Cell, pierX: number, pierZ: number, naturalHeight: Field) {

@@ -13,7 +13,7 @@ import { boats } from "./boats";
 import { adobe } from "./desert";
 import { lightScene } from "./lighting";
 import { skyColours, palette } from "./palette";
-import { firewood, footbridge, pier, shoreStairs, waypost } from "./trail-details";
+import { firewood, footbridge, pier, shoreStairs, stairTreads, waypost } from "./trail-details";
 import { lighthouse } from "./lighthouse";
 import { treeStudy, type Species } from "./trees";
 import { voxelBatch, type Box } from "./voxels";
@@ -249,9 +249,11 @@ function library(renderer: THREE.WebGLRenderer) {
       draw: box =>
         shoreStairs(
           box,
-          [0, 0.5, 1, 1.5].map(x => ({ x, z: 0 })),
-          2,
-          3,
+          stairTreads(
+            [0, 0.5, 1, 1.5].map(x => ({ x, z: 0 })),
+            2,
+            3,
+          ),
         ),
     },
     { name: "Waypost", draw: box => waypost(box, 0, 0, 0) },

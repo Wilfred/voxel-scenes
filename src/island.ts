@@ -15,7 +15,7 @@ import { harbourRandom, seededRandom, wildlifeRandom } from "./random";
 import { findSite, reservoir } from "./sites";
 import { weatheredLand } from "./erosion";
 import { cachedLattice, groundColumns, terrainField } from "./terrain";
-import { pier, shoreStairs } from "./trail-details";
+import { pier, shoreStairs, stairTreads } from "./trail-details";
 import { treePlanter } from "./trees";
 import { voxel } from "./scale";
 import { facing, voxelBatch } from "./voxels";
@@ -172,6 +172,7 @@ export function buildIsland(
     z += forwardZ * unit;
     route.push({ x, z });
   }
+  const treads = stairTreads(route, foundationTop, risers);
   const stairs = new Set(route.map(p => cellKey(p.x, p.z)));
   const onStairs = (x: number, z: number) => stairs.has(cellKey(x, z));
   const nearSteps = (x: number, z: number, margin: number) =>
@@ -215,9 +216,7 @@ export function buildIsland(
   for (let i = 0; density >= 1.5 && i < approaches.length; i++) {
     const p = approaches[i];
     if (p.approach.length >= 28) continue;
-    const top = p.approach.length
-      ? height(p.x, p.z) + unit
-      : foundationTop - unit * Math.floor((i * risers) / (route.length - 1));
+    const top = p.approach.length ? height(p.x, p.z) + unit : treads[i].y;
     for (const [dx, dz] of cardinal) {
       const x = p.x + dx * unit,
         z = p.z + dz * unit,
@@ -326,7 +325,7 @@ export function buildIsland(
     foundationTop + outlet.y,
     centreZ + outlet.x * sideZ + outlet.z * forwardZ,
   );
-  shoreStairs(box, route, foundationTop, risers);
+  shoreStairs(box, treads);
   const end = route[route.length - 1];
   // Prefer a straight pier, provided its entire deck is over open water.
   const previous = route[route.length - 2];
@@ -591,14 +590,10 @@ export function buildIsland(
     }
   }
   const mesh = buildMesh();
-  const steps = route.map((p, i) => ({
-    ...p,
-    y: foundationTop - unit * Math.floor((i * risers) / (route.length - 1)),
-  }));
   return {
     mesh,
     chimneys: [chimney],
-    routes: [steps],
+    routes: [treads],
     extras: [floor],
     depth,
     bounds,
