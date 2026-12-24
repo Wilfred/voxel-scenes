@@ -5,6 +5,7 @@ import { placeCottage } from "./cottage";
 import { designNames, designsFor } from "./designs";
 import { weatheredLand } from "./erosion";
 import { cellKey } from "./cells";
+import { vistaReach } from "./framing";
 import type { GenerateOptions, Generated } from "./landscape";
 import { clearings } from "./clearings";
 import { outbuildingsFor, placeOutbuildings } from "./outbuildings";
@@ -18,6 +19,11 @@ import { coverShare, standDensity, treePlanter } from "./trees";
 import { flyingSleigh, villageYard } from "./village";
 import { at, glowBatch, voxelBatch } from "./voxels";
 import { riverDepthMap } from "./water";
+
+// How far the vista looks down on the hamlet, in degrees, and the
+// half-height of the model's frame, which sets the vista's distance. The
+// sleigh is placed to suit them.
+export const yuletideFraming = { pitch: 24, modelHeight: 26 };
 
 // A hamlet in a snowbound dell at Christmas: deep snow over the fields,
 // the roofs and the firs, three houses round a ringed green with a
@@ -302,8 +308,8 @@ export function buildYuletide({ seed, model, density, designs = designsFor(seed)
     // It crosses the sky just above the skyline as the vista camera sees
     // it, a little behind the hamlet. The camera stands back from the green
     // and looks down on it, as the scene's framing sets.
-    const pitch = THREE.MathUtils.degToRad(24);
-    const reach = 3.1 * 26 * density;
+    const pitch = THREE.MathUtils.degToRad(yuletideFraming.pitch);
+    const reach = vistaReach(yuletideFraming.modelHeight, density);
     const camera = new THREE.Vector3(0, Math.sin(pitch), Math.cos(pitch)).multiplyScalar(reach);
     camera.add(new THREE.Vector3(centre.x, centreHeight, centre.z));
     const [sin, cos] = [Math.sin(pitch), Math.cos(pitch)];
