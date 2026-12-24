@@ -118,7 +118,6 @@ if (!context) {
   const lightValue = document.querySelector("#light-value")!;
   let clearRays: (() => void) | undefined;
   sun.castShadow = true;
-  sun.shadow.normalBias = 0.035;
   const today = new Date();
   let seed = dailySeed(today);
   const requestedSeason = params.get("season");
@@ -369,12 +368,12 @@ if (!context) {
     fitShadow(light);
     renderer.shadowMap.needsUpdate = true;
   }
-  // Cover the land the camera sees clearly, at about ten shadow texels per
+  // Cover the land the camera sees clearly, at about twenty shadow texels per
   // metre-sized crown block where the GPU allows.
   function fitShadow(light: THREE.Vector3) {
     const radius = camera === modelCamera ? 56 * density : 0.9 * distance();
     const size = THREE.MathUtils.clamp(
-      THREE.MathUtils.ceilPowerOfTwo((2 * radius) / 0.1),
+      THREE.MathUtils.ceilPowerOfTwo((2 * radius) / 0.05),
       2048,
       Math.min(4096, renderer.capabilities.maxTextureSize),
     );
@@ -390,6 +389,9 @@ if (!context) {
       bottom: -radius,
       far: light.length() * density + 2 * radius,
     });
+    // Look shadows up a little off each surface, as far as their blur reaches,
+    // so that lit faces don't shade themselves in stripes.
+    sun.shadow.normalBias = (1.5 * 2 * radius) / size;
     // Line the shadow map's rows and columns up with edges along x and z.
     // Edges at an angle to them are stored as steps, which scallop shadows
     // such as those under eaves. Rows run along x, and a skew stands edges
