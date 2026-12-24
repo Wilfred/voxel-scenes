@@ -11,7 +11,7 @@
     "wallpaper": "node scripts/wallpaper.ts",
     "check": "node scripts/check-scenes.ts",
     "smoke": "node scripts/smoke-test.ts",
-    "lint": "oxlint",
+    "lint": "oxlint && knip",
     "daily-wallpapers": "node scripts/daily-wallpapers.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
@@ -27,6 +27,7 @@
     "@types/node": "^22.20.5",
     "@types/three": "0.187.0",
     "culori": "^4.0.2",
+    "knip": "^6.58.0",
     "oxlint": "^1.98.0",
     "playwright-core": "^1.65.0",
     "prettier": "^3.10.1",
