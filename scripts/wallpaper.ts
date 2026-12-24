@@ -26,6 +26,7 @@ const taskName = "Voxel Scenes wallpaper";
 // Run at midnight for the new day's seed and whenever the lighting stop changes.
 const hours = [0, ...daylight.slice(0, -1).map(stop => stop.before)];
 // launchd skips calendar runs missed while a Mac sleeps, so macOS also checks this often.
+// systemd waits this long to retry a failed run, such as one before the network is up.
 const refreshSeconds = 300;
 
 type Config = { size?: string; light?: string };
@@ -213,6 +214,8 @@ Description=Voxel Scenes wallpaper
 [Service]
 Type=oneshot
 ExecStart=${quote(process.execPath)} ${quote(script)}
+Restart=on-failure
+RestartSec=${refreshSeconds}
 `,
   );
   // Persistent catches up on a run missed while the machine was off or logged out.
@@ -270,6 +273,12 @@ async function uninstall() {
       execFileSync("systemctl", ["--user", "disable", "--now", basename(timer)], { stdio: "ignore" });
     } catch {
       // The timer was not enabled.
+    }
+    try {
+      // Cancel any pending retry.
+      execFileSync("systemctl", ["--user", "stop", basename(unit)], { stdio: "ignore" });
+    } catch {
+      // The service was not loaded.
     }
     await rm(unit, { force: true });
     await rm(timer, { force: true });
