@@ -9,6 +9,11 @@ import { seededRandom } from "./random";
 type Decks = { plans: readonly string[]; features: readonly string[]; alike: readonly (readonly [string, string])[] };
 /** @public Read by scripts/check-scenes.ts through Vite, which knip cannot trace. */
 export const decks: Record<string, Decks> = {
+  crescent: {
+    plans: ["bay", "caldera", "atoll", "broken", "hook"],
+    features: ["quiet", "lighthouse", "hamlet", "regatta", "stacks"],
+    alike: [["bay", "broken"]],
+  },
   christmas: {
     plans: ["dell", "lake", "river", "peak", "clearing", "fell"],
     features: ["quiet", "market", "windmill", "village", "farm", "woodyard"],

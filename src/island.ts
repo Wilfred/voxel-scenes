@@ -18,11 +18,16 @@ import { cachedLattice, groundColumns, terrainField } from "./terrain";
 import { pier, shoreStairs, stairTreads } from "./trail-details";
 import { treePlanter } from "./trees";
 import { voxel } from "./scale";
-import { facing, voxelBatch } from "./voxels";
+import { lighthouse } from "./lighthouse";
+import { at, facing, glowBatch, voxelBatch } from "./voxels";
+import { cardsFor } from "./variety";
 import { depthTexture } from "./water";
 
+// The stone bothy, net mender's house and crofter's cottage.
+const smallHouses = [0, 2, 3];
+
 export function buildIsland(
-  { seed, model, density, designs = designsFor(seed) }: GenerateOptions,
+  { seed, model, density, designs = designsFor(seed), cards = cardsFor("crescent", seed) }: GenerateOptions,
   kind: IslandKind,
 ): Generated {
   const bounds = { x: 0, z: 0, width: 76 * density, depth: 56 * density };
@@ -34,7 +39,11 @@ export function buildIsland(
   const relief = terrainField(seed);
 
   const wildlife = wildlifeRandom(seed);
-  const shape = islandShape(kind, random, density, relief);
+  const dealt = kind === "crescent" ? cards : undefined;
+  // A house on its own is a small one, as a two-storey house or a farmhouse
+  // looks lost on a small island. Larger houses have neighbours.
+  const cottageDesign = kind === "crescent" ? smallHouses[designs.cottage % smallHouses.length] : designs.cottage;
+  const shape = islandShape(kind, random, density, relief, dealt);
   const unit = 0.5;
   // Let offshore shallows grade into the deep floor before the depth map ends.
   function outlineHeight(worldX: number, worldZ: number) {
@@ -120,38 +129,47 @@ export function buildIsland(
     return route;
   }
   const { search, cove } = shape;
-  const cottage = findSite(
-    Math.round(search.left / unit) * unit,
-    Math.round(search.right / unit) * unit,
-    Math.round(search.back / unit) * unit,
-    Math.round(search.front / unit) * unit,
-    unit,
-    (x, z) => {
-      const h = naturalHeight(x, z);
-      if (h < 2) return Infinity;
-      const shore = nearestWater(x, z);
-      const dx = shore.x - x,
-        dz = shore.z - z;
-      const corners = [-1, 1].flatMap(ox => [-0.5, 0.5].map(oz => naturalHeight(x + ox, z + oz)));
-      const shelf = Math.max(...corners) - Math.min(...corners);
-      const bayDistance = Math.hypot(shore.x / shape.scale - cove.x, shore.z / shape.scale - cove.z);
-      // The camera stands off the facade. Facing +z puts the midday sun to
-      // the front and left of the view, as in the other scenes; facing -x
-      // puts it behind the camera. The other ways look into the sun.
-      const facing = Math.abs(dx) > Math.abs(dz) ? (dx < 0 ? 4 : 30) : dz < 0 ? 30 : 0;
-      // Keep the stairs on land until they reach the landing.
-      const wet = stairRoute(x, z, shore).filter(p => naturalHeight(p.x, p.z) < 0).length - 1;
-      return (
-        shelf +
-        Math.abs(h - 2.5) +
-        bayDistance * 0.7 +
-        facing +
-        wet * 10 +
-        shape.siteBias(x, z) +
-        Math.hypot(dx, dz) * 0.25
-      );
-    },
-  )!;
+  // `away` is the cost of facing other than toward the camera.
+  const cottageSite = (area: typeof search, lowest: number, away = shape.facesFront ? Infinity : 30) =>
+    findSite(
+      Math.round(area.left / unit) * unit,
+      Math.round(area.right / unit) * unit,
+      Math.round(area.back / unit) * unit,
+      Math.round(area.front / unit) * unit,
+      unit,
+      (x, z) => {
+        const h = naturalHeight(x, z);
+        if (h < lowest) return Infinity;
+        const shore = nearestWater(x, z);
+        const dx = shore.x - x,
+          dz = shore.z - z;
+        const corners = [-1, 1].flatMap(ox => [-0.5, 0.5].map(oz => naturalHeight(x + ox, z + oz)));
+        const shelf = Math.max(...corners) - Math.min(...corners);
+        const bayDistance = Math.hypot(shore.x / shape.scale - cove.x, shore.z / shape.scale - cove.z);
+        // The camera stands off the facade. Facing +z puts the midday sun to
+        // the front and left of the view, as in the other scenes; facing -x
+        // puts it behind the camera. The other ways look into the sun.
+        const facing = Math.abs(dx) > Math.abs(dz) ? (dx < 0 && !shape.facesFront ? 4 : away) : dz < 0 ? away : 0;
+        // Keep the stairs on land until they reach the landing.
+        const wet = stairRoute(x, z, shore).filter(p => naturalHeight(p.x, p.z) < 0).length - 1;
+        return (
+          shelf +
+          Math.abs(h - 2.5) +
+          bayDistance * 0.7 +
+          facing +
+          wet * 10 +
+          shape.siteBias(x, z) +
+          Math.hypot(dx, dz) * 0.25
+        );
+      },
+    );
+  // A low island may offer no high terrace, or none on its headland.
+  const anywhere = { left: -34 * density, right: 34 * density, back: -24 * density, front: 24 * density };
+  const cottage =
+    cottageSite(search, 2) ??
+    cottageSite(anywhere, 2) ??
+    cottageSite(anywhere, unit) ??
+    cottageSite(anywhere, unit, 30)!;
   const { x: cottageX, z: cottageZ } = cottage;
   const terrace = naturalHeight(cottageX, cottageZ);
   const foundationTop = terrace + unit;
@@ -178,10 +196,13 @@ export function buildIsland(
   const nearSteps = (x: number, z: number, margin: number) =>
     route.some(p => Math.abs(x - p.x) <= margin && Math.abs(z - p.z) <= margin);
   const facadeAngle = Math.atan2(forwardX, forwardZ);
-  const doorOffset = cottageDoor(designs.cottage);
+  const doorOffset = cottageDoor(cottageDesign);
   const centreX = cottageX - sideX * doorOffset;
   const centreZ = cottageZ - sideZ * doorOffset;
+  // Ground levelled for the buildings a feature adds.
+  const pads: { x: number; z: number; halfX: number; halfZ: number; h: number }[] = [];
   function height(x: number, z: number) {
+    for (const pad of pads) if (Math.abs(x - pad.x) <= pad.halfX && Math.abs(z - pad.z) <= pad.halfZ) return pad.h;
     const across = (x - centreX) * sideX + (z - centreZ) * sideZ;
     const along = (x - centreX) * forwardX + (z - centreZ) * forwardZ;
     if (Math.abs(across) <= 1.75 && Math.abs(along) <= 1.25) return terrace;
@@ -194,6 +215,8 @@ export function buildIsland(
   // Island terrain stands on half-unit columns over a shallow floor.
   const columns = groundColumns(batch, -unit, unit);
   const seabed = terrainLayer();
+  // Turf or boards laid over sand.
+  const overSand = terrainLayer();
   // Shallows clear enough to see the bed show it as stepped voxels. Deeper
   // water hides a smooth floor beneath.
   const shelfDepth = 3.5;
@@ -208,32 +231,106 @@ export function buildIsland(
   const floorTint = (x: number, z: number, y: number) => bedColor.copy(wetSand).lerp(silt, bedDepth(x, z, y));
   const plantTree = treePlanter(box, designs, seed, shape.polar);
 
-  // Follow a walkable contour inland from the shore stairs before looking
-  // for a loft site. The selected approach becomes the path to its door.
+  // Walk inland from the shore stairs along contours, up to `limit` cells,
+  // with the way to each cell reached.
   type Approach = Cell & { approach: Cell[] };
-  const approaches: Approach[] = route.map(p => ({ ...p, approach: [] }));
-  const surveyed = new Set(stairs);
-  for (let i = 0; density >= 1.5 && i < approaches.length; i++) {
-    const p = approaches[i];
-    if (p.approach.length >= 28) continue;
-    const top = p.approach.length ? height(p.x, p.z) + unit : treads[i].y;
-    for (const [dx, dz] of cardinal) {
-      const x = p.x + dx * unit,
-        z = p.z + dz * unit,
-        key = cellKey(x, z);
-      const h = height(x, z);
-      if (
-        surveyed.has(key) ||
-        h < 0 ||
-        Math.abs(h + unit - top) > unit ||
-        (Math.abs((x - centreX) * sideX + (z - centreZ) * sideZ) < 2 &&
-          Math.abs((x - centreX) * forwardX + (z - centreZ) * forwardZ) < 1.5)
-      )
-        continue;
-      surveyed.add(key);
-      approaches.push({ x, z, approach: [...p.approach, { x, z }] });
+  function walks(limit: number) {
+    const approaches: Approach[] = route.map(p => ({ ...p, approach: [] }));
+    const surveyed = new Set(stairs);
+    for (let i = 0; limit && i < approaches.length; i++) {
+      const p = approaches[i];
+      if (p.approach.length >= limit) continue;
+      const top = p.approach.length ? height(p.x, p.z) + unit : treads[i].y;
+      for (const [dx, dz] of cardinal) {
+        const x = p.x + dx * unit,
+          z = p.z + dz * unit,
+          key = cellKey(x, z);
+        const h = height(x, z);
+        if (
+          surveyed.has(key) ||
+          h < 0 ||
+          Math.abs(h + unit - top) > unit ||
+          pads.some(pad => Math.abs(x - pad.x) <= pad.halfX && Math.abs(z - pad.z) <= pad.halfZ) ||
+          (Math.abs((x - centreX) * sideX + (z - centreZ) * sideZ) < 2 &&
+            Math.abs((x - centreX) * forwardX + (z - centreZ) * forwardZ) < 1.5)
+        )
+          continue;
+        surveyed.add(key);
+        approaches.push({ x, z, approach: [...p.approach, { x, z }] });
+      }
+    }
+    return approaches;
+  }
+
+  // Build on level, dry ground clear of the stairs and other buildings, at
+  // the cheapest site by `cost`, and level its footprint.
+  const glow = glowBatch();
+  const extraChimneys: THREE.Vector3[] = [];
+  const lanes = new Set<string>();
+  function buildSite(halfX: number, halfZ: number, spread: number, cost: (x: number, z: number, h: number) => number) {
+    const site = findSite(-36 * density, 36 * density, -26 * density, 26 * density, unit, (x, z) => {
+      const h = naturalHeight(x, z);
+      if (h < unit || Math.hypot(x - centreX, z - centreZ) < 7 || nearSteps(x, z, 4)) return Infinity;
+      if (pads.some(pad => Math.hypot(x - pad.x, z - pad.z) < spread)) return Infinity;
+      let low = h,
+        high = h;
+      for (const dx of [-halfX, 0, halfX])
+        for (const dz of [-halfZ, 0, halfZ]) {
+          const corner = naturalHeight(x + dx, z + dz);
+          low = Math.min(low, corner);
+          high = Math.max(high, corner);
+        }
+      if (low < 0 || high - low > 1.5) return Infinity;
+      for (let dx = -halfX; dx <= halfX; dx += unit)
+        for (let dz = -halfZ; dz <= halfZ; dz += unit) if (lanes.has(cellKey(x + dx, z + dz))) return Infinity;
+      return (high - h) * 4 + (h - low) * 2 + cost(x, z, h);
+    });
+    if (site) pads.push({ ...site, halfX, halfZ, h: naturalHeight(site.x, site.z) });
+    return site && { ...site, floor: naturalHeight(site.x, site.z) + unit };
+  }
+  if (dealt?.feature === "lighthouse") {
+    // On a tip of the bay toward the camera, well away from the cottage.
+    const tower = buildSite(1.5, 1.5, 0, (x, z) => -0.25 * Math.hypot(x - centreX, z - centreZ) - 0.4 * z);
+    if (tower) lighthouse(at(box, tower.x, tower.floor, tower.z), at(glow.box, tower.x, tower.floor, tower.z));
+  } else if (dealt?.feature === "hamlet") {
+    // Neighbours along the shore of the bay, facing the camera, each within
+    // a walk of the landing. One is a larger house.
+    // Cliffs can cut a landing off, and then the houses stand along the shore
+    // without a way between them.
+    let cutOff = false;
+    for (const design of [1 + 3 * (seed % 2), ...smallHouses.filter(d => d !== cottageDesign)]) {
+      const reached = new Set(walks(140).map(p => cellKey(p.x, p.z)));
+      const doorX = Math.round(cottageDoor(design) / unit) * unit;
+      const cost = (x: number, z: number, h: number) => {
+        const front = naturalHeight(x + doorX, z + 2);
+        if ((!cutOff && !reached.has(cellKey(x + doorX, z + 2))) || Math.abs(front - h) > unit) return Infinity;
+        return (
+          Math.abs(h - unit) * 2 +
+          Math.hypot(x / shape.scale - cove.x, z / shape.scale - cove.z) * 0.8 +
+          Math.hypot(x - centreX, z - centreZ) * 0.2
+        );
+      };
+      let house = buildSite(2, 1.5, 7, cost);
+      if (!house && !extraChimneys.length) {
+        cutOff = true;
+        house = buildSite(2, 1.5, 7, cost);
+      }
+      if (!house) continue;
+      const top = buildCottage(facing(box, house.x, house.floor, house.z, 0, 1), design);
+      extraChimneys.push(top.add(new THREE.Vector3(house.x, house.floor, house.z)));
+      // A boardwalk joins the door to the landing.
+      const way = walks(200).find(p => p.x === house.x + doorX && p.z === house.z + 2);
+      for (const p of way?.approach ?? []) lanes.add(cellKey(p.x, p.z));
     }
   }
+  const built = (x: number, z: number) =>
+    pads.some(
+      // Palms leave the front of each house open to the view.
+      pad => Math.abs(x - pad.x) <= pad.halfX + 1.5 && z >= pad.z - pad.halfZ - 1.5 && z <= pad.z + pad.halfZ + 6,
+    );
+
+  // The selected approach to a loft site becomes the path to its door.
+  const approaches = walks(density >= 1.5 ? 28 : 0);
   const yards = placeOutbuildings(
     box,
     // An island has little level ground, so its store waits for a denser landscape.
@@ -241,7 +338,7 @@ export function buildIsland(
     approaches,
     unit,
     (x, z) => height(x, z) + unit,
-    (x, z) => Math.hypot(x - centreX, z - centreZ) > 2.5 && !onStairs(x, z),
+    (x, z) => Math.hypot(x - centreX, z - centreZ) > 2.5 && !onStairs(x, z) && !built(x, z),
   );
   const snap = (v: number) => Math.round(v * 2) / 2;
   const floeTop = 0.25;
@@ -273,7 +370,13 @@ export function buildIsland(
       // Rock rises to a surface course of grass or snow; beaches are sand
       // all the way down.
       const path = yards.onPath(x, z);
-      if (shape.polar) {
+      const boards = lanes.has(cellKey(x, z));
+      const turfOnSand = h >= 1 && shape.sandy?.(x, z);
+      if (boards || turfOnSand) {
+        const cover = boards ? palette.wood : path ? palette.tan : grassShade(h / 8 + 0.25 * relief(x - 29, z + 47));
+        columns.solid(x, z, top - unit, h < 1 || turfOnSand ? palette.sand : palette.stone);
+        overSand(x, top - unit / 2, z, unit, unit, unit, cover);
+      } else if (shape.polar) {
         // Snow lies on level rock; cliffs and the tideline stay bare.
         const bare = h < unit || isSteep(x, z, h) || rocky(x, z);
         columns.layered(x, z, top, path ? palette.tan : bare ? palette.stone : palette.white, h);
@@ -291,6 +394,7 @@ export function buildIsland(
         if (!(shape.beachTrees && h > 0)) continue;
       }
       const density = shape.density(x, z, h);
+      if (built(x, z) || boards) continue;
       if (yards.near(x, z) || yards.onPath(x, z) || Math.hypot(x - centreX, z - centreZ) < 3.5 || random() > density)
         continue;
       const { species, design } = shape.tree(x, z, h, Math.hypot(x - centreX, z - centreZ));
@@ -319,7 +423,7 @@ export function buildIsland(
     }
   }
 
-  const outlet = buildCottage(facing(box, centreX, foundationTop, centreZ, forwardX, forwardZ), designs.cottage);
+  const outlet = buildCottage(facing(box, centreX, foundationTop, centreZ, forwardX, forwardZ), cottageDesign);
   const chimney = new THREE.Vector3(
     centreX + outlet.x * sideX + outlet.z * forwardX,
     foundationTop + outlet.y,
@@ -482,25 +586,32 @@ export function buildIsland(
     halfDepth = bounds.depth / 2 - 2;
   const frame = { left: -halfWidth, right: halfWidth, back: -halfDepth, front: halfDepth };
   // The dinghy sails clear of the cottage and landing, heading out to sea.
-  dinghyOffshore(
-    box,
-    frame,
-    sounding,
-    harbour,
-    [
-      { ...home, radius: 28 * density },
-      { ...landing, radius: 10 * density },
-      { ...raft, radius: 4 },
-      ...(moored ? [{ ...moored, radius: 4 }] : []),
-    ],
-    (x, z) => [x / Math.hypot(x, z), z / Math.hypot(x, z)],
-    // Further from the cottage spreads the scene's interest.
-    (x, z) =>
-      (shape.sailing?.(x, z) ?? 1) *
-      facingCamera(x, z) *
-      Math.min(2, Math.hypot(x - home.x, z - home.z) / (20 * density)),
-    6 * density,
-  );
+  const fleet: { x: number; z: number; radius: number }[] = [];
+  const sail = () =>
+    dinghyOffshore(
+      box,
+      frame,
+      sounding,
+      harbour,
+      [
+        { ...home, radius: (fleet.length ? 12 : 28) * density },
+        { ...landing, radius: 10 * density },
+        { ...raft, radius: 4 },
+        ...(moored ? [{ ...moored, radius: 4 }] : []),
+        ...fleet,
+      ],
+      (x, z) => [x / Math.hypot(x, z), z / Math.hypot(x, z)],
+      // Further from the cottage spreads the scene's interest.
+      (x, z) =>
+        (shape.sailing?.(x, z) ?? 1) *
+        facingCamera(x, z) *
+        Math.min(2, Math.hypot(x - home.x, z - home.z) / (20 * density)),
+      6 * density,
+    );
+  for (let i = 0; i < (dealt?.feature === "regatta" ? 5 : 1); i++) {
+    const boat = sail();
+    if (boat) fleet.push({ ...boat, radius: 5 });
+  }
   // Gulls in flight keep over the mainland rather than a narrow spit or
   // sand bar, prefer the far side from the cottage, and leave the floating
   // flock to itself.
@@ -592,9 +703,9 @@ export function buildIsland(
   const mesh = buildMesh();
   return {
     mesh,
-    chimneys: [chimney],
+    chimneys: [chimney, ...extraChimneys],
     routes: [treads],
-    extras: [floor],
+    extras: dealt?.feature === "lighthouse" ? [floor, glow.buildMesh()] : [floor],
     depth,
     bounds,
     seaExtent,

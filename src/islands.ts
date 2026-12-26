@@ -1,6 +1,8 @@
+import { MathUtils } from "three";
 import type { Search } from "./sites";
 import type { Cell } from "./cells";
 import { tropicalGrove, type Species } from "./trees";
+import type { Cards } from "./variety";
 
 // The outline and planting of one kind of island. Heights are in world
 // units on the island's half-unit terrain lattice; zero is sea level.
@@ -25,6 +27,10 @@ type IslandShape = {
   // Where a dinghy sails, as a weight: outside the reef but near enough
   // to keep the island and boat together in the frame.
   sailing?: (x: number, z: number) => number;
+  // Where turf lies on coral sand rather than rock.
+  sandy?: (x: number, z: number) => boolean;
+  // The cottage looks out toward +z, so the camera sees into the bay.
+  facesFront?: boolean;
   // Snow lies on level rock, sea ice floats offshore and penguins stand on both.
   polar?: boolean;
 };
@@ -51,55 +57,250 @@ export function islandShape(
   random: () => number,
   density: number,
   relief: (x: number, z: number) => number,
+  cards?: Cards,
 ): IslandShape {
   const phase = random() * Math.PI * 2;
-  return { crescent, tropical, isles, skerries }[kind](random, phase, 2 * density, relief);
+  return { crescent, tropical, isles, skerries }[kind](random, phase, 2 * density, relief, cards);
 }
+
+type Bay = { x: number; z: number; rx: number; rz: number };
+// A rounded islet, by its outline and the height of its crown.
+type Islet = Ellipse & { top: number };
+
+// The numbers that draw a crescent, in outline units, with the bay's
+// opening toward +z.
+type CrescentForm = {
+  // The main land, with a bay cut from it. A string of islets needs none.
+  land?: {
+    rx: number;
+    rz: number;
+    // How far the outline shears toward the eastern tip.
+    skew: number;
+    bay: Bay;
+    // The wooded ridge: its centre, squared spreads and height.
+    ridge: { x: number; z: number; sx: number; sz: number; lift: number };
+    // Where the eastern arm ends, short of the outline's tip.
+    end?: number;
+  };
+  islets: Islet[];
+  // A bar of sand along an arc about a point, from one angle to another,
+  // narrowing toward its tip.
+  spit?: { x: number; z: number; r: number; from: number; to: number; width: number };
+  // A drowned coral ring, just awash round a shallow lagoon.
+  reef?: { rx: number; rz: number };
+  // Sheltered water in front of the cottage, and the cottage's place along x.
+  cove: Cell;
+  headland: number;
+  // Palms crowd the low ground east of here.
+  palms?: number;
+};
 
 // A crescent bay sheltered by a long western arm, with a wooded ridge
 // behind it and the cottage on the headland across the bay.
+function plainCrescent(random: () => number) {
+  const bay = { x: 1 + random() * 2, z: 5 + random() * 1.5, rx: 8 + random() * 2, rz: 10 };
+  const ridge = { x: -10 - random() * 2, z: -1, sx: 36, sz: 68, lift: 1.55 };
+  return {
+    land: { rx: 17, rz: 12, skew: 0.2, bay, ridge },
+    islets: [] as Islet[],
+    cove: { x: bay.x, z: bay.z },
+    headland: bay.x - bay.rx * 0.9,
+  };
+}
+
+// Distinct layouts, each a curved shore around sheltered water.
+function plannedCrescent(plan: string, random: () => number): CrescentForm {
+  const between = (a: number, b: number) => a + random() * (b - a);
+  switch (plan) {
+    // The drowned crater of a volcano, as at Molokini: a high wall all
+    // round, a narrow mouth and sometimes a young cone in the middle.
+    case "caldera": {
+      const bay = { x: between(-1.5, 1.5), z: 4, rx: between(6, 7), rz: 9.5 };
+      const cone = { x: bay.x + 1, z: 4.5, rx: 1.9, rz: 1.6, turn: 0, top: 2.5 };
+      return {
+        land: {
+          rx: 14,
+          rz: 12,
+          skew: 0,
+          bay,
+          ridge: { x: between(-4, 4), z: -7, sx: 110, sz: 60, lift: between(2.4, 3.4) },
+        },
+        islets: random() < 0.6 ? [cone] : [],
+        cove: { x: bay.x, z: bay.z },
+        headland: bay.x - bay.rx * 0.9,
+      };
+    }
+    // Palm-covered islets strung along the windward side of a drowned coral
+    // ring, as in the Tuamotus. The largest, at the back, has the cottage.
+    case "atoll": {
+      const reef = { rx: between(13, 14.5), rz: between(8.8, 9.6) };
+      const at = (t: number, rx: number, rz: number, top: number): Islet => ({
+        x: reef.rx * Math.cos(t),
+        z: reef.rz * Math.sin(t),
+        rx,
+        rz,
+        // Each islet lies along the reef.
+        turn: Math.atan2(reef.rz * Math.cos(t), -reef.rx * Math.sin(t)),
+        top,
+      });
+      const middle = -Math.PI / 2 + between(-0.35, 0.35);
+      const main = at(middle, between(6, 7), between(2.8, 3.3), between(1.8, 2.4));
+      const islets = [main];
+      for (const way of [-1, 1]) {
+        let t = middle,
+          half = main.rx;
+        for (;;) {
+          const next = between(2.1, 3.8);
+          const gap = between(0.7, 1.8);
+          // Step along the ring by half of each islet and the gap between.
+          for (let left = half + gap + next; left > 0; left -= 0.1)
+            t += (way * 0.1) / Math.hypot(reef.rx * Math.sin(t), reef.rz * Math.cos(t));
+          if (Math.abs(t + Math.PI / 2) > 2.35) break;
+          islets.push(at(t, next, Math.min(2.5, next * between(0.7, 0.85)), between(1.1, 1.7)));
+          half = next;
+        }
+      }
+      return { islets, reef, cove: { x: main.x, z: main.z + 6 }, headland: main.x, palms: -Infinity };
+    }
+    // The sea has cut away the end of one arm, leaving wooded islets that
+    // carry its curve on round the bay.
+    case "broken": {
+      const base = plainCrescent(random);
+      const { ridge } = base.land;
+      const end = between(6.5, 8);
+      return {
+        ...base,
+        land: { ...base.land, skew: 0.05, end, ridge: { ...ridge, lift: between(1.6, 2.4) } },
+        islets: [
+          { x: end + between(3.8, 4.4), z: -4.6, rx: between(2.7, 3.2), rz: 2.2, turn: 0.7, top: between(2.5, 3.5) },
+          { x: end + between(6.4, 7), z: 1, rx: between(2, 2.5), rz: 1.7, turn: 1.5, top: between(1.5, 3) },
+          { x: end + between(5.2, 6), z: 5.8, rx: between(1.4, 1.8), rz: 1.2, turn: 2.2, top: between(1, 2) },
+        ],
+        palms: end,
+      };
+    }
+    // A steep, wooded hill with a spit of sand curling from its lee.
+    case "hook": {
+      const hill = { x: -7.5, z: -3, rx: between(8, 9), rz: between(6.5, 7.5), turn: 0.3, top: between(6, 9) };
+      const [x, z] = [between(1, 2), between(-0.5, 0.5)];
+      return {
+        islets: [hill],
+        spit: { x, z, r: between(7.8, 8.8), from: -2.5, to: between(-0.1, 0.5), width: between(2, 2.6) },
+        cove: { x, z: z + 1 },
+        headland: -4,
+        palms: 0,
+      };
+    }
+    default:
+      return plainCrescent(random);
+  }
+}
+
 function crescent(
   random: () => number,
   phase: number,
   scale: number,
   relief: (x: number, z: number) => number,
+  cards?: Cards,
 ): IslandShape {
-  const bayX = 1 + random() * 2;
-  const bayZ = 5 + random() * 1.5;
-  const bayWidth = 8 + random() * 2;
-  const ridgeX = -10 - random() * 2;
-  const headlandX = Math.round((bayX - bayWidth * 0.9) * scale);
+  const { land, islets, spit, reef, cove, headland, palms = Infinity } = plannedCrescent(cards?.plan ?? "bay", random);
+  // Half the crescents are mirrored.
+  const flip = random() < 0.5 ? -1 : 1;
+  const stacks: { x: number; z: number; r: number; top: number }[] = [];
+  if (cards?.feature === "stacks") {
+    // Sea stacks file out from one tip of the bay, or off the end of a spit.
+    // Coral has no rock to leave standing, so the atoll has more low islets.
+    const side = spit ? 1 : random() < 0.5 ? -1 : 1;
+    [0.62, 0.36, 0.12].forEach((t, i) => {
+      const x = spit ? spit.x + spit.r * (0.95 - 0.4 * i) : side * 17 * t + random();
+      const z = spit ? spit.z + 6.5 + 1.8 * i : 12.2 + i * 0.5;
+      if (reef) islets.push({ x, z: z - 0.8, rx: 1.9 - 0.2 * i, rz: 1.5 - 0.15 * i, turn: random(), top: 1.4 });
+      else stacks.push({ x, z, r: 1.1 - 0.12 * i, top: 6 - i * 1.3 });
+    });
+  }
+  const headlandX = Math.round(headland * flip * scale);
   return {
     scale,
-    height(worldX, worldZ) {
-      const x = worldX / scale,
+    facesFront: true,
+    sandy(worldX, worldZ) {
+      const x = (flip * worldX) / scale,
         z = worldZ / scale;
-      // Offset the bay toward the eastern tip to leave a longer western arm.
-      const angle = Math.atan2(z / 12, x / 17);
-      const edge = 1 + 0.055 * Math.sin(3 * angle + phase) + 0.04 * Math.cos(5 * angle - phase);
-      const outer = (edge - Math.hypot(x / 17, (z + 0.2 * x) / 12)) * 12;
-      const inner = (Math.hypot((x - bayX) / bayWidth, (z - bayZ) / 10) - 1) * 9;
-      const inland = Math.min(outer, inner);
-      const ridge = Math.exp(-((x - ridgeX) ** 2 / 36 + (z + 1) ** 2 / 68));
-      return Math.floor((inland * (0.7 + 1.55 * ridge + 0.6 * relief(worldX, worldZ))) / unit) * unit;
+      if (stacks.some(stack => Math.hypot(x - stack.x, z - stack.z) < stack.r + 0.3)) return false;
+      return !!reef || (!!spit && x > spit.x);
     },
-    cove: { x: bayX, z: bayZ },
+    height(worldX, worldZ) {
+      const x = (flip * worldX) / scale,
+        z = worldZ / scale;
+      const rough = relief(worldX, worldZ);
+      let h = -Infinity;
+      if (land) {
+        const { rx, rz, skew, bay, ridge, end } = land;
+        // Offset the bay toward the eastern tip to leave a longer western arm.
+        const angle = Math.atan2(z / rz, x / rx);
+        const edge = 1 + 0.055 * Math.sin(3 * angle + phase) + 0.04 * Math.cos(5 * angle - phase);
+        let inland = Math.min(
+          (edge - Math.hypot(x / rx, (z + skew * x) / rz)) * 12,
+          (Math.hypot((x - bay.x) / bay.rx, (z - bay.z) / bay.rz) - 1) * 9,
+        );
+        // The arm ends in a rounded, ragged point.
+        if (end) inland = Math.min(inland, (end - x - 0.12 * (z + 7) ** 2 + 1.5 * rough) * 1.2);
+        const rise = Math.exp(-((x - ridge.x) ** 2 / ridge.sx + (z - ridge.z) ** 2 / ridge.sz));
+        h = inland * (0.7 + ridge.lift * rise + 0.6 * rough);
+      }
+      for (const isle of islets) {
+        const { r, angle } = inEllipse(isle, x, z);
+        const edge = 1 + 0.09 * Math.sin(3 * angle + phase + isle.x) + 0.06 * Math.cos(5 * angle - phase);
+        // How far a point lies in from the shore. A beach rings each islet
+        // before the ground rises to its crown.
+        const half = Math.min(isle.rx, isle.rz);
+        const inside = (edge - r) * half;
+        const crown = MathUtils.smoothstep(inside, 0.2, 0.2 + half * 0.8);
+        const v = inside > 0 ? Math.min(0.9, 1.5 * inside) + isle.top * crown * (1 + 0.4 * rough) : inside * 3;
+        h = Math.max(h, v);
+      }
+      if (spit) {
+        const t = Math.max(spit.from, Math.min(spit.to, Math.atan2(z - spit.z, x - spit.x)));
+        const along = (t - spit.from) / (spit.to - spit.from);
+        // The tip curls in toward the cove.
+        const r = spit.r * (1 - 0.18 * along ** 3);
+        const off = Math.hypot(x - spit.x - r * Math.cos(t), z - spit.z - r * Math.sin(t));
+        const inside = spit.width * (1 - 0.6 * along) * (1 + 0.25 * rough) - off;
+        // Grass holds the sand near the hill.
+        h = Math.max(h, inside > 0 ? Math.min(0.75 + 1.6 * (1 - along), 1.3 * inside) : inside * 2);
+      }
+      if (reef) {
+        const r = Math.hypot(x / reef.rx, z / reef.rz);
+        // The ring drops away to the ocean outside and to a sandy floor
+        // within, and opens in a pass at the front.
+        const pass = MathUtils.smoothstep(z / reef.rz / Math.max(r, 0.01), 0.75, 0.95);
+        const crest = -0.5 - 1.8 * pass + 0.3 * rough;
+        h = Math.max(h, r > 1 ? crest - Math.max(0, r - 1.1) * 25 : Math.max(-1.5, crest - Math.max(0, 0.88 - r) * 12));
+      }
+      for (const stack of stacks) {
+        const f = 1 - Math.hypot(x - stack.x, z - stack.z) / stack.r;
+        h = Math.max(h, f > 0 ? Math.min(1, 3 * f) * stack.top * (1 + 0.3 * rough) : f * 6);
+      }
+      return Math.floor(h / unit) * unit;
+    },
+    cove: { x: flip * cove.x, z: cove.z },
     search: {
-      left: headlandX - 4 * scale,
-      right: headlandX + 3 * scale,
+      left: headlandX - (flip > 0 ? 4 : 3) * scale,
+      right: headlandX + (flip > 0 ? 3 : 4) * scale,
       back: -Math.ceil(10 * scale),
       front: 5 * scale,
     },
     siteBias: x => Math.abs(x - headlandX) * 0.15,
     density(x, z, h) {
       const grove = (1 + Math.sin(x * 0.8 + phase) * Math.cos(z * 0.6)) / 2;
+      if (h < 3 && (flip * x) / scale > palms) return (0.08 + 0.08 * grove) * (h < 1 ? 0.35 : 1);
       // Palms stand more sparsely along the beach than in the woods above it.
-      return (x < -6 ? 0.1 : 0.055) * grove * (h < 1 ? 0.5 : 1);
+      return (flip * x < -6 || h >= 3 ? 0.1 : 0.055) * grove * (h < 1 ? 0.5 : 1);
     },
     tree: tropicalGrove(relief),
     beachTrees: true,
   };
 }
+
 // A high wooded island inside a barrier reef, as around Bora Bora or
 // Maupiti. The sea has drowned a valley's mouth, leaving a bay that opens
 // toward the front. The trade wind blows toward +x, carrying the chimney
