@@ -91,8 +91,8 @@ export const assetColours = {
     hide: 0x3b3833,
     bay: 0x83573b,
   },
-  // A pale hull and a tan sail, light enough to read against the sea.
-  boat: { hull: palette.white, sail: palette.sand },
+  // Paint for hulls and sails, deeper than the sea around them.
+  boat: { blue: 0x35557f },
   cloth: { canvas: palette.beige, dyed: palette.green },
   gull: { wing: 0xabb6b8 },
   penguin: { bib: 0xf1dfa6, ear: 0xe2a338 },

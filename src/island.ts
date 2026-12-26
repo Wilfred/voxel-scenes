@@ -581,7 +581,7 @@ export function buildIsland(
   const harbour = harbourRandom(seed);
   const sounding = (x: number, z: number) =>
     (model && !inFrame(x, z, 1)) || onFloe(x, z) ? 0 : -naturalHeight(snap(x), snap(z));
-  const moored = mooredBoat(box, landing, [pierX, pierZ], sounding);
+  const moored = mooredBoat(box, landing, [pierX, pierZ], sounding, seed);
   const halfWidth = bounds.width / 2 - 2,
     halfDepth = bounds.depth / 2 - 2;
   const frame = { left: -halfWidth, right: halfWidth, back: -halfDepth, front: halfDepth };
@@ -607,6 +607,8 @@ export function buildIsland(
         facingCamera(x, z) *
         Math.min(2, Math.hypot(x - home.x, z - home.z) / (20 * density)),
       6 * density,
+      seed,
+      fleet.length,
     );
   for (let i = 0; i < (dealt?.feature === "regatta" ? 5 : 1); i++) {
     const boat = sail();

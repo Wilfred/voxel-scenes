@@ -38,35 +38,90 @@ function hull(cell: ReturnType<typeof hullLattice>, beam: number[], colours: { h
   cell(start - 1, 2, -w, start, 3, w, colours.trim);
 }
 
+type Paint = { hull: number; trim: number };
+
+const { blue } = assetColours.boat;
+const { wood, tan, white, red, darkGreen, sand, terracotta } = palette;
+
 // A clinker rowing boat about three and a half metres long, with a thwart
 // and a pair of oars shipped along the sides.
-function rowingBoat(box: Box, x: number, y: number, z: number, heading = 0) {
+function rowingBoat(box: Box, x: number, y: number, z: number, heading: number, paint: Paint) {
   const cell = hullLattice(box, x, y, z, heading);
-  hull(cell, [2, 3, 3, 3, 3, 3, 3, 3, 3, 2, 2, 1], { hull: palette.wood, trim: palette.tan });
-  cell(0, 1, -2, 2, 2, 2, palette.tan);
-  cell(-5, 1, -2, -3, 2, 2, palette.tan);
-  for (const z of [-2, 1]) cell(-4, 2, z, 2, 2.5, z + 1, palette.tan);
+  hull(cell, [2, 3, 3, 3, 3, 3, 3, 3, 3, 2, 2, 1], paint);
+  cell(0, 1, -2, 2, 2, 2, tan);
+  cell(-5, 1, -2, -3, 2, 2, tan);
+  for (const z of [-2, 1]) cell(-4, 2, z, 2, 2.5, z + 1, tan);
 }
 
-// A small sailing dinghy with a single tan sail sheeted along its boom.
-function sailingDinghy(box: Box, x: number, y: number, z: number, heading = 0) {
+const rowingBoats: (Paint & { name: string })[] = [
+  { name: "Rowing boat", hull: wood, trim: tan },
+  { name: "White rowing boat", hull: white, trim: blue },
+  { name: "Green rowing boat", hull: darkGreen, trim: tan },
+  { name: "Blue rowing boat", hull: blue, trim: white },
+];
+
+// The sails of a dinghy: one tall triangle, a mainsail with a jib ahead of
+// the mast, or a broad four-sided sail hung from a gaff.
+type Rig = "cat" | "sloop" | "gaff";
+
+type Dinghy = Paint & { name: string; rig: Rig; sail: number; band?: number; slim?: boolean };
+
+const dinghies: Dinghy[] = [
+  { name: "Sailing dinghy", rig: "cat", hull: white, trim: wood, sail: sand },
+  { name: "Blue sloop", rig: "sloop", hull: blue, trim: white, sail: white },
+  { name: "Tan-sailed gaffer", rig: "gaff", hull: darkGreen, trim: tan, sail: terracotta },
+  { name: "Red dinghy", rig: "cat", hull: red, trim: white, sail: white, band: red, slim: true },
+  { name: "Varnished sloop", rig: "sloop", hull: wood, trim: tan, sail: sand, slim: true },
+  { name: "White gaffer", rig: "gaff", hull: white, trim: blue, sail: sand },
+  { name: "Banded dinghy", rig: "cat", hull: white, trim: blue, sail: white, band: blue },
+  { name: "Red-sailed sloop", rig: "sloop", hull: white, trim: red, sail: red },
+];
+
+// A small sailing dinghy, its sail sheeted along the boom.
+function sailingDinghy(box: Box, x: number, y: number, z: number, heading: number, design: Dinghy) {
   const cell = hullLattice(box, x, y, z, heading);
-  hull(cell, [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 2, 2, 2, 1, 1], { hull: assetColours.boat.hull, trim: palette.wood });
-  cell(1, 1, -2, 3, 2, 2, palette.tan);
-  cell(3, 1, -0.5, 4, 26, 0.5, palette.wood);
-  cell(-8, 4, -0.5, 3, 5, 0.5, palette.wood);
-  // The sail steps in from the boom to the masthead in two-cell steps.
-  for (let row = 0; row < 10; row++) {
-    const reach = Math.round(11 * (1 - row / 10));
-    if (reach <= 0) break;
-    cell(3 - reach, 5 + row * 2, -0.25, 3, 7 + row * 2, 0.25, assetColours.boat.sail);
+  const beam = design.slim
+    ? [2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 2, 2, 2, 1, 1, 1]
+    : [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 2, 2, 2, 1, 1];
+  hull(cell, beam, design);
+  cell(1, 1, -2, 3, 2, 2, tan);
+  const mast = design.rig === "gaff" ? 21 : 26;
+  cell(3, 1, -0.5, 4, mast, 0.5, wood);
+  cell(-8, 4, -0.5, 3, 5, 0.5, wood);
+  // Sails step in two-cell rows up from the boom, with a coloured band
+  // across the middle of some.
+  const cloth = (row: number, from: number, to: number) => {
+    const colour = row === 3 || row === 4 ? (design.band ?? design.sail) : design.sail;
+    cell(from, 5 + row * 2, -0.25, to, 7 + row * 2, 0.25, colour);
+  };
+  if (design.rig === "gaff") {
+    for (let row = 0; row < 6; row++) cloth(row, Math.round(-7 + row / 2), 3);
+    // The gaff rises aft from the mast, and the sail's head follows it.
+    for (let step = 0; step < 4; step++) {
+      const front = 3 - 2 * step;
+      if (step > 0) cell(-4, 15 + 2 * step, -0.25, front, 17 + 2 * step, 0.25, design.sail);
+      cell(front - 2, 17 + 2 * step, -0.5, front, 18 + 2 * step, 0.5, wood);
+    }
+    return;
   }
+  // The sail steps in from the boom to the masthead.
+  for (let row = 0; row < 10; row++) cloth(row, 3 - Math.round(11 * (1 - row / 10)), 3);
+  // The jib runs up from the bow to the mast.
+  if (design.rig === "sloop")
+    for (let row = 0; row < 7; row++) {
+      const reach = Math.ceil(4 * (1 - row / 7));
+      cell(4, 5 + row * 2, -0.25, 4 + reach, 7 + row * 2, 0.25, design.sail);
+    }
 }
 
 export const boats = [
-  { name: "Rowing boat", draw: (box: Box) => rowingBoat(box, 0, 0, 0) },
-  { name: "Sailing dinghy", draw: (box: Box) => sailingDinghy(box, 0, 0, 0) },
+  ...rowingBoats.map(paint => ({ name: paint.name, draw: (box: Box) => rowingBoat(box, 0, 0, 0, 0, paint) })),
+  ...dinghies.map(design => ({ name: design.name, draw: (box: Box) => sailingDinghy(box, 0, 0, 0, 0, design) })),
 ];
+
+// The design of each boat in a landscape's fleet. The stride visits every
+// design before any repeats, so boats that sail together all differ.
+const fleetDesign = (seed: number, boat: number) => dinghies[(seed + 3 * boat) % dinghies.length];
 
 // Light open boats ride high, with only the bottom half-cell of the hull
 // below the waterline.
@@ -78,7 +133,7 @@ const draught = -0.0625;
 // lying out across the water. It takes the first berth with open water under
 // the whole hull and a margin round it. `landing` is the middle of the deck
 // and `along` its direction, out from the shore.
-export function mooredBoat(box: Box, landing: Cell, along: [number, number], depth: Field) {
+export function mooredBoat(box: Box, landing: Cell, along: [number, number], depth: Field, seed: number) {
   const [dx, dz] = along;
   // The deck reaches 0.75 either side of its middle and 0.5 to each side.
   // The bow reaches 0.75 ahead of the hull's centre, with a hand's breadth
@@ -100,7 +155,7 @@ export function mooredBoat(box: Box, landing: Cell, along: [number, number], dep
     if (!clear) continue;
     // The bow lies along +x before the boat turns, and here points back at
     // the deck.
-    rowingBoat(box, x, draught, z, Math.atan2(outZ, -outX));
+    rowingBoat(box, x, draught, z, Math.atan2(outZ, -outX), rowingBoats[seed % rowingBoats.length]);
     return { x, z };
   }
 }
@@ -108,7 +163,8 @@ export function mooredBoat(box: Box, landing: Cell, along: [number, number], dep
 // Sail a dinghy in open water well clear of the landing and buildings, its
 // bow pointing out to sea. `outward` gives the seaward direction at a site,
 // `view` favours water the camera sees, in front of the land, and the shore
-// stays at least `clearance` away all round.
+// stays at least `clearance` away all round. The seed picks its design, and
+// `boat` counts the dinghies already sailing with it.
 export function dinghyOffshore(
   box: Box,
   bounds: Search,
@@ -118,6 +174,8 @@ export function dinghyOffshore(
   outward: (x: number, z: number) => [number, number],
   view: Field,
   clearance: number,
+  seed: number,
+  boat = 0,
 ) {
   // The dinghy only sails where open water runs well ahead of its bow, a
   // lane two boat-widths across and as long as its clearance, so it never
@@ -158,6 +216,6 @@ export function dinghyOffshore(
   // The bow lies along +x before the boat turns by its heading.
   const clear = turns(site.x, site.z).filter(h => clearAhead(site.x, site.z, h));
   const heading = clear[Math.floor(random() * Math.min(3, clear.length))];
-  sailingDinghy(box, site.x, draught, site.z, heading);
+  sailingDinghy(box, site.x, draught, site.z, heading, fleetDesign(seed, boat));
   return site;
 }

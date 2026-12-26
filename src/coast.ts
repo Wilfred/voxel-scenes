@@ -421,7 +421,7 @@ export function buildCoast({
   }
   const raft = beachfront.chosen ?? landing;
   waterfowl(box, raft.x, raft.z, -0.4, tidal, wildlife, 4, { avoid: [landing, home] });
-  const moored = mooredBoat(box, landing, [0, 1], tidal);
+  const moored = mooredBoat(box, landing, [0, 1], tidal, seed);
   const coastline = coastZ(0);
   dinghyOffshore(
     box,
@@ -442,6 +442,7 @@ export function buildCoast({
     () => [0, 1],
     (x, z) => (inView(x, z, 3) ? 1 : 0),
     6 * density,
+    seed,
   );
   // Gulls fly over the land, preferring ground far from the buildings and
   // leaving the floating flock to itself.

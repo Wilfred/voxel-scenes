@@ -92,7 +92,7 @@ function coastForm(plan: string, random: () => number): CoastForm {
         shore: d => 13 + 1.2 * Math.sin(d / 5),
         top: d => {
           const swell = 3 + 3.2 * Math.cos(d / 3.6 + phase) + 1.5 * Math.sin(d / 9 + phase);
-          return swell * (1 - THREE.MathUtils.smoothstep(Math.abs(d), 28, 45));
+          return swell * (1 - THREE.MathUtils.smoothstep(Math.abs(d), 110, 130));
         },
         stacks: [],
       };
@@ -130,7 +130,8 @@ export function buildCliff({
     relief = terrainField(seed);
   const wildlife = wildlifeRandom(seed);
   const phase = random() * Math.PI * 2;
-  const extent = sceneExtent(density, model, 96, [36, 26]);
+  // Reach past the haze on both sides, so the coast runs out of the frame.
+  const extent = sceneExtent(density, model, 160, [36, 26]);
   const { radius, radiusX, radiusZ, bounds } = extent;
 
   // The sea lies toward +z. The headland reaches out toward it from a
@@ -209,7 +210,8 @@ export function buildCliff({
   const { box } = batch;
   const glow = glowBatch();
   const land = landColumns(batch, { model, bounds });
-  const rock = strata(batch, [palette.stone, palette.darkStone, palette.paleStone], stratum, floor);
+  // Each band keeps its own layer, so its cells merge into long runs.
+  const rock = strata(batch, [palette.stone, palette.darkStone, palette.paleStone], stratum, floor, Infinity);
   const soil = batch.terrainLayer(),
     turf = batch.terrainLayer();
   const clear = clearings();
@@ -352,6 +354,8 @@ export function buildCliff({
         () => [0.9, 0.4],
         () => 1,
         2.5,
+        seed,
+        boats.length,
       );
       if (boat) boats.push({ ...boat, radius: 5 });
     }
@@ -360,7 +364,12 @@ export function buildCliff({
   // Gulls wheel over the cliff edge and the sea below.
   gullsInFlight(
     box,
-    { left: -radiusX + 6, right: radiusX - 6, back: -radiusZ + 6, front: radiusZ - 6 },
+    {
+      left: Math.max(-radiusX + 6, light.x - 60),
+      right: Math.min(radiusX - 6, light.x + 60),
+      back: Math.max(-radiusZ + 6, light.z - 60),
+      front: Math.min(radiusZ - 6, light.z + 60),
+    },
     elevation,
     (x, z) => {
       const edge = Math.abs(seaward(x, z));

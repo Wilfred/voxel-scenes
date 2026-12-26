@@ -66,7 +66,7 @@ for (const [name, colour] of named(assetColours, "assetColours")) {
   }
 }
 // Asset colours have their own, looser limit. Lower it when they shrink.
-const assetColourLimit = 15;
+const assetColourLimit = 16;
 if (assetOnly.size > assetColourLimit)
   failures.push(`asset colours number ${assetOnly.size}, more than the limit of ${assetColourLimit}`);
 
