@@ -27,7 +27,7 @@ import { depthTexture } from "./water";
 const smallHouses = [0, 2, 3];
 
 export function buildIsland(
-  { seed, model, density, designs = designsFor(seed), cards = cardsFor("crescent", seed) }: GenerateOptions,
+  { seed, model, density, designs = designsFor(seed), cards }: GenerateOptions,
   kind: IslandKind,
 ): Generated {
   const bounds = { x: 0, z: 0, width: 76 * density, depth: 56 * density };
@@ -39,10 +39,10 @@ export function buildIsland(
   const relief = terrainField(seed);
 
   const wildlife = wildlifeRandom(seed);
-  const dealt = kind === "crescent" ? cards : undefined;
+  const dealt = cards ?? cardsFor(kind === "tropical" ? "island" : kind, seed);
   // A house on its own is a small one, as a two-storey house or a farmhouse
   // looks lost on a small island. Larger houses have neighbours.
-  const cottageDesign = kind === "crescent" ? smallHouses[designs.cottage % smallHouses.length] : designs.cottage;
+  const cottageDesign = dealt ? smallHouses[designs.cottage % smallHouses.length] : designs.cottage;
   const shape = islandShape(kind, random, density, relief, dealt);
   const unit = 0.5;
   // Let offshore shallows grade into the deep floor before the depth map ends.

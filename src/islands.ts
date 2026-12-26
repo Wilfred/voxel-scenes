@@ -67,6 +67,21 @@ type Bay = { x: number; z: number; rx: number; rz: number };
 // A rounded islet, by its outline and the height of its crown.
 type Islet = Ellipse & { top: number };
 
+// The height of an islet at a point, falling away below the sea around it.
+function isletHeight(isle: Islet, x: number, z: number, rough: number, phase: number) {
+  const { r, angle } = inEllipse(isle, x, z);
+  const edge = 1 + 0.09 * Math.sin(3 * angle + phase + isle.x) + 0.06 * Math.cos(5 * angle - phase);
+  // How far a point lies in from the shore. A beach rings each islet
+  // before the ground rises to its crown.
+  const half = Math.min(isle.rx, isle.rz);
+  const inside = (edge - r) * half;
+  const crown = MathUtils.smoothstep(inside, 0.2, 0.2 + half * 0.8);
+  return inside > 0 ? Math.min(0.9, 1.5 * inside) + isle.top * crown * (1 + 0.4 * rough) : inside * 3;
+}
+
+// The turn that lays an islet along a ring at angle `t`.
+const alongRing = (rx: number, rz: number, t: number) => Math.atan2(rz * Math.cos(t), -rx * Math.sin(t));
+
 // The numbers that draw a crescent, in outline units, with the bay's
 // opening toward +z.
 type CrescentForm = {
@@ -140,7 +155,7 @@ function plannedCrescent(plan: string, random: () => number): CrescentForm {
         rx,
         rz,
         // Each islet lies along the reef.
-        turn: Math.atan2(reef.rz * Math.cos(t), -reef.rx * Math.sin(t)),
+        turn: alongRing(reef.rx, reef.rz, t),
         top,
       });
       const middle = -Math.PI / 2 + between(-0.35, 0.35);
@@ -247,17 +262,7 @@ function crescent(
         const rise = Math.exp(-((x - ridge.x) ** 2 / ridge.sx + (z - ridge.z) ** 2 / ridge.sz));
         h = inland * (0.7 + ridge.lift * rise + 0.6 * rough);
       }
-      for (const isle of islets) {
-        const { r, angle } = inEllipse(isle, x, z);
-        const edge = 1 + 0.09 * Math.sin(3 * angle + phase + isle.x) + 0.06 * Math.cos(5 * angle - phase);
-        // How far a point lies in from the shore. A beach rings each islet
-        // before the ground rises to its crown.
-        const half = Math.min(isle.rx, isle.rz);
-        const inside = (edge - r) * half;
-        const crown = MathUtils.smoothstep(inside, 0.2, 0.2 + half * 0.8);
-        const v = inside > 0 ? Math.min(0.9, 1.5 * inside) + isle.top * crown * (1 + 0.4 * rough) : inside * 3;
-        h = Math.max(h, v);
-      }
+      for (const isle of islets) h = Math.max(h, isletHeight(isle, x, z, rough, phase));
       if (spit) {
         const t = Math.max(spit.from, Math.min(spit.to, Math.atan2(z - spit.z, x - spit.x)));
         const along = (t - spit.from) / (spit.to - spit.from);
@@ -301,119 +306,179 @@ function crescent(
   };
 }
 
-// A high wooded island inside a barrier reef, as around Bora Bora or
-// Maupiti. The sea has drowned a valley's mouth, leaving a bay that opens
-// toward the front. The trade wind blows toward +x, carrying the chimney
-// smoke, and piles sand into a palm-covered motu on the windward reef. The
-// pass opens on the sheltered side. The seed sets the island's size, its bay
-// and how far it sits within the reef.
+// A hill standing in the lagoon, with the height of its dome.
+type Hill = Ellipse & { top: number; spire?: number };
+
+// The hills of a lagoon and the bays the sea has cut into them, about the
+// middle of the reef. The cottage stands on the first hill.
+function lagoonHills(plan: string, reef: { rx: number; rz: number }, random: () => number) {
+  const between = (a: number, b: number) => a + random() * (b - a);
+  const hills: Hill[] = [];
+  const bays: Ellipse[] = [];
+  switch (plan) {
+    // A tall volcanic peak with a valley drowned either side, as on Mo'orea.
+    case "peak": {
+      const hill = { x: 0, z: -1.5, rx: between(7, 8), rz: between(5, 5.8), turn: 0, top: 4, spire: between(14, 18) };
+      hills.push(hill);
+      for (const side of [-1, 1])
+        bays.push({ x: side * hill.rx * 0.42, z: hill.z + hill.rz, rx: 1.3, rz: between(2.4, 3), turn: -0.25 * side });
+      break;
+    }
+    // Two islands share one lagoon across a strait, as at Huahine.
+    case "twin": {
+      const large = between(5, 5.8),
+        small = between(3.6, 4.4);
+      const x = -reef.rx * 0.4;
+      hills.push({ x, z: -0.5, rx: large, rz: 4.4, turn: between(0.5, 0.9), top: between(6, 9) });
+      hills.push({
+        x: x + large + small + 0.6,
+        z: between(-2.5, -1),
+        rx: small,
+        rz: 3.2,
+        turn: -0.5,
+        top: between(4, 7),
+      });
+      break;
+    }
+    // The last hilltops of a sunken island scattered over a wide lagoon, as
+    // at Mangareva.
+    case "scatter": {
+      hills.push({ x: between(-5, -3), z: between(-2.5, -1), rx: 4.2, rz: 3.2, turn: 0.3, top: between(5, 7) });
+      const spots = [
+        [3, -4.5],
+        [7, 0],
+        [1.5, 3],
+        [-8.5, 2.5],
+      ];
+      for (const [x, z] of spots) {
+        const rx = between(1.6, 2.7);
+        hills.push({
+          x: x + between(-1, 1),
+          z: z + between(-0.6, 0.6),
+          rx,
+          rz: rx * 0.8,
+          turn: random(),
+          top: between(2, 5),
+        });
+      }
+      break;
+    }
+    // One wooded island curled round a single bay, as at Maupiti.
+    default: {
+      const hill = {
+        x: 0,
+        z: -1.5,
+        rx: between(6.5, 9),
+        rz: between(4.5, 6),
+        turn: between(-0.3, 0.3),
+        top: between(6, 9),
+      };
+      hills.push(hill);
+      bays.push({
+        x: between(-1.5, 1.5),
+        z: hill.z + hill.rz * 0.9,
+        rx: between(1.8, 2.8),
+        rz: hill.rz * 0.55,
+        turn: 0,
+      });
+    }
+  }
+  return { hills, bays };
+}
+
+// High wooded hills inside a barrier reef just awash, with palm-covered
+// motus on its windward side. The pass opens on the sheltered side. The
+// cards set how many hills stand in the lagoon and their form.
 function tropical(
   random: () => number,
   phase: number,
   scale: number,
   relief: (x: number, z: number) => number,
+  cards?: Cards,
 ): IslandShape {
-  const clamp = (v: number, limit: number) => Math.max(-limit, Math.min(limit, v));
+  const plan = cards?.plan ?? "maupiti";
   const circular = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
-  // The reef ring, kept inside the rectangular model's frame.
-  const reef = { rx: 12 + random() * 3.5, rz: 8 + random() * 2.2, x: 0, z: 0 };
-  reef.x = (random() - 0.5) * 2 * (15.5 - reef.rx);
-  reef.z = (random() - 0.5) * 2 * (10.5 - reef.rz);
-  // The bay, and most of the lagoon beyond it, open toward the front.
-  const open = Math.PI / 2 + (random() - 0.5) * 1.2;
-  const openX = Math.cos(open),
-    openZ = Math.sin(open);
-  // The island stands between the middle of the reef and its back edge.
-  const back = 0.3 + random() * 0.35;
-  const main = {
-    x: 0,
-    z: 0,
-    rx: 6.5 + random() * 3,
-    rz: 4.5 + random() * 1.5,
-    // The long axis lies across the opening, so the shores curl round the bay.
-    turn: open - Math.PI / 2 + (random() - 0.5) * 0.5,
-    top: 6 + random() * 3,
-  };
-  main.x = clamp(reef.x - openX * reef.rx * back, 16 - main.rx);
-  main.z = clamp(reef.z - openZ * reef.rz * back, 11 - main.rx * 0.8);
-  const reach = 0.35 + random() * 0.3;
-  const mouth = Math.hypot(openX * main.rx, openZ * main.rz);
-  const bay = {
-    x: main.x + openX * mouth * (1.05 - reach / 2),
-    z: main.z + openZ * mouth * (1.05 - reach / 2),
-    rx: (mouth * reach) / 2 + 1,
-    rz: main.rx * (0.25 + random() * 0.15),
-    turn: open,
-  };
-  const ringRadius = (x: number, z: number) => Math.hypot((x - reef.x) / reef.rx, (z - reef.z) / reef.rz);
-  const ringAngle = (x: number, z: number) => Math.atan2((z - reef.z) / reef.rz, (x - reef.x) / reef.rx);
-  // Where a line from the summit meets the reef.
-  function reefPoint(angle: number) {
-    let t = 0;
-    while (t < 40 && ringRadius(main.x + t * Math.cos(angle), main.z + t * Math.sin(angle)) < 1) t += 0.25;
-    return { x: main.x + t * Math.cos(angle), z: main.z + t * Math.sin(angle) };
+  const reef = { rx: 14 + random() * 1.5, rz: 9.2 + random() };
+  const { hills, bays } = lagoonHills(plan, reef, random);
+  const flip = random() < 0.5 ? -1 : 1;
+  const main = hills[0];
+  const passAngle = 0.3 + random() * 0.4;
+  // Motus gather on the windward reef, leaving the front of the lagoon open.
+  const motus: Islet[] = [];
+  for (let t = 2.35 + random() * 0.4; t < 5.6;) {
+    const rx = 1.7 + random() * 2.2;
+    const step = (length: number) => length / Math.hypot(reef.rx * Math.sin(t), reef.rz * Math.cos(t));
+    t += step(rx);
+    motus.push({
+      x: reef.rx * Math.cos(t),
+      z: reef.rz * Math.sin(t),
+      rx,
+      rz: Math.min(1.8, rx * 0.7),
+      turn: alongRing(reef.rx, reef.rz, t),
+      top: 0.9 + random() * 0.7,
+    });
+    t += step(rx + 1 + random() * 5);
   }
-  // The pass opens on the leeward reef, toward the front.
-  const pass = reefPoint(0.2 + random() * 0.7);
-  const passAngle = ringAngle(pass.x, pass.z);
-  // The motu lies on the windward reef.
-  const motuAt = reefPoint(Math.PI + (random() - 0.5) * 1.2);
-  const islet = { angle: ringAngle(motuAt.x, motuAt.z), size: 1 + random() };
-  const extent = (axis: "x" | "z", sign: number) => (sign * main[axis] + Math.max(main.rx, main.rz)) * sign * scale;
+  const ringRadius = (x: number, z: number) => Math.hypot(x / reef.rx, z / reef.rz);
+  const bay = bays[0] ?? { x: main.x + 1, z: main.z + main.rz };
+  const extent = Math.max(main.rx, main.rz);
   return {
     scale,
+    facesFront: true,
+    sandy: (x, z) =>
+      ringRadius(x / scale, z / scale) > 0.8 &&
+      !hills.some(hill => inEllipse(hill, (flip * x) / scale, z / scale).r < 1.2),
     height(worldX, worldZ) {
-      const x = worldX / scale,
+      const x = (flip * worldX) / scale,
         z = worldZ / scale;
       const rough = relief(worldX, worldZ);
-      // A sandy shelf rings the island before the land rises in a dome. It
+      // A sandy shelf rings each hill before the land rises in a dome. It
       // falls steeply below the water.
-      const { r: fromCentre, angle: around } = inEllipse(main, x, z);
-      const shore = 1 + 0.06 * Math.sin(3 * around + phase) + 0.04 * Math.cos(5 * around - phase);
-      const f = shore - fromCentre;
-      const rise = Math.max(0, f - 0.08);
-      const dome = (rise * (1.4 + main.top * (1 + 0.5 * rough))) / (0.35 + rise);
-      let land = f > 0 ? Math.min(0.75, f * 12) + dome : f * 9;
-      const inBay = inEllipse(bay, x, z).r;
-      land = Math.min(land, (inBay - 1) * (inBay > 1 ? 5 : 9));
-
-      const angle = ringAngle(x, z);
-      const edge = 1 + 0.03 * Math.sin(3 * angle + phase) + 0.02 * Math.cos(5 * angle - phase);
-      const r = ringRadius(x, z) / edge;
-      // The reef stands just awash on the leeward side and rises into a sand
-      // bar toward the windward motu.
-      const windward = 0.5 - 0.5 * Math.cos(angle);
-      const width = 0.1;
-      const band = 1 - Math.abs(r - 1) / width;
-      const channel = Math.exp(-(circular(angle, passAngle) ** 2) / 0.02);
-      const motu = Math.exp(-(circular(angle, islet.angle) ** 2) / 0.08) * islet.size;
-      const crest = 0.3 + 0.7 * windward + motu + 0.2 * rough;
-      // The pass stays deep enough for a boat however high the reef beside it.
-      let water = Math.min(band > 0 ? band * crest - 0.4 : -Infinity, 8 * (1 - channel) - 2.5);
-      // Outside the rim the reef falls steeply to the ocean floor.
-      if (r > 1) water = Math.min(water, (1 + 0.5 * width - r) * 30);
-      // The lagoon has an even sandy floor that deepens toward the pass.
-      else water = Math.max(water, -1.5 - 1.6 * channel * Math.max(0, (r - 0.7) / 0.3));
+      let land = -Infinity;
+      for (const hill of hills) {
+        const { r, angle } = inEllipse(hill, x, z);
+        const f = 1 + 0.06 * Math.sin(3 * angle + phase + hill.x) + 0.04 * Math.cos(5 * angle - phase) - r;
+        const rise = Math.max(0, f - 0.5 / hill.rx);
+        const dome = (rise * (1.4 + hill.top * (1 + 0.5 * rough))) / (0.35 + rise);
+        const spire = hill.spire ? hill.spire * Math.exp(-((r / 0.5) ** 2)) * (1 + 0.3 * rough) : 0;
+        land = Math.max(land, f > 0 ? Math.min(0.75, f * 12) + dome + spire : f * 9);
+      }
+      for (const inlet of bays) {
+        const { r } = inEllipse(inlet, x, z);
+        land = Math.min(land, (r - 1) * (r > 1 ? 5 : 9));
+      }
+      const r = ringRadius(x, z) / (1 + 0.03 * Math.sin(3 * Math.atan2(z, x) + phase));
+      const channel = Math.exp(-(circular(Math.atan2(z / reef.rz, x / reef.rx), passAngle) ** 2) / 0.03);
+      const crest = -0.55 - 2 * channel + 0.3 * rough;
+      // Outside the rim the reef falls steeply to the ocean floor. The
+      // lagoon has an even sandy floor that deepens toward the pass.
+      let water =
+        r > 1
+          ? crest - Math.max(0, r - 1.08) * 30
+          : Math.max(-1.5 - 1.6 * channel * Math.max(0, (r - 0.7) / 0.3), crest - Math.max(0, 0.9 - r) * 14);
+      for (const motu of motus) water = Math.max(water, isletHeight(motu, x, z, rough, phase));
       return Math.floor(Math.max(land, water) / unit) * unit;
     },
-    cove: { x: bay.x, z: bay.z },
+    cove: { x: flip * bay.x, z: bay.z },
     search: {
-      left: extent("x", -1),
-      right: extent("x", 1),
-      back: extent("z", -1),
-      front: extent("z", 1),
+      left: (flip * main.x - extent) * scale,
+      right: (flip * main.x + extent) * scale,
+      back: (main.z - extent) * scale,
+      front: (main.z + extent) * scale,
     },
-    // Favour a site looking across the bay toward the pass.
-    siteBias: (x, z) => 0.1 * Math.hypot(x / scale - pass.x, z / scale - pass.z),
+    siteBias: () => 0,
     density(x, z, h) {
-      // Palms line the beaches and the reef; broadleaves crowd the hills.
+      // Palms crowd the motus and line the beaches; broadleaves cover the hills.
       const grove = (1 + Math.sin(x * 0.7 + phase) * Math.cos(z * 0.55)) / 2;
+      if (ringRadius(x / scale, z / scale) > 0.8 && h < 3) return (0.08 + 0.08 * grove) * (h < 1 ? 0.35 : 1);
       return h < 1 ? 0.05 * grove : h < 2.5 ? 0.08 * grove : 0.13 * grove;
     },
     tree: tropicalGrove(relief),
     beachTrees: true,
     sailing(worldX, worldZ) {
       const r = ringRadius(worldX / scale, worldZ / scale);
+      // A regatta races on the lagoon; a lone boat passes outside the reef.
+      if (cards?.feature === "regatta" && r < 0.85) return 2;
       return r > 1.1 && r < 1.4 ? 1 : 0;
     },
   };

@@ -37,9 +37,10 @@ Hiding them keeps them out of the way for a minute while you move around; the
 button in the corner brings them back.
 
 The opening seed comes from the local calendar date. Reload to revisit today's
-landscape, or press N or click the New button for a random seed. The Christmas and
-Crescent scenes deal each day a layout, such as a frozen river or an atoll, and a
-feature, such as a market or a lighthouse, so neighbouring days differ. The address bar
+landscape, or press N or click the New button for a random seed. The Christmas,
+Crescent, Lagoon, Cliff and Desert scenes deal each day a layout, such as a frozen
+river or an atoll, and a feature, such as a market or a lighthouse, so neighbouring
+days differ. The address bar
 keeps every setting, so a copied URL opens the same view. The `scene`, `framing`,
 `light`, `seed`, `season`, `density`, `size`, `zoom`, `yaw`, `tilt`, `panx` and `pany`
 URL parameters open a particular composition,

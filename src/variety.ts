@@ -9,6 +9,21 @@ import { seededRandom } from "./random";
 type Decks = { plans: readonly string[]; features: readonly string[]; alike: readonly (readonly [string, string])[] };
 /** @public Read by scripts/check-scenes.ts through Vite, which knip cannot trace. */
 export const decks: Record<string, Decks> = {
+  island: {
+    plans: ["maupiti", "peak", "twin", "scatter"],
+    features: ["quiet", "hamlet", "lighthouse", "regatta"],
+    alike: [],
+  },
+  cliff: {
+    plans: ["headland", "cove", "arch", "needles", "sisters"],
+    features: ["quiet", "windmill", "hamlet", "pasture", "fleet"],
+    alike: [],
+  },
+  desert: {
+    plans: ["mesas", "buttes", "canyon", "dunes"],
+    features: ["quiet", "pueblo", "paddocks", "grove"],
+    alike: [],
+  },
   crescent: {
     plans: ["bay", "caldera", "atoll", "broken", "hook"],
     features: ["quiet", "lighthouse", "hamlet", "regatta", "stacks"],
@@ -40,10 +55,12 @@ const lookAlike = ({ alike }: Decks, a: string, b: string) =>
 
 // Deal a card for every day up to and including `day`, from a deck shuffled
 // afresh each time it runs out. `fits` says whether the last card of a run
-// may follow the ones before it.
-function deal(cards: readonly string[], day: number, salt: number, fits: (run: string[]) => boolean) {
+// may follow the ones before it. A small deck can shuffle into a corner that
+// no order fits, so `fits` hears how many shuffles have failed and can relax.
+function deal(cards: readonly string[], day: number, salt: number, fits: (run: string[], failures: number) => boolean) {
   const random = seededRandom(salt);
   const run: string[] = [];
+  let failures = 0;
   while (run.length <= day) {
     const deck = [...cards];
     for (let i = deck.length - 1; i > 0; i--) {
@@ -52,7 +69,11 @@ function deal(cards: readonly string[], day: number, salt: number, fits: (run: s
     }
     // Shuffle again when a card does not fit.
     const start = run.length;
-    if (!deck.every(card => run.push(card) && fits(run))) run.length = start;
+    if (deck.every(card => run.push(card) && fits(run, failures))) failures = 0;
+    else {
+      run.length = start;
+      failures++;
+    }
   }
   return run.slice(0, day + 1);
 }
@@ -63,7 +84,8 @@ const combinationRest = 10;
 
 // The cards dealt to a scene on a date, in the date's own time zone.
 // Neighbouring days never look alike, a card rests for at least two days
-// before it returns, and a whole combination rests for longer.
+// before it returns, and a whole combination rests for longer where the deck
+// allows.
 function dealtCards(scene: string, date: Date): Cards | undefined {
   const deck = decks[scene];
   if (!deck) return;
@@ -76,10 +98,11 @@ function dealtCards(scene: string, date: Date): Cards | undefined {
     1,
     run => rested(run) && (run.length < 2 || !lookAlike(deck, run[run.length - 1], run[run.length - 2])),
   );
-  const features = deal(deck.features, day, 2, run => {
+  const features = deal(deck.features, day, 2, (run, failures) => {
     const last = run.length - 1;
     if (!rested(run)) return false;
-    for (let i = Math.max(0, last - combinationRest); i < last; i++)
+    const rest = combinationRest - Math.floor(failures / 200);
+    for (let i = Math.max(0, last - rest); i < last; i++)
       if (run[i] === run[last] && plans[i] === plans[last]) return false;
     return true;
   });

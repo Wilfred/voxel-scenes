@@ -73,7 +73,7 @@ function islandScene(
 export const scenes: Record<string, Scene> = {
   island: islandScene(
     "Island",
-    "A wooded island of ridges and drowned valleys inside a palm-fringed reef and shallow lagoon, with a cottage above its bay",
+    "Wooded hills inside a shallow lagoon, with palm islets on the reef round it and a cottage above the water",
     "tropical",
   ),
   crescent: islandScene(
@@ -175,8 +175,7 @@ export const scenes: Record<string, Scene> = {
   },
   cliff: {
     name: "Cliff",
-    description:
-      "A lighthouse on a headland of banded sea cliffs, with the keeper's cottage behind it and sea stacks off the point",
+    description: "A lighthouse above banded sea cliffs, with the keeper's cottage behind it",
     generate: buildCliff,
     framing: ({ focus }) => ({
       focus,
@@ -191,7 +190,7 @@ export const scenes: Record<string, Scene> = {
   },
   desert: {
     name: "Desert",
-    description: "Banded mesas behind a palm oasis, with an adobe house beside the spring",
+    description: "Banded rock and dunes behind a palm oasis, with an adobe house beside the spring",
     generate: buildDesert,
     framing: ({ focus }) => ({
       focus,
