@@ -26,7 +26,8 @@ const params = new URLSearchParams(location.search);
 // The vista's vertical field of view, in degrees.
 const vistaFov = 36;
 // The highest the horizon may sit in a vista, in clip space. Distant land
-// reaches a little below it, leaving the sky about a fifth of the frame.
+// reaches a little below it, leaving the sky about a fifth of the frame. A
+// scene with mountains on its skyline can lower it.
 const vistaHorizon = 0.65;
 
 // A close-up frames a few features around the focus for small portrait
@@ -571,8 +572,9 @@ if (!context) {
       const ahead = new THREE.Vector3(-offset.x, 0, -offset.z).setLength(1e4).add(camera.position);
       const horizonY = ahead.project(camera).y;
       const focusY = focus.clone().project(camera).y;
-      if ((horizonY - fit.centerY) * fit.zoom > vistaHorizon) {
-        fit.centerY = Math.min(horizonY - vistaHorizon / fit.zoom, focusY + (framing.focusDrop ?? 0.6) / fit.zoom);
+      const highest = framing.horizon ?? vistaHorizon;
+      if ((horizonY - fit.centerY) * fit.zoom > highest) {
+        fit.centerY = Math.min(horizonY - highest / fit.zoom, focusY + (framing.focusDrop ?? 0.6) / fit.zoom);
       }
     }
     if (!model) keepInFrame(generated.flying ?? [], close);

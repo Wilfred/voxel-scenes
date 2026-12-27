@@ -9,6 +9,8 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { buildCottage } from "./cottage";
 import { designNames } from "./designs";
 import { addBird, swan } from "./waterbirds";
+import { expeditionShip } from "./expedition-ship";
+import { fieldHut } from "./field-hut";
 import { addPenguin } from "./penguins";
 import { boats } from "./boats";
 import { adobe } from "./desert";
@@ -319,6 +321,7 @@ function library(renderer: THREE.WebGLRenderer) {
   section("houses", "Houses", [
     ...designNames.cottage.map((name, i) => ({ name, draw: (box: Box) => buildCottage(box, i) })),
     { name: "Adobe house", draw: adobe },
+    { name: "Field hut", draw: fieldHut },
   ]);
   section("working", "Working buildings and landmarks", [
     ...(Object.keys(buildingNames) as (keyof typeof buildingNames)[]).map(kind => ({
@@ -340,6 +343,7 @@ function library(renderer: THREE.WebGLRenderer) {
   ]);
   section("props", "Boats and props", [
     ...boats,
+    { name: "Expedition ship", draw: (box: Box) => expeditionShip(box, 0, 0, 0, 0) },
     { name: "Handcart", draw: cart },
     { name: "Produce stall", draw: stall },
     { name: "Stacked firewood", draw: (box: Box) => firewood(box, 0, 0, 0) },

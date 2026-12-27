@@ -1,7 +1,7 @@
 ![voxel scenes logo](logo.png)
 
 Generate a cosy voxel landscape in the browser and save it as a desktop wallpaper.
-Choose Lagoon island, Crescent bay, Island chain, Winter skerries, Woodland stream,
+Choose Lagoon island, Crescent bay, Island chain, Antarctic bay, Woodland stream,
 Orchard millpond, Hillside falls, Coast and valley, Christmas cottage,
 Lighthouse cliffs or Desert oasis.
 [Open the generator](https://www.wilfred.me.uk/voxel-scenes/) or

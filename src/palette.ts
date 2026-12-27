@@ -96,6 +96,8 @@ export const assetColours = {
   cloth: { canvas: palette.beige, dyed: palette.green },
   gull: { wing: 0xabb6b8 },
   penguin: { bib: 0xf1dfa6, ear: 0xe2a338 },
+  // Antarctic snow, cool enough to stay white in warm sunlight.
+  snow: 0xe9f4ff,
   // Christmas lights and the lighthouse lamp, which shine unlit.
   lights: { lamp: 0xfff1c9, string: [0xffd27a, 0xff7a5c, 0xfff1c9, 0xffb347] },
 } as const;
@@ -106,10 +108,10 @@ export function grassShade(t: number) {
   return shades[Math.max(0, Math.min(shades.length - 1, Math.round(t * (shades.length - 1))))];
 }
 
-// Pick a sea bed shade from 0 (shallow) to 1 (deep). A sandy bed shelves
-// through mud to silt, and a rocky one from stone to silt.
-export function seabedShade(t: number, rocky = false) {
-  const { sand, mud, silt, stone } = palette;
-  const shades = rocky ? [stone, silt] : [sand, mud, silt];
+// Pick a sea bed shade from 0 (shallow) to 1 (deep), as sand shelves through
+// mud to silt.
+export function seabedShade(t: number) {
+  const { sand, mud, silt } = palette;
+  const shades = [sand, mud, silt];
   return shades[Math.max(0, Math.min(shades.length - 1, Math.round(t * (shades.length - 1))))];
 }

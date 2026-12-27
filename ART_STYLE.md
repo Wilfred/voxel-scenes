@@ -213,6 +213,17 @@ cover from a steep face, so outcrops follow the beds of the hills rather than
 standing at random. Draw falling water as uneven, chunky whitewater
 rather than regular bars.
 
+In Antarctica, give most of the ground to a sea scattered with floes and bergs,
+with the coast low and far off and open water beyond it. Gather the ice round a
+broad lead of clear water rather than spreading it evenly. Let snow cover
+nearly all the land. Glaciers and bergs are white above the water, with bare
+ice only where the sea washes them, and rock shows on a few of the steepest
+crags. Weather the ice with the land, so its front slumps between standing
+columns. Shape bergs as worn mounds, tilted wedges and paired peaks rather than
+flat-topped blocks, and build all floating ice and the glacier's front from
+blocks half the width of the land's. A red hut and a red-hulled ship at anchor
+are the accents, and no berg stands in front of the ship.
+
 ## When to subdivide a voxel
 
 Terrain, paths and stair rises follow their terrain lattice. Buildings, trees

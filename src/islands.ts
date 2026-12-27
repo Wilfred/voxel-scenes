@@ -31,11 +31,9 @@ type IslandShape = {
   sandy?: (x: number, z: number) => boolean;
   // The cottage looks out toward +z, so the camera sees into the bay.
   facesFront?: boolean;
-  // Snow lies on level rock, sea ice floats offshore and penguins stand on both.
-  polar?: boolean;
 };
 
-export type IslandKind = "crescent" | "tropical" | "isles" | "skerries";
+export type IslandKind = "crescent" | "tropical" | "isles";
 
 const unit = 0.5;
 
@@ -60,7 +58,7 @@ export function islandShape(
   cards?: Cards,
 ): IslandShape {
   const phase = random() * Math.PI * 2;
-  return { crescent, tropical, isles, skerries }[kind](random, phase, 2 * density, relief, cards);
+  return { crescent, tropical, isles }[kind](random, phase, 2 * density, relief, cards);
 }
 
 type Bay = { x: number; z: number; rx: number; rz: number };
@@ -591,90 +589,5 @@ function isles(
     },
     tree: (x, z) => ({ species: relief(x + 41, z - 67) > 0.1 ? "pine" : "broadleaf" }),
     beachTrees: false,
-  };
-}
-
-// A snowy, rocky island with a craggy summit, ringed by low skerries and
-// sea stacks in a wide, cold sea. Rock breaks steeply from the water, with
-// a few level shelves by the shore where penguins can stand.
-function skerries(
-  random: () => number,
-  phase: number,
-  scale: number,
-  relief: (x: number, z: number) => number,
-): IslandShape {
-  const main = {
-    x: -2 + random() * 2,
-    z: -1 - random() * 1.5,
-    rx: 10 + random() * 2.5,
-    rz: 6.5 + random() * 1.5,
-    top: 10 + random() * 3,
-  };
-  const islets = [main];
-  const clamp = (v: number, limit: number) => Math.max(-limit, Math.min(limit, v));
-  const start = random() * Math.PI * 2;
-  // Place an islet beyond the main island's shore along `angle`, inside the
-  // rectangular model's frame.
-  const beside = (angle: number, rx: number, rz: number, gap: number, top: number) => {
-    const cos = Math.cos(angle),
-      sin = Math.sin(angle);
-    const reach = Math.hypot(cos * main.rx, sin * main.rz) + Math.hypot(cos * rx, sin * rz) + gap;
-    islets.push({
-      x: clamp(main.x + cos * reach, 17.5 - rx),
-      z: clamp(main.z + sin * reach, 12.5 - rz),
-      rx,
-      rz,
-      top,
-    });
-  };
-  // A second, smaller island across a sound from the first.
-  const second = 3.5 + random() * 2;
-  beside(start, second * 1.3, second, 1.5 + random() * 2, 4 + random() * 3);
-  const count = 6 + Math.floor(random() * 3);
-  for (let i = 1; i <= count; i++) {
-    const angle = start + (i / (count + 1)) * Math.PI * 2 + (random() - 0.5) * 0.5;
-    // Sea stacks are narrow and tall; skerries low and broader.
-    const stack = random() < 0.35;
-    const size = stack ? 1 + random() * 0.6 : 1.5 + random() * 1.8;
-    beside(angle, size * (1 + random() * 0.4), size, 1 + random() * 4, stack ? 3 + random() * 3 : 1 + random() * 2.5);
-  }
-  const neighbour = islets
-    .slice(1)
-    .reduce((a, b) => (Math.hypot(a.x - main.x, a.z - main.z) < Math.hypot(b.x - main.x, b.z - main.z) ? a : b));
-  return {
-    scale,
-    height(worldX, worldZ) {
-      const x = worldX / scale,
-        z = worldZ / scale;
-      // Finer noise breaks the slopes into crags and gullies.
-      const crag = relief(2.7 * worldX + 211, 2.7 * worldZ - 157);
-      let h = -Infinity;
-      for (const isle of islets) {
-        const angle = Math.atan2((z - isle.z) / isle.rz, (x - isle.x) / isle.rx);
-        const edge = 1 + 0.12 * Math.sin(3 * angle + phase + isle.x) + 0.07 * Math.cos(7 * angle - phase);
-        const f = edge - Math.hypot((x - isle.x) / isle.rx, (z - isle.z) / isle.rz);
-        // A low shelf at the waterline, then rock rising to a ragged top.
-        const rise = Math.min(1, Math.max(0, f - 0.12) * 1.7);
-        const v = f > 0 ? 0.5 + isle.top * rise ** 1.2 * (0.8 + 0.5 * crag) : f * 14;
-        h = Math.max(h, v);
-      }
-      return Math.floor(h / unit) * unit;
-    },
-    cove: { x: (main.x + neighbour.x) / 2, z: (main.z + neighbour.z) / 2 },
-    search: {
-      left: (main.x - main.rx) * scale,
-      right: (main.x + main.rx) * scale,
-      back: (main.z - main.rz) * scale,
-      front: (main.z + main.rz) * scale,
-    },
-    siteBias: () => 0,
-    // Snowy pines stand in groves on the lower slopes, below bare crags.
-    density(x, z, h) {
-      const grove = relief(x - 83, z + 29);
-      return h >= 1.5 && h < 7 && grove > 0 ? 0.1 : 0;
-    },
-    tree: () => ({ species: "pine" }),
-    beachTrees: false,
-    polar: true,
   };
 }

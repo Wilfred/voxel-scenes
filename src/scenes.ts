@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { buildAntarctic } from "./antarctic";
 import { buildCliff } from "./cliff";
 import { buildDesert } from "./desert";
 import { buildCoast, coastVistaRadius } from "./coast";
@@ -35,6 +36,9 @@ export type Framing = {
   // How far below the middle of a vista the focus may sink to make room for
   // sky, as a fraction of the frame's half-height.
   focusDrop?: number;
+  // The highest the horizon may sit in a vista, in clip space, where mountains
+  // stand above it.
+  horizon?: number;
 };
 
 export type Scene = {
@@ -48,7 +52,7 @@ export type Scene = {
   deepWater: number;
 };
 
-function islandScene(description: string, kind: IslandKind, deepWater: number = palette.water.sea): Scene {
+function islandScene(description: string, kind: IslandKind): Scene {
   return {
     description,
     generate: options => buildIsland(options, kind),
@@ -63,7 +67,7 @@ function islandScene(description: string, kind: IslandKind, deepWater: number = 
     }),
     waterPlane: true,
     coastal: true,
-    deepWater,
+    deepWater: palette.water.sea,
   };
 }
 
@@ -74,11 +78,22 @@ export const scenes: Record<string, Scene> = {
   ),
   crescent: islandScene("A palm-fringed crescent bay with a wooded ridge and a cottage above the beach", "crescent"),
   isles: islandScene("A chain of wooded islands along a drowned ridge, with a cottage on the largest", "isles"),
-  skerries: islandScene(
-    "A snowy, rocky island among skerries and drifting sea ice, with penguins on the shore and a cottage above the landing",
-    "skerries",
-    palette.water.polar,
-  ),
+  antarctic: {
+    description:
+      "An icy sea full of floes and bergs below a glacier, with an expedition ship at anchor and penguins on an islet beside a red field hut",
+    generate: buildAntarctic,
+    framing: ({ focus }) => ({
+      focus,
+      thirds: true,
+      focusRadius: 15,
+      horizon: 0.5,
+      modelTarget: new THREE.Vector3(0, 3, 0),
+      modelHeight: 32,
+    }),
+    waterPlane: true,
+    coastal: true,
+    deepWater: palette.water.polar,
+  },
   woods: {
     description: "A stream winding through woodland with a timber footbridge",
     generate: buildWoods,
