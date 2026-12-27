@@ -64,7 +64,8 @@ the sky distinct values so their broad shapes read clearly across the wallpaper.
   sea almonds behind a beach, breadfruit on higher ground and bananas in a
   cottage garden. Coconut palms line every tropical beach: a curving trunk,
   fronds that arch up before they droop, and a heavy bunch of golden nuts
-  below them. Give each palm the feature that names it, such as the royal
+  below them. They lean toward the open light over the water, and stand
+  straight inland. Give each palm the feature that names it, such as the royal
   palm's green crownshaft or the fan palm's skirt of dead fronds.
 - Use one wood colour for living trunks and built timber. Let the warm roof
   tile be the main accent in a green landscape.

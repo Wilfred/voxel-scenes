@@ -16,7 +16,7 @@ import { findSite, reservoir } from "./sites";
 import { weatheredLand } from "./erosion";
 import { cachedLattice, groundColumns, terrainField } from "./terrain";
 import { pier, shoreStairs, stairTreads } from "./trail-details";
-import { treePlanter } from "./trees";
+import { seawardLean, treePlanter, type Species } from "./trees";
 import { voxel } from "./scale";
 import { lighthouse } from "./lighthouse";
 import { at, facing, glowBatch, voxelBatch } from "./voxels";
@@ -229,7 +229,11 @@ export function buildIsland(
   const bedDepth = (x: number, z: number, y: number) => THREE.MathUtils.clamp(-y / 7 + patches(x, z) * 0.25, 0, 1);
   // The smooth deep floor grades between the shallow and deep colours.
   const floorTint = (x: number, z: number, y: number) => bedColor.copy(wetSand).lerp(silt, bedDepth(x, z, y));
-  const plantTree = treePlanter(box, designs, seed, shape.polar);
+  const planter = treePlanter(box, designs, seed, shape.polar);
+  const atSea = (x: number, z: number) => naturalHeight(x, z) < 0;
+  function plantTree(x: number, top: number, z: number, species: Species, young: boolean, design?: number) {
+    planter(x, top, z, species, young, design, false, species === "palm" ? seawardLean(x, z, atSea) : undefined);
+  }
 
   // Walk inland from the shore stairs along contours, up to `limit` cells,
   // with the way to each cell reached.

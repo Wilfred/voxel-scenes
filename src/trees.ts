@@ -1,7 +1,7 @@
 import { voxel } from "./scale";
 import { designsFor, type Designs } from "./designs";
 import { assetColours, palette } from "./palette";
-import { cardinal, cellKey, diagonal } from "./cells";
+import { cardinal, cellKey, diagonal, type Cell } from "./cells";
 import type { Box } from "./voxels";
 
 export type Species = "pine" | "broadleaf" | "palm" | "tropical" | "shrub";
@@ -12,7 +12,7 @@ export type Species = "pine" | "broadleaf" | "palm" | "tropical" | "shrub";
 // Saplings have their own profiles rather than scaled-down adults.
 type Tier = [number, number, number];
 type Profile = Tier[];
-type Builder = (sapling: boolean) => Part[];
+type Builder = (sapling: boolean, upright: boolean) => Part[];
 
 // Woodland trees are faceted: square tiers step in, a voxel each side,
 // above and below the widest, so every crown reads as a cut gem.
@@ -154,10 +154,11 @@ const freeForms: Record<"palm" | "tropical" | "shrub", (Builder | [Profile, Prof
     // Coconut palm: a slender trunk curving up from a leaning foot to a
     // full, fountain-shaped crown. Its upper fronds arch out and its lower
     // ones droop well below the bunches of golden nuts round the trunk top.
-    sapling => {
+    // Away from the shore the trunk grows upright.
+    (sapling, upright) => {
       const parts: Part[] = [];
       const height = sapling ? 6 : 14;
-      const top = palmTrunk(parts, height, sapling ? [3] : [2, 4, 7, 11]);
+      const top = palmTrunk(parts, height, upright ? [] : sapling ? [3] : [2, 4, 7, 11]);
       if (!sapling) for (const [w, d] of [[3, 1], [1, 3]]) parts.push({ x: 0, y: 0.5, z: 0, width: w, height: 1, depth: d, part: "trunk" });
       palmCrown(parts, top, height, sapling ? [-1, 0, 1] : [-1, -2, -2, -1, 0, 2], sapling ? [0, 1, 2] : [-1, -1, 0, 1, 3]);
       if (!sapling) coconuts(parts, top, height);
@@ -346,6 +347,26 @@ export function plantStand(
   }
 }
 
+// Beach palms lean toward the light, which is strongest over open water, and
+// curve back upright above. Sum the pull of the water around a palm, nearer
+// water counting for more. The result is zero out of reach of the shore,
+// where the light comes from overhead and palms grow straight.
+export function seawardLean(x: number, z: number, water: (x: number, z: number) => boolean): Cell {
+  const reach = 6;
+  const lean = { x: 0, z: 0 };
+  for (let dz = -reach; dz <= reach; dz++)
+    for (let dx = -reach; dx <= reach; dx++) {
+      const squared = dx * dx + dz * dz;
+      if (!squared || squared > reach * reach || !water(x + dx, z + dz)) continue;
+      lean.x += dx / squared;
+      lean.z += dz / squared;
+    }
+  return lean;
+}
+
+// The quarter turns that bring a model leaning along +x nearest to `lean`.
+const turnToward = ({ x, z }: Cell) => (Math.abs(x) >= Math.abs(z) ? (x < 0 ? 2 : 0) : z < 0 ? 1 : 3);
+
 // With `snow`, fresh snow lies on every tier of each crown.
 export function treePlanter(box: Box, designs: Designs, seed = 0, snow = false) {
   type CrownBox = { x: number; y: number; z: number; width: number; height: number; depth: number };
@@ -357,8 +378,18 @@ export function treePlanter(box: Box, designs: Designs, seed = 0, snow = false) 
   // Pines, broadleaves and palms take the seed's design unless the caller
   // names one. Tropical trees and shrubs fill different roles, so callers
   // always name them.
-  // A `laden` tree carries heavier snow.
-  return (x: number, ground: number, z: number, species: Species, sapling: boolean, design?: number, laden = false) => {
+  // A `laden` tree carries heavier snow. A `lean` turns the tree to face that
+  // way, or stands a coconut palm upright when zero.
+  return (
+    x: number,
+    ground: number,
+    z: number,
+    species: Species,
+    sapling: boolean,
+    design?: number,
+    laden = false,
+    lean?: Cell,
+  ) => {
     // Centre the trunk on a voxel so every tier edge lies on the grid.
     const gx = Math.floor(x / voxel);
     const gy = Math.round(ground / voxel);
@@ -390,8 +421,9 @@ export function treePlanter(box: Box, designs: Designs, seed = 0, snow = false) 
           ? { ...colours[species], trunk: palette.white }
           : colours[species];
     const twist = Math.imul(gx ^ seed, 73856093) ^ Math.imul(gz, 19349663);
-    const turn = (twist ^ (twist >>> 16)) & 3;
-    const parts = treeParts(species, index, sapling, crowded).map(p => {
+    const upright = !!lean && !lean.x && !lean.z;
+    const turn = lean && !upright ? turnToward(lean) : (twist ^ (twist >>> 16)) & 3;
+    const parts = treeParts(species, index, sapling, crowded, upright).map(p => {
       // Turn the model a whole number of quarter turns about its trunk.
       let { x, z, width, depth } = p;
       for (let i = 0; i < turn; i++) [x, z, width, depth] = [z, -x, depth, width];
@@ -482,9 +514,9 @@ const colours: Record<Species, Record<Part["part"], number>> = {
 };
 
 // Stack a profile's tiers from the ground, or draw a free-form model.
-function treeParts(species: Species, index: number, sapling: boolean, crowded: boolean): Part[] {
+function treeParts(species: Species, index: number, sapling: boolean, crowded: boolean, upright: boolean): Part[] {
   const design = species === "pine" || species === "broadleaf" ? profiles[species][index] : freeForms[species][index];
-  if (typeof design === "function") return design(sapling);
+  if (typeof design === "function") return design(sapling, upright);
   return stack(design[sapling ? 1 : 0], crowded, !(species === "pine" || species === "broadleaf"));
 }
 
