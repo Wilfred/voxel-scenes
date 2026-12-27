@@ -318,7 +318,7 @@ export function buildIsland(
       if (!house) continue;
       const top = buildCottage(facing(box, house.x, house.floor, house.z, 0, 1), design);
       extraChimneys.push(top.add(new THREE.Vector3(house.x, house.floor, house.z)));
-      // A boardwalk joins the door to the landing.
+      // A path joins the door to the landing.
       const way = walks(200).find(p => p.x === house.x + doorX && p.z === house.z + 2);
       for (const p of way?.approach ?? []) lanes.add(cellKey(p.x, p.z));
     }
@@ -369,12 +369,12 @@ export function buildIsland(
       const top = h + unit;
       // Rock rises to a surface course of grass or snow; beaches are sand
       // all the way down.
-      const path = yards.onPath(x, z);
-      const boards = lanes.has(cellKey(x, z));
+      const lane = lanes.has(cellKey(x, z));
+      const path = lane || yards.onPath(x, z);
       const turfOnSand = h >= 1 && shape.sandy?.(x, z);
-      if (boards || turfOnSand) {
-        const cover = boards ? palette.wood : path ? palette.tan : grassShade(h / 8 + 0.25 * relief(x - 29, z + 47));
-        columns.solid(x, z, top - unit, h < 1 || turfOnSand ? palette.sand : palette.stone);
+      if (turfOnSand) {
+        const cover = path ? palette.tan : grassShade(h / 8 + 0.25 * relief(x - 29, z + 47));
+        columns.solid(x, z, top - unit, palette.sand);
         overSand(x, top - unit / 2, z, unit, unit, unit, cover);
       } else if (shape.polar) {
         // Snow lies on level rock; cliffs and the tideline stay bare.
@@ -390,11 +390,12 @@ export function buildIsland(
           h,
         );
       } else {
-        columns.solid(x, z, top, path ? palette.tan : palette.sand);
+        // Feet leave no path on a beach.
+        columns.solid(x, z, top, palette.sand);
         if (!(shape.beachTrees && h > 0)) continue;
       }
       const density = shape.density(x, z, h);
-      if (built(x, z) || boards) continue;
+      if (built(x, z) || lane) continue;
       if (yards.near(x, z) || yards.onPath(x, z) || Math.hypot(x - centreX, z - centreZ) < 3.5 || random() > density)
         continue;
       const { species, design } = shape.tree(x, z, h, Math.hypot(x - centreX, z - centreZ));

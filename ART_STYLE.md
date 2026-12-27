@@ -89,6 +89,10 @@ from its chimney, two walkers on a mountain saddle, or a few deer peeking
 out between the trees can give the whole scene a sense of scale. Let the
 terrain catch the eye first and leave these details for a second glance.
 
+Light a fire only in a scene's main houses, about one in four, so smoke marks
+the focal point. Leave beaches and sandy banks bare: people walk straight
+across sand, so paths and boardwalks begin where the grass does.
+
 Give each animal a reason to be there. Gulls float in the shallows along a
 quiet shore, all facing into the wind that carries the chimney smoke, and fly
 over land, where they show white against the trees. Penguins stand in a

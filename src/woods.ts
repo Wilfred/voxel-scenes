@@ -195,7 +195,9 @@ export function buildWoods({ seed, model, density, designs = designsFor(seed) }:
               : h < 1
                 ? palette.sand
                 : grassShade(h / 24 + 0.25 * relief(x - 29, z + 47));
-        const tint = yards.onPath(x, z) || pathHeight !== undefined ? palette.tan : groundColor;
+        // Feet leave no path on the sandy banks.
+        const onPath = yards.onPath(x, z) || pathHeight !== undefined;
+        const tint = onPath && groundColor !== palette.sand ? palette.tan : groundColor;
         land.cell(x, z, h, tint, { water: h < 0 ? 0 : undefined, solid: true });
       }
       if (h < 0.5 || clear.covers(x, z)) continue;

@@ -500,14 +500,15 @@ export function buildCoast({
     const isWet = path === undefined && wet(x, z);
     const beach = !isWet && h <= 1 && coastZ(x) - z < 4 && Math.abs(x - riverX(z)) > riverHalf(z) + 1;
     const color =
-      path !== undefined || lofts.onPath(x, z) || barns.onPath(x, z)
-        ? palette.tan
-        : isWet
-          ? seaward(x, z) <= 0
-            ? seabed(h)
-            : palette.mud
-          : beach
-            ? palette.sand
+      // Feet leave no path on a beach.
+      beach
+        ? palette.sand
+        : path !== undefined || lofts.onPath(x, z) || barns.onPath(x, z)
+          ? palette.tan
+          : isWet
+            ? seaward(x, z) <= 0
+              ? seabed(h)
+              : palette.mud
             : weathered.rocky(x, z, elevation)
               ? palette.stone
               : grassShade((h - lift(z)) / 14 + 0.25 * relief(x - 29, z + 47));

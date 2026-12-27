@@ -3,7 +3,8 @@ import { palette } from "./palette";
 import { voxel } from "./scale";
 
 // A small plume of voxel puffs over each chimney, drifting slowly downwind
-// toward +x.
+// toward +x. One house in four has a fire lit, starting with the main ones,
+// so smoke draws the eye to the heart of a scene.
 export function createSmoke() {
   const plume = new THREE.Group();
   const geometry = new THREE.BoxGeometry(voxel, voxel, voxel);
@@ -13,7 +14,7 @@ export function createSmoke() {
     for (const { mesh } of puffs) mesh.material.dispose();
     plume.clear();
     puffs = [];
-    chimneys.forEach((chimney, c) => {
+    chimneys.slice(0, Math.ceil(chimneys.length / 4)).forEach((chimney, c) => {
       for (let i = 0; i < puffsPerPlume; i++) {
         const material = new THREE.MeshLambertMaterial({
           color: palette.white,

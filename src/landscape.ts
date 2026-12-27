@@ -37,7 +37,7 @@ export type Generated = {
   // How far the vista looks down on this landscape's layout, in degrees,
   // over the scene's usual framing.
   view?: { pitch: number };
-  // Chimney tops that smoke.
+  // Chimney tops, those of the scene's main houses first.
   chimneys?: THREE.Vector3[];
   // The rectangle of terrain a rectangular model shows.
   bounds: Bounds;
