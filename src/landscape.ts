@@ -32,6 +32,11 @@ export type Generated = {
   routes: Route[];
   // The building or crossing the eye should settle on.
   focus: THREE.Vector3;
+  // What a close-up composes its frame from: the centrepiece at the focus,
+  // then the buildings and props round it.
+  subjects?: THREE.Box3[];
+  // Extras in the air, sharing one position, which the page moves into frame.
+  flying?: THREE.Mesh[];
   // The direction the focus faces, as an azimuth from +z.
   facade?: number;
   // How far the vista looks down on this landscape's layout, in degrees,

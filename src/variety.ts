@@ -31,7 +31,7 @@ export const decks: Record<string, Decks> = {
   },
   christmas: {
     plans: ["dell", "lake", "river", "peak", "clearing", "fell"],
-    features: ["quiet", "market", "windmill", "village", "farm", "woodyard"],
+    features: ["quiet", "market", "village", "farm", "woodyard"],
     alike: [
       ["dell", "clearing"],
       ["peak", "fell"],

@@ -13,6 +13,7 @@ import { createSky } from "./sky";
 import { screenSize } from "./screen";
 import { framingPoints, openingOffset, vistaReach, zoomToFit } from "./framing";
 import { clearView } from "./sightline";
+import { composeCloseup } from "./closeup";
 import type { Generated } from "./landscape";
 import { scenes, type Framing, type Scene } from "./scenes";
 
@@ -33,7 +34,7 @@ const vistaHorizon = 0.65;
 // tall sky: at a fraction of the vista's distance, looking down a few
 // degrees, fitting the land within a radius of the focus per unit of voxel
 // density, and setting the focus at a height in the frame, in clip space.
-const closeup = { distance: 0.25, pitch: 5, radius: 4.5, focusY: -0.5 };
+const closeup = { distance: 0.25, pitch: 12, radius: 4.5, focusY: -0.5 };
 
 // A generated landscape as the page shows it.
 type Landscape = { scene: Scene; generated: Generated; framing: Framing; water: THREE.Mesh[]; swell: Swell };
@@ -372,10 +373,12 @@ if (!context) {
     sky.update(seed, preset, horizon, haze, density);
     scene.background = model ? new THREE.Color(skyColours.backdrop) : null;
     // Keep the focus crisp and let the haze close in on the far terrain.
+    // A close-up hazes over the same stretch of land as the vista.
     const reach = distance();
+    const vista = vistaReach(landscape?.framing.modelHeight ?? 26, density);
     scene.fog = model
       ? new THREE.FogExp2(horizon, preset.haze / density)
-      : new THREE.Fog(haze, reach * 0.9, reach * (1 + 0.003 / preset.haze));
+      : new THREE.Fog(haze, reach + (reach < vista ? 0.1 : -0.1) * vista, reach + (vista * 0.003) / preset.haze);
     sun.color.setHex(preset.sunlight);
     sun.intensity = preset.sun;
     skyLight.intensity = preset.ambient;
@@ -393,7 +396,7 @@ if (!context) {
   // Cover the land the camera sees clearly, at about five shadow texels per
   // voxel where the GPU allows.
   function fitShadow(light: THREE.Vector3) {
-    const radius = camera === modelCamera ? 56 * density : 0.9 * distance();
+    const radius = camera === modelCamera ? 56 * density : Math.max(0.9 * distance(), 45 * density);
     const size = THREE.MathUtils.clamp(
       THREE.MathUtils.ceilPowerOfTwo((2 * radius) / 0.05),
       2048,
@@ -465,6 +468,19 @@ if (!context) {
       sea.scale.set(generated.seaExtent / width, generated.seaExtent / height, 1);
     }
   }
+  // Slide flying parts across the opening view until they are well inside the
+  // frame. A tall frame has open sky to lower them into; in a wide close-up
+  // hills can reach the top, so they may pass above it.
+  function keepInFrame(parts: THREE.Mesh[], close: boolean) {
+    if (!parts.length) return;
+    const place = parts[0].position.clone().project(camera);
+    const inFrame = (value: number, centre: number, low: number, high: number) =>
+      centre + THREE.MathUtils.clamp((value - centre) * fit.zoom, low, high) / fit.zoom;
+    place.x = inFrame(place.x, fit.centerX, -0.6, close ? 0.1 : 0.5);
+    if (aspect() < 1) place.y = inFrame(place.y, fit.centerY, close ? 0.35 : -1, close ? 0.5 : 0.8);
+    place.unproject(camera);
+    for (const part of parts) part.position.copy(place);
+  }
   // Set the opening view, then keep any orbit the viewer made relative to
   // the opening angle.
   function frameCamera({ generated, framing }: Landscape, model: boolean, close: boolean) {
@@ -478,6 +494,8 @@ if (!context) {
     // takes in a whole island.
     const focus = close ? generated.focus : framing.focus;
     const offset = openingOffset(generated.facade ?? 0, framing.modelRise ?? 60);
+    const portrait = aspect() < 1 ? framing.portrait : undefined;
+    let composed: ReturnType<typeof composeCloseup>;
     orbit.minPolarAngle = 0.3;
     if (model) {
       target.copy(framing.modelTarget);
@@ -497,9 +515,11 @@ if (!context) {
       const reach = distance();
       if (close) {
         const azimuth = Math.atan2(offset.x, offset.z);
-        offset.copy(clearView(generated.mesh, focus, azimuth, closeup.pitch, reach, density));
+        composed = composeCloseup(generated, azimuth, closeup.pitch, reach, aspect());
+        offset.copy(composed?.direction ?? clearView(generated.mesh, focus, azimuth, closeup.pitch, reach, density));
       } else {
-        offset.y = Math.hypot(offset.x, offset.z) * Math.tan(THREE.MathUtils.degToRad(framing.pitch ?? 13));
+        const pitch = Math.min(framing.pitch ?? 13, portrait?.maxPitch ?? 90);
+        offset.y = Math.hypot(offset.x, offset.z) * Math.tan(THREE.MathUtils.degToRad(pitch));
       }
       const azimuth = Math.atan2(offset.x, offset.z);
       offset.setLength(reach);
@@ -528,15 +548,23 @@ if (!context) {
     camera.clearViewOffset();
     camera.zoom = 1;
     camera.updateProjectionMatrix();
-    const radius = (close ? closeup.radius : framing.focusRadius) * density;
+    const vistaRadius = portrait?.focusRadius ?? framing.focusRadius;
+    const radius = (close ? closeup.radius : vistaRadius) * density;
     const vista = model ? undefined : { focus, radius };
     fit = zoomToFit(camera, framingPoints(generated.mesh, density, vista), model || close || !framing.thirds);
-    if (close) {
+    if (composed) {
+      const halfHeight = Math.tan(THREE.MathUtils.degToRad(vistaFov / 2));
+      fit.zoom = (halfHeight * aspect()) / composed.halfWidth;
+      fit.centerX = composed.x / (halfHeight * aspect());
+      fit.centerY = composed.y / halfHeight - closeup.focusY / fit.zoom;
+    } else if (close) {
       // Fill the frame's width with the land around the focus, and set the
       // focus at its height in the frame.
       const projected = focus.clone().project(camera);
       fit.centerX = projected.x;
       fit.centerY = projected.y - closeup.focusY / fit.zoom;
+    } else if (!model && portrait) {
+      fit.centerY = focus.clone().project(camera).y - portrait.focusY / fit.zoom;
     } else if (!model) {
       // Lower the land in the frame until the horizon leaves room for sky,
       // as far as the focus allows.
@@ -547,6 +575,7 @@ if (!context) {
         fit.centerY = Math.min(horizonY - vistaHorizon / fit.zoom, focusY + (framing.focusDrop ?? 0.6) / fit.zoom);
       }
     }
+    if (!model) keepInFrame(generated.flying ?? [], close);
     camera.position.setFromSpherical(new THREE.Spherical(home.radius, home.phi + tilt, home.theta + yaw)).add(target);
     orbit.update();
     applyZoom();

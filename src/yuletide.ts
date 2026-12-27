@@ -21,7 +21,6 @@ import { cardsFor } from "./variety";
 import { cart, flyingSleigh, stall, villageYard } from "./village";
 import { at, glowBatch, voxelBatch } from "./voxels";
 import { riverDepthMap } from "./water";
-import { windmillAtRest } from "./windmill";
 
 // The lie of the land round the hamlet. The plain dell has its pond to the
 // front and right of the cottage.
@@ -118,6 +117,16 @@ export function buildYuletide({
     return (Math.hypot((x - pond.x) / pond.rx, (z - pond.z) / pond.rz) - edge) * Math.max(1, pond.rz / 4.5);
   };
   const frozen = (x: number, z: number) => pondEdge(x, z) < 0;
+  const toward = towardCamera(0);
+  const slope = Math.tan(THREE.MathUtils.degToRad(dell.pitch));
+  // The land in front of the hamlet rises at most half as steeply as the
+  // vista looks down, so no hill hides the houses.
+  const foreground = (x: number, z: number) => {
+    const along = x * toward.x + z * toward.z,
+      across = Math.abs(x * toward.z - z * toward.x);
+    const aside = THREE.MathUtils.smoothstep(across, 12, 30) + THREE.MathUtils.smoothstep(-along, 0, 8);
+    return 0.5 * slope * Math.max(0, along - 4) + 40 * aside;
+  };
   // A level dell, with snowy hills rising higher behind the cottage than in
   // front of it. Weathering leaves crags of the harder rock standing from
   // them.
@@ -134,7 +143,7 @@ export function buildYuletide({
     const banks = plan === "lake" || dell.river ? THREE.MathUtils.smoothstep(pondEdge(x, z), 0, 3) : 1;
     // Low drifts and hummocks roll across the dell itself.
     const drifts = 1.5 * Math.max(0, relief(1.7 * x + 31, 1.7 * z - 17)) * THREE.MathUtils.smoothstep(d, 4, 10);
-    return (hills + drifts) * banks + mountain;
+    return Math.min((hills + drifts) * banks, foreground(x, z)) + mountain;
   };
   // Rock softer than other scenes' wears the crags of steep hills back to
   // snowy slopes rather than tall, blocky cliffs.
@@ -367,10 +376,7 @@ export function buildYuletide({
     return added;
   };
   const beside = (across: number, along: number) => ({ x: centre.x + side * across, z: centre.z + along });
-  if (feature === "windmill") {
-    const site = plot(2, 2, 2, beside(11, -7));
-    if (site) windmillAtRest(at(box, site.x, site.height, site.z));
-  } else if (feature === "village") {
+  if (feature === "village") {
     // Two more houses, one to each side, so every design stands in the village.
     for (const [offset, target] of [
       [3, beside(13, -5)],
@@ -528,9 +534,11 @@ export function buildYuletide({
   const yard = villageYard(box, level, open, glow.box);
   clear.add((x, z) => yard.near(x, z, 1.5));
 
+  const stalls: Cell[] = [];
   if (feature === "market") {
-    // Stalls round the green, with a cart drawn up beside them.
-    const start = extra() * Math.PI * 2;
+    // Stalls round the green, with a cart drawn up beside them, leaving the
+    // side toward the camera open.
+    const start = Math.atan2(toward.z, toward.x) + Math.PI / 5 + (extra() - 0.5) * 0.4;
     for (let i = 0; i < 5; i++) {
       const angle = start + (i / 5) * Math.PI * 2;
       const [x, z] = [centre.x + (ring + 3) * Math.cos(angle), centre.z + (ring + 3) * Math.sin(angle)];
@@ -549,7 +557,8 @@ export function buildYuletide({
       if (!site) continue;
       const h = elevation(site.x, site.z);
       for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) pads.set(cellKey(site.x + dx, site.z + dz), h);
-      yard.place(i === 4 ? cart : stall, site.x, site.z, 1, Math.abs(Math.cos(angle)) > 0.8 ? 1 : 0);
+      const placed = yard.place(i === 4 ? cart : stall, site.x, site.z, 1, Math.abs(Math.cos(angle)) > 0.8 ? 1 : 0);
+      if (placed) stalls.push(placed);
     }
   }
 
@@ -589,9 +598,11 @@ export function buildYuletide({
   // Father Christmas's sleigh flies over the dell. It is its own mesh, so
   // the camera frames the land alone.
   const sky = voxelBatch();
+  const nose = glowBatch();
   // The sleigh may cross anywhere above the hamlet.
   const sleighShift = Math.round((extra() - 0.5) * 24);
   const view = { pitch: dell.pitch };
+  const sleighAt = new THREE.Vector3();
   {
     // It crosses the sky just above the skyline as the vista camera sees
     // it, a little behind the hamlet. The camera stands back from the green
@@ -619,8 +630,11 @@ export function buildYuletide({
       ? centreHeight + 12
       : Math.round(4 * (camera.y + ((z - camera.z) * (sin - t * cos)) / (cos + t * sin))) / 4;
     const over = model ? centre.z - 6 : z;
-    flyingSleigh(at(sky.box, x, y, over), at(glow.box, x, y, over));
+    flyingSleigh(sky.box, nose.box);
+    sleighAt.set(x, y, over);
   }
+  const sleigh = [flying(sky.buildMesh(), model ? 0 : 0.3), nose.buildMesh()];
+  for (const part of sleigh) part.position.copy(sleighAt);
 
   // Keep the green between the doors and the ring open, and the ground in
   // front of the houses and the snowman, so no tree hides them.
@@ -633,17 +647,25 @@ export function buildYuletide({
   const [west, east] = [Math.min(...gathered.map(p => p.x)) - 2, Math.max(...gathered.map(p => p.x)) + 2];
   const [north, south] = [Math.min(...gathered.map(p => p.z)) - 1, Math.max(...gathered.map(p => p.z)) + 2];
   clear.add((x, z) => x >= west && x <= east && z >= north && z <= south);
-  for (const site of [...houses, snowmanSite])
-    clear.add((x, z) => Math.abs(x - site.x) <= 3 && z > site.z && z - site.z <= 10);
-  // Keep the way open from the camera to the green, further out the lower
-  // the camera looks.
-  const toward = towardCamera(0);
-  const run = 7 / Math.tan(THREE.MathUtils.degToRad(view.pitch)) + ring;
-  clear.add((x, z) => {
-    const [dx, dz] = [x - centre.x, z - centre.z];
-    const along = dx * toward.x + dz * toward.z;
-    return along > 0 && along < run && Math.abs(dx * toward.z - dz * toward.x) < ring + 3;
-  });
+  // Keep trees below the sightlines from the camera to the green, the
+  // buildings and the snowman, and low enough for a closer, lower camera.
+  const cameraReach = vistaReach(yuletideFraming.modelHeight, density) * Math.cos(Math.atan(slope));
+  const treeTop = 4;
+  for (const { site, half } of [
+    { site: centre, half: ring + 2 },
+    { site: snowmanSite, half: 2 },
+    ...[...houses, ...plots].map(site => ({ site, half: 3.5 })),
+  ]) {
+    const base = elevation(site.x, site.z);
+    const [viewX, viewZ] = [centre.x + toward.x * cameraReach - site.x, centre.z + toward.z * cameraReach - site.z];
+    const far = Math.hypot(viewX, viewZ);
+    clear.add((x, z) => {
+      const [dx, dz] = [x - site.x, z - site.z];
+      const along = (dx * viewX + dz * viewZ) / far;
+      if (along <= 0 || Math.abs(dx * viewZ - dz * viewX) / far > half) return false;
+      return elevation(x, z) + treeTop > base + along * Math.min(slope, 0.3);
+    });
+  }
   if (plan === "clearing") clear.circle(centre, 13);
   // Snowy spruces cover about two fifths of the hills round the dell,
   // thinning toward the hamlet, with an open snowfield running down past
@@ -686,6 +708,18 @@ export function buildYuletide({
     if (chance < standDensity(cover(x, z))) plantTree(x, h, z, "pine", sapling < 0.25, spruce, laden);
   });
 
+  const subject = (x: number, y: number, z: number, halfX: number, height: number, halfZ: number) =>
+    new THREE.Box3(new THREE.Vector3(x - halfX, y, z - halfZ), new THREE.Vector3(x + halfX, y + height, z + halfZ));
+  const subjects = [
+    subject(centre.x, centreHeight, centre.z, 1, 3.25, 1),
+    ...houses.map(({ x, z, floor, forward }) =>
+      forward[0] ? subject(x, floor, z, 1.5, 3.25, 2) : subject(x, floor, z, 2, 3.25, 1.5),
+    ),
+    ...plots.map(({ x, z, height }) => subject(x, height, z, 2, 2.5, 1.5)),
+    ...stalls.map(({ x, z }) => subject(x, elevation(x, z), z, 1, 1.5, 1)),
+    subject(snowmanSite.x, snowmanHeight, snowmanSite.z, 0.5, 1.25, 0.5),
+  ];
+
   return {
     mesh: buildMesh(),
     chimneys: houses.map(house => house.chimney),
@@ -693,7 +727,9 @@ export function buildYuletide({
     focus: new THREE.Vector3(centre.x, centreHeight, centre.z),
     view,
     bounds,
-    extras: [glow.buildMesh(), flying(sky.buildMesh(), model ? 0 : 0.3)],
+    extras: [glow.buildMesh(), ...sleigh],
+    flying: sleigh,
+    subjects,
     depth: riverDepthMap(() => 0, 2 * radius + 1),
   };
 }
