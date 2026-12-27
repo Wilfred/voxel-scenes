@@ -33,7 +33,7 @@ async function savePng(url: URL, path: string, date: Date) {
     // requestAnimationFrame, so do this after setting it.
     await page.addInitScript("window.requestAnimationFrame = () => 0");
     await page.goto(url.href, { waitUntil: "domcontentloaded" });
-    await page.locator("#seed").filter({ hasText: /\d+$/ }).waitFor({ state: "attached" });
+    await page.locator("canvas[data-seed]").waitFor({ state: "attached" });
     // The site's idle controls can be hidden by the time a headless render finishes.
     const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#save").dispatchEvent("click")]);
     await download.saveAs(path);

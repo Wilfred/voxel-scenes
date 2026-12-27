@@ -34,7 +34,6 @@ export type Framing = {
 };
 
 export type Scene = {
-  name: string;
   description: string;
   generate: (options: GenerateOptions) => Generated;
   framing: (landscape: Generated, model: boolean) => Framing;
@@ -45,14 +44,8 @@ export type Scene = {
   deepWater: number;
 };
 
-function islandScene(
-  name: string,
-  description: string,
-  kind: IslandKind,
-  deepWater: number = palette.water.sea,
-): Scene {
+function islandScene(description: string, kind: IslandKind, deepWater: number = palette.water.sea): Scene {
   return {
-    name,
     description,
     generate: options => buildIsland(options, kind),
     framing: (_, model) => ({
@@ -72,28 +65,17 @@ function islandScene(
 
 export const scenes: Record<string, Scene> = {
   island: islandScene(
-    "Island",
     "Wooded hills inside a shallow lagoon, with palm islets on the reef round it and a cottage above the water",
     "tropical",
   ),
-  crescent: islandScene(
-    "Crescent",
-    "A palm-fringed crescent bay with a wooded ridge and a cottage above the beach",
-    "crescent",
-  ),
-  isles: islandScene(
-    "Isles",
-    "A chain of wooded islands along a drowned ridge, with a cottage on the largest",
-    "isles",
-  ),
+  crescent: islandScene("A palm-fringed crescent bay with a wooded ridge and a cottage above the beach", "crescent"),
+  isles: islandScene("A chain of wooded islands along a drowned ridge, with a cottage on the largest", "isles"),
   skerries: islandScene(
-    "Skerries",
     "A snowy, rocky island among skerries and drifting sea ice, with penguins on the shore and a cottage above the landing",
     "skerries",
     palette.water.polar,
   ),
   woods: {
-    name: "Woods",
     description: "A stream winding through woodland with a timber footbridge",
     generate: buildWoods,
     framing: ({ focus, bounds }) => ({
@@ -108,7 +90,6 @@ export const scenes: Record<string, Scene> = {
     deepWater: palette.water.river,
   },
   millpond: {
-    name: "Millpond",
     description: "An orchard track leading to a watermill beside a duck pond",
     generate: buildMillpond,
     framing: ({ focus }) => ({
@@ -123,7 +104,6 @@ export const scenes: Record<string, Scene> = {
     deepWater: palette.water.river,
   },
   coast: {
-    name: "Coast",
     description:
       "A river from wooded hills past a millpond, watermill and weir, under a footbridge and out to a beach landing, with a windmill above the fields",
     generate: buildCoast,
@@ -141,7 +121,6 @@ export const scenes: Record<string, Scene> = {
     deepWater: palette.water.sea,
   },
   hillside: {
-    name: "Hillside",
     description: "A hillside cottage overlooking a waterfall and its winding river",
     generate: buildHillside,
     framing: ({ focus }) => ({
@@ -156,7 +135,6 @@ export const scenes: Record<string, Scene> = {
     deepWater: palette.water.river,
   },
   christmas: {
-    name: "Christmas",
     description: "A snowbound hamlet at Christmas, round a green with a decorated tree, with Santa's sleigh overhead",
     generate: buildYuletide,
     framing: ({ focus }) => ({
@@ -174,7 +152,6 @@ export const scenes: Record<string, Scene> = {
     deepWater: palette.water.river,
   },
   cliff: {
-    name: "Cliff",
     description: "A lighthouse above banded sea cliffs, with the keeper's cottage behind it",
     generate: buildCliff,
     framing: ({ focus }) => ({
@@ -189,7 +166,6 @@ export const scenes: Record<string, Scene> = {
     deepWater: palette.water.sea,
   },
   desert: {
-    name: "Desert",
     description: "Banded rock and dunes behind a palm oasis, with an adobe house beside the spring",
     generate: buildDesert,
     framing: ({ focus }) => ({

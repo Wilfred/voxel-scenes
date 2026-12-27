@@ -131,7 +131,6 @@ if (!context) {
   // Terrain cells per unit of the landscape on show.
   let density = terrainDensity(densityInput.valueAsNumber);
   const framing = document.querySelector<HTMLSelectElement>("#framing")!;
-  const generate = document.querySelector<HTMLButtonElement>("#generate")!;
   let landscape: Landscape | undefined;
   const home = new THREE.Spherical(0);
   const orbit = new OrbitControls<THREE.Camera>(camera, canvas);
@@ -590,8 +589,8 @@ if (!context) {
     for (const material of receivers) sky.receiveCloudShadows(material);
     surface.phase.value = (seed % 997) / 53;
     canvas.setAttribute("aria-label", entry.description);
-    generate.textContent = "New " + entry.name.toLowerCase();
-    document.querySelector("#seed")!.textContent = entry.name + " " + seed;
+    // Scripts wait for this before capturing the canvas.
+    canvas.dataset.seed = String(seed);
     preview();
   }
 
@@ -620,7 +619,7 @@ if (!context) {
     showsToday = false;
     update();
   }
-  generate.onclick = regenerate;
+  document.querySelector<HTMLButtonElement>("#generate")!.onclick = regenerate;
   document.querySelector<HTMLButtonElement>("#save")!.onclick = () => {
     if (density !== terrainDensity(densityInput.valueAsNumber)) update();
     const light = daylight[lightSlider.valueAsNumber].key;

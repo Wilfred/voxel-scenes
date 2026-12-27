@@ -21,7 +21,7 @@ async function openScene(page: Page, scene: string) {
   page.on("console", message => {
     if (message.type() === "error") errors.push(message.text());
   });
-  // A generation error stops the page before it shows a seed, so stop
+  // A generation error stops the page before it sets the seed, so stop
   // waiting as soon as one is thrown. The losing wait ends when the page
   // closes, so its rejection is ignored.
   const thrown = page
@@ -29,10 +29,9 @@ async function openScene(page: Page, scene: string) {
     .then(() => "thrown")
     .catch(() => "closed");
   await page.goto(`${base}?scene=${scene}&seed=123`, { waitUntil: "domcontentloaded" });
-  // The seed appears once the landscape is generated and drawn.
+  // The canvas gets its seed once the landscape is generated and drawn.
   const drawn = page
-    .locator("#seed")
-    .filter({ hasText: /\d+$/ })
+    .locator("canvas[data-seed]")
     .waitFor({ state: "attached" })
     .then(() => "drawn");
   if ((await Promise.race([drawn, thrown])) === "thrown") {

@@ -24,9 +24,6 @@ h1 {
     serif;
   margin: 0;
 }
-#seed {
-  font: 0.875rem monospace;
-}
 canvas {
   display: block;
   width: 100%;
@@ -228,7 +225,7 @@ header a,
 }
 .wallpaper header {
   top: max(0.6rem, env(safe-area-inset-top));
-  display: block;
+  gap: 0.5rem 1.5rem;
 }
 .toolbox {
   bottom: max(0.6rem, env(safe-area-inset-bottom));
@@ -243,15 +240,12 @@ header a,
 
 /* Both panels share one layout: labelled fields in a wrapping row, with
    each field's inputs on a common control height. */
-.title {
-  display: flex;
-  align-items: baseline;
-  gap: 0.75rem;
-}
 .wallpaper h1 {
   font-size: 1.5rem;
 }
-.title a:first-of-type {
+.wallpaper nav {
+  display: flex;
+  gap: 0.75rem;
   margin-left: auto;
 }
 .scene-controls:not([hidden]),
@@ -260,9 +254,6 @@ header a,
   align-items: center;
   flex-wrap: wrap;
   gap: 0.5rem 1.5rem;
-}
-.scene-controls {
-  margin-top: 0.5rem;
 }
 .field,
 .inputs,
@@ -361,6 +352,13 @@ body.quiet .wallpaper > canvas {
     --control: 2.75rem;
   }
 }
+/* Without room for one row, the scene controls go below the title and links. */
+@media (max-width: 62rem) {
+  .scene-controls {
+    order: 1;
+    flex-basis: 100%;
+  }
+}
 /* On a phone each field takes a row, with labels in one column across
    both panels. */
 @media (max-width: 40rem) {
@@ -370,9 +368,6 @@ body.quiet .wallpaper > canvas {
   }
   .wallpaper h1 {
     font-size: 1.25rem;
-  }
-  .wallpaper #seed {
-    font-size: 0.75rem;
   }
   .scene-controls:not([hidden]),
   .controls {
