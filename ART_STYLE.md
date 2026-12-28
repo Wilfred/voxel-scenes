@@ -90,6 +90,10 @@ from its chimney, two walkers on a mountain saddle, or a few deer peeking
 out between the trees can give the whole scene a sense of scale. Let the
 terrain catch the eye first and leave these details for a second glance.
 
+Put no more than one house or hut on a small island. Spread neighbours over
+islets of their own, in view of the camera, and keep hamlets for the mainland
+and for islands of 700 square voxels or more.
+
 Light a fire only in a scene's main houses, about one in four, so smoke marks
 the focal point. Leave beaches and sandy banks bare: people walk straight
 across sand, so paths and boardwalks begin where the grass does.

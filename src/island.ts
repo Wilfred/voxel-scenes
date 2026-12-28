@@ -3,7 +3,7 @@ import { dinghyOffshore, mooredBoat } from "./boats";
 import { besideAny, cardinal, cellKey, type Cell } from "./cells";
 import { buildCottage, cottageDoor } from "./cottage";
 import { designsFor } from "./designs";
-import { cameraSide } from "./framing";
+import { cameraSide, towardCamera } from "./framing";
 import { gullsInFlight, waterfowl } from "./waterbirds";
 import { islandShape, type IslandKind } from "./islands";
 import type { GenerateOptions, Generated } from "./landscape";
@@ -20,6 +20,10 @@ import { lighthouse } from "./lighthouse";
 import { at, facing, glowBatch, voxelBatch } from "./voxels";
 import { cardsFor } from "./variety";
 import { depthTexture } from "./water";
+
+// The ground an island needs, in square voxels at a density of 1, to hold more
+// than one house.
+const hamletArea = 700;
 
 // The stone bothy, net mender's house and crofter's cottage.
 const smallHouses = [0, 2, 3];
@@ -265,6 +269,20 @@ export function buildIsland(
   // Build on level, dry ground clear of the stairs and other buildings, at
   // the cheapest site by `cost`, and level its footprint.
   const glow = glowBatch();
+  // The cells of the island around a dry point.
+  function islandAround(x: number, z: number) {
+    const land = [{ x, z }];
+    const found = new Set([cellKey(x, z)]);
+    for (const p of land)
+      for (const [dx, dz] of cardinal) {
+        const next = { x: p.x + dx * unit, z: p.z + dz * unit },
+          key = cellKey(next.x, next.z);
+        if (found.has(key) || atSea(next.x, next.z)) continue;
+        found.add(key);
+        land.push(next);
+      }
+    return found;
+  }
   const extraChimneys: THREE.Vector3[] = [];
   const lanes = new Set<string>();
   function buildSite(halfX: number, halfZ: number, spread: number, cost: (x: number, z: number, h: number) => number) {
@@ -294,20 +312,38 @@ export function buildIsland(
     if (tower) lighthouse(at(box, tower.x, tower.floor, tower.z), at(glow.box, tower.x, tower.floor, tower.z));
   } else if (dealt?.feature === "hamlet") {
     // Neighbours along the shore of the bay, facing the camera, each within
-    // a walk of the landing. One is a larger house.
+    // a walk of the landing. One is a larger house. A small island holds only
+    // one house, so there the neighbours are small houses on islets of their own.
+    const home = islandAround(cottageX, cottageZ);
+    const small = home.size * unit * unit < hamletArea * density * density;
+    const taken = small ? [home] : [];
+    // How far wooded land between a site and the opening camera rises above the
+    // line of sight to it.
+    const toward = towardCamera(facadeAngle);
+    const hidden = (x: number, z: number, h: number) => {
+      let most = 0;
+      for (let k = 4; k < 50 * density; k++) {
+        const [px, pz] = [x + k * toward.x, z + k * toward.z].map(v => Math.round(v / unit) * unit);
+        if (!atSea(px, pz)) most = Math.max(most, naturalHeight(px, pz) + 3 - (h + 1 + 0.23 * k));
+      }
+      return most;
+    };
     // Cliffs can cut a landing off, and then the houses stand along the shore
     // without a way between them.
-    let cutOff = false;
-    for (const design of [1 + 3 * (seed % 2), ...smallHouses.filter(d => d !== cottageDesign)]) {
+    let cutOff = small;
+    const neighbours = smallHouses.filter(d => d !== cottageDesign);
+    for (const design of small ? neighbours : [1 + 3 * (seed % 2), ...neighbours]) {
       const reached = new Set(walks(140).map(p => cellKey(p.x, p.z)));
       const doorX = Math.round(cottageDoor(design) / unit) * unit;
       const cost = (x: number, z: number, h: number) => {
+        if (taken.some(island => island.has(cellKey(x, z)))) return Infinity;
         const front = naturalHeight(x + doorX, z + 2);
         if ((!cutOff && !reached.has(cellKey(x + doorX, z + 2))) || Math.abs(front - h) > unit) return Infinity;
         return (
           Math.abs(h - unit) * 2 +
           Math.hypot(x / shape.scale - cove.x, z / shape.scale - cove.z) * 0.8 +
-          Math.hypot(x - centreX, z - centreZ) * 0.2
+          Math.hypot(x - centreX, z - centreZ) * 0.2 +
+          (small ? 10 * hidden(x, z, h) : 0)
         );
       };
       let house = buildSite(2, 1.5, 7, cost);
@@ -316,6 +352,7 @@ export function buildIsland(
         house = buildSite(2, 1.5, 7, cost);
       }
       if (!house) continue;
+      if (small) taken.push(islandAround(house.x, house.z));
       const top = buildCottage(facing(box, house.x, house.floor, house.z, 0, 1), design);
       extraChimneys.push(top.add(new THREE.Vector3(house.x, house.floor, house.z)));
       // A path joins the door to the landing.
