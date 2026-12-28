@@ -1,16 +1,24 @@
 import { palette } from "./palette";
-import { voxel } from "./scale";
+import { quarterVoxel } from "./scale";
 import type { Box } from "./voxels";
 
-export type Blocks = ReturnType<typeof voxelBlocks>;
+export type Blocks = ReturnType<typeof quarterBlocks>;
 
-export function voxelBlocks(box: Box) {
+export function quarterBlocks(box: Box) {
   return (x: number, y: number, z: number, w: number, h: number, d: number, color: number) => {
-    box((x + w / 2) * voxel, (y + h / 2) * voxel, (z + d / 2) * voxel, w * voxel, h * voxel, d * voxel, color);
+    box(
+      (x + w / 2) * quarterVoxel,
+      (y + h / 2) * quarterVoxel,
+      (z + d / 2) * quarterVoxel,
+      w * quarterVoxel,
+      h * quarterVoxel,
+      d * quarterVoxel,
+      color,
+    );
   };
 }
 
-// Move a model's blocks by whole voxels.
+// Move a model's blocks by whole quarter voxels.
 export function shifted(block: Blocks, dx: number, dz: number): Blocks {
   return (x, y, z, w, h, d, c) => block(x + dx, y, z + dz, w, h, d, c);
 }
@@ -27,13 +35,13 @@ function eastward(block: Blocks): Blocks {
   return (u, y, v, w, h, d, c) => block(v, y, -u - w, d, h, w, c);
 }
 
-// Raise a model's blocks by whole voxels.
+// Raise a model's blocks by whole quarter voxels.
 export function raised(block: Blocks, dy: number): Blocks {
   return (x, y, z, w, h, d, c) => block(x, y + dy, z, w, h, d, c);
 }
 
-// An octagonal drum `half` voxels from its centre to each face, its
-// corners cut back by at least one voxel by `cut`. Openings in `front`
+// An octagonal drum `half` quarter voxels from its centre to each face, its
+// corners cut back by at least one of them by `cut`. Openings in `front`
 // cut its +z face, read across that face from the left.
 export function drum(block: Blocks, y: number, h: number, half: number, color: number, cut = 1, front?: Row[]) {
   block(-half, y, -half + cut, 2 * half, h, 2 * half - 2 * cut, color);
@@ -45,9 +53,10 @@ export function drum(block: Blocks, y: number, h: number, half: number, color: n
   elevation(raised(block, y), -half + cut, half, h, front, { wall: color });
 }
 
-// The opening replaces the outer wall voxel. A half-voxel reveal catches
-// light under the head and along the jambs, even in a small facade. A
-// window one voxel wide is all pane between the wall either side.
+// The opening replaces the outermost quarter voxel of the wall. An eighth-voxel
+// reveal catches light under the head and along the jambs, even in a small
+// facade. A window a quarter voxel wide is all pane between the wall either
+// side.
 function casement(
   block: Blocks,
   x: number,
@@ -76,8 +85,8 @@ function casement(
 // A row of openings across a wall, read from left to right as seen from
 // outside: W is a pane, | a mullion between panes, D a door, L a loading
 // door and . plain wall. `y` and `height` place the row's windows and
-// loading doors. Doors stand on the floor. Every door is recessed half a
-// voxel into the wall.
+// loading doors. Doors stand on the floor. Every door is recessed an
+// eighth of a voxel into the wall.
 export type Row = { pattern: string; y: number; height?: number; broad?: boolean };
 
 export type Walling = {
@@ -88,7 +97,7 @@ export type Walling = {
   door?: { height: number; color: number };
 };
 
-// One wall course, a voxel thick, from x0 along +x with its outer face at
+// One wall course, a quarter voxel thick, from x0 along +x with its outer face at
 // `front`, cut by the openings in `rows`.
 export function elevation(block: Blocks, x0: number, front: number, wallHeight: number, rows: Row[], walling: Walling) {
   const { wall, base } = walling;
@@ -209,7 +218,7 @@ export function pitchedRoof(
     const depth = front - back - 2;
     const wallEnd = options.joinRight ? right : right - 1;
     if (options.loftWindow && i < 3) {
-      // Leave the outer wall voxel open for the recessed east casement.
+      // Leave the outer quarter voxel of wall open for the recessed east casement.
       block(left + 1, y, back + 1, wallEnd - left - 2, 1, depth, endWall);
       const side = (depth - 3) / 2;
       block(wallEnd - 1, y, back + 1, 1, 1, side, endWall);
@@ -225,10 +234,11 @@ export function pitchedRoof(
 // shares the thatch colour, so it takes snow too.
 const roofCoverings = new Set<number>([palette.terracotta, palette.slate, palette.tan]);
 
-// Lay deep snow on every roof drawn through `box`, half a voxel deep over each step.
+// Lay deep snow on every roof drawn through `box`, an eighth of a voxel deep
+// over each step.
 export function snowOnRoofs(box: Box, snow: number = palette.white): Box {
   return (x, y, z, w, h, d, color, yaw) => {
     box(x, y, z, w, h, d, color, yaw);
-    if (roofCoverings.has(color)) box(x, y + h / 2 + voxel / 4, z, w, voxel / 2, d, snow, yaw);
+    if (roofCoverings.has(color)) box(x, y + h / 2 + 1 / 16, z, w, 1 / 8, d, snow, yaw);
   };
 }

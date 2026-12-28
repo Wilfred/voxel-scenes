@@ -1,6 +1,6 @@
 import { cellKey, type Cell } from "./cells";
 import { palette } from "./palette";
-import { voxel } from "./scale";
+import { quarterVoxel } from "./scale";
 import { findSite, footprintRange, type Field, type Search } from "./sites";
 import { cow, horse, sheep, villageYard } from "./village";
 import { seededRandom } from "./random";
@@ -9,11 +9,11 @@ import type { Box } from "./voxels";
 // Each post is shared by the bays that meet there. Step the rails at a post
 // when neighbouring bays sit on different terrain layers.
 export function fenceBuilder(box: Box, elevation: Field) {
-  const thickness = voxel / 2;
+  const thickness = 1 / 8;
   const posts = new Map<string, { x: number; z: number; bottom: number; top: number }>();
   function bay(x: number, z: number, endX: number, endZ: number, gate = false) {
     const floor = Math.max(elevation(x, z), elevation(endX, endZ));
-    const top = floor + 3 * voxel;
+    const top = floor + 3 * quarterVoxel;
     for (const [px, pz] of [
       [x, z],
       [endX, endZ],
@@ -26,7 +26,7 @@ export function fenceBuilder(box: Box, elevation: Field) {
     const span = Math.abs(endX - x) + Math.abs(endZ - z) - thickness;
     const cx = (x + endX) / 2,
       cz = (z + endZ) / 2;
-    for (const offset of [voxel, 2.5 * voxel]) {
+    for (const offset of [quarterVoxel, 2.5 * quarterVoxel]) {
       box(
         cx,
         floor + offset + thickness / 2,
@@ -37,7 +37,7 @@ export function fenceBuilder(box: Box, elevation: Field) {
         palette.wood,
       );
     }
-    if (gate) box(cx, floor + 2 * voxel, cz, thickness, voxel, thickness, palette.wood);
+    if (gate) box(cx, floor + 2 * quarterVoxel, cz, thickness, quarterVoxel, thickness, palette.wood);
   }
   function finish() {
     for (const { x, z, bottom, top } of posts.values())

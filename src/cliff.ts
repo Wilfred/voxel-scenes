@@ -21,11 +21,11 @@ import { gullsInFlight } from "./waterbirds";
 import { riverDepthMap } from "./water";
 import { windmillAtRest } from "./windmill";
 
-// Each band of cliff rock is a terrain unit deep.
+// Each band of cliff rock is a voxel deep.
 const stratum = 1;
 const floor = -4;
 
-// The line of a coast, in cells per unit of density, with the sea toward +z.
+// The line of a coast, in voxels at a density of 1, with the sea toward +z.
 type CoastForm = {
   // How far the land reaches at `x`, measured from the point.
   shore: (x: number) => number;

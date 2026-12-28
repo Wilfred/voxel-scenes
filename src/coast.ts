@@ -23,8 +23,8 @@ import { at, pivotMesh, voxelBatch } from "./voxels";
 import { windmill, windmillHub, windmillSails } from "./windmill";
 import { riverDepthMap } from "./water";
 
-// A vista centres on the mill and fits the land within this many terrain
-// cells of it, per unit of voxel density, to the frame.
+// A vista centres on the mill and fits the land within this many voxels
+// of it, times the density, to the frame.
 export const coastVistaRadius = 26;
 
 // A whole valley in one diorama: a river leaves the wooded hills through a
@@ -99,7 +99,7 @@ export function buildCoast({
     if (bank <= 0) {
       const sea = seaward(x, z);
       // Water wears the land in proportion to its force. Surf cuts the beach
-      // into a short step, so the sea is a unit deep off the sand and then
+      // into a short step, so the sea is a voxel deep off the sand and then
       // shelves away. The river's current deepens its channel toward the
       // mouth, where more water flows, and carries on out to sea, scouring a
       // channel through the bar it would otherwise leave, fading offshore.

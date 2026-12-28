@@ -131,7 +131,7 @@ peach horizon. Late light should catch the opposite faces.
 
 At particular times of year, let the season influence the whole landscape.
 The orchard already blossoms in spring.
-The Christmas hamlet lies deep in snow: a half-unit of it over the fields,
+The Christmas hamlet lies deep in snow: half a voxel of it over the fields,
 on every roof and on each tier of the firs. Its houses face a round green
 beside frozen water. The decorated tree on the green can rise above the
 roofs. Only its lights and star shine unlit, so they glow at dusk. A snowman rewards a closer look.
@@ -142,10 +142,11 @@ natural scale.
 
 ## Model proportions
 
-Use two metres per world unit. A voxel is half a metre, 0.25 world units.
+Give every size in voxels. A voxel is one block of land, two metres across.
+Buildings and trees are built from blocks of 0.25 voxels, half a metre.
 Keep buildings, trees, boats and props at the same physical scale. Cottage
-walls fit within 14 × 10 voxels (7 × 5 metres). Use a two-by-four-voxel
-doorway as a one-by-two-metre reference. Compare models side by side on
+walls fit within 3.5 × 2.5 voxels (7 × 5 metres). Use a doorway 0.5 voxels
+wide and 1 voxel tall as a one-by-two-metre reference. Compare models side by side on
 the same ground line and at the same zoom. Check a cart against the gate,
 a boat against the pier and the height of a tree against the roof.
 
@@ -178,9 +179,9 @@ carries a timber tread. Rest porch beams on posts and gallery posts on
 the deck. Make deep thatch a single thick course at the eaves so snow
 settles only on top.
 
-Cut openings into the wall. Set glass back half a voxel so the jambs cast
+Cut openings into the wall. Set glass back 0.125 voxels so the jambs cast
 shadows. For a broad window, let the wall form the jambs and project the
-sill half a voxel to catch the light. One pane or a pair with a single
+sill 0.125 voxels to catch the light. One pane or a pair with a single
 mullion usually reads clearly across the valley.
 
 Keep a cottage door visible from the wallpaper camera and connect it to its
@@ -189,14 +190,14 @@ Let open-sided working buildings reveal the space where their work happens.
 
 ## Woodland and terrain
 
-Give woodland trees a trunk one voxel across, with one to one and a half
+Give woodland trees a trunk 0.25 voxels across, with one to one and a half
 metres of it visible below simple, full crowns, except where a long bare trunk
 identifies the tree, as in a Scots pine. Centre every tier on the
 trunk with an odd width, so the crown is symmetric. Facet woodland crowns:
-keep their tiers square and step them in a voxel each side above and below
+keep their tiers square and step them in 0.25 voxels each side above and below
 the widest, so each reads as a cut gem. Most adult crowns are three to four and a half
-metres across and six to seven metres tall. Taper conifers to a single-voxel
-leader so they read apart from broadleaves in silhouette. Model saplings and
+metres across and six to seven metres tall. Taper conifers to a leader
+0.25 voxels across so they read apart from broadleaves in silhouette. Model saplings and
 adults separately, at about half the adult height. Compare species at both
 ages. A tall, narrow spruce should stand apart from a low, broad fir even
 in the same green. If two species still look alike at a distance, consider
@@ -232,23 +233,23 @@ alone, orange tents, or only penguins. No berg stands in front of the boat.
 ## When to subdivide a voxel
 
 Terrain, paths and stair rises follow their terrain lattice. Buildings, trees
-and built structures share one voxel, so a crown and a wall beside it show blocks of the same
-size. Decks, piles, rails and walls use multiples of that unit across scenes.
+and built structures share blocks of 0.25 voxels, so a crown and a wall beside it show blocks of the same
+size. Decks, piles, rails and walls use multiples of that size across scenes.
 Adapt a structure’s span and width to its job while keeping the same thickness
 for comparable members.
 
-Start with whole voxels. Use half-voxels for small functional parts such
+Start with blocks of 0.25 voxels. Use 0.125 voxels for small functional parts such
 as a signboard, sill or window reveal. Keep the waypost plain and the
 rowing boat flat underneath. A step up at the bow makes it look blunt
 at this scale.
 
-Animals and small props such as handcarts can use a quarter-voxel grid.
-Keep most shapes broad even on that grid. Use quarter-voxel detail sparingly.
+Animals and small props such as handcarts can use a grid of 0.0625 voxels.
+Keep most shapes broad even on that grid. Use detail that fine sparingly.
 Reserve it for features that identify the subject, such as a swan's bill
 or the slim, connected forks of an antler. A straight neck and a
 single raised tail block describe the swan. Give a flying gull one flat
 span and a dark tip on each side.
 
-Keep a single detail grid within each model. Nothing solid is finer than a
-quarter-voxel. Water, foam and smoke can depart from the solid grid for
+Keep a single detail grid within each model. Nothing solid is finer than
+0.0625 voxels. Water, foam and smoke can depart from the solid grid for
 surface and air effects.

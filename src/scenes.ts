@@ -19,14 +19,14 @@ export type Framing = {
   focus: THREE.Vector3;
   thirds: boolean;
   // The radius of the land around the focus that a vista fits in its frame,
-  // per unit of voxel density. A rectangular model fits the whole model.
+  // in voxels times the density. A rectangular model fits the whole model.
   focusRadius: number;
   // How a vista taller than it is wide differs: the radius it fits, the
   // furthest it looks down, in degrees, and the focus's height in the frame,
   // in clip space.
   portrait?: { focusRadius: number; maxPitch: number; focusY: number };
-  // Model framing: the point to aim at and the frame half-height per unit of
-  // voxel density, which also sets the vista's distance, and the camera's rise.
+  // Model framing: the point to aim at and the frame half-height in voxels
+  // times the density, which also sets the vista's distance, and the camera's rise.
   modelTarget: THREE.Vector3;
   modelHeight: number;
   modelRise?: number;

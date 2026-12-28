@@ -30,7 +30,7 @@ const voxelTrace = `
 `;
 
 // Cover every block with one occupancy volume. Landscapes keep a
-// cell no finer than half their voxel density, coarsening further when
+// cell no finer than half their density, coarsening further when
 // the landscape would exceed the largest volume the GPU accepts. Thin details
 // smaller than a cell keep their ordinary raster lighting.
 export function contactRays({ blocks, material }: VoxelMesh, density?: number, maxCells = 256) {

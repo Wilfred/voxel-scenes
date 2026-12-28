@@ -33,7 +33,7 @@ const vistaHorizon = 0.65;
 // A close-up frames a few features around the focus for small portrait
 // screens such as a phone. The camera stands low beside the focus, under a
 // tall sky: at a fraction of the vista's distance, looking down a few
-// degrees, fitting the land within a radius of the focus per unit of voxel
+// degrees, fitting the land within a radius of the focus, in voxels times the
 // density, and setting the focus at a height in the frame, in clip space.
 const closeup = { distance: 0.25, pitch: 12, radius: 4.5, focusY: -0.5 };
 
@@ -144,7 +144,7 @@ if (!context) {
   const sceneSelect = document.querySelector<HTMLSelectElement>("#scene")!;
   const densityInput = document.querySelector<HTMLInputElement>("#density")!;
   const densityValue = document.querySelector<HTMLOutputElement>("#density-value")!;
-  // Terrain cells per unit of the landscape on show.
+  // The density of the landscape on show.
   let density = terrainDensity(densityInput.valueAsNumber);
   const framing = document.querySelector<HTMLSelectElement>("#framing")!;
   let landscape: Landscape | undefined;
@@ -229,7 +229,7 @@ if (!context) {
   // The opening view fits the scene's place in the frame, centring the whole
   // place or keeping the focus on its third, and zoom scales that.
   let fit = { zoom: 1, centerX: 0, centerY: 0 };
-  // Panning shifts the image from the fitted centre, in the same units.
+  // Panning shifts the image from the fitted centre, on the same scale.
   const pan = { x: 0, y: 0 };
   function applyZoom() {
     camera.zoom = zoom * fit.zoom;
@@ -409,7 +409,7 @@ if (!context) {
     renderer.shadowMap.needsUpdate = true;
   }
   // Cover the land the camera sees clearly, at about five shadow texels per
-  // voxel where the GPU allows.
+  // quarter voxel where the GPU allows.
   function fitShadow(light: THREE.Vector3) {
     const radius = camera === modelCamera ? 56 * density : Math.max(0.9 * distance(), 45 * density);
     const size = THREE.MathUtils.clamp(

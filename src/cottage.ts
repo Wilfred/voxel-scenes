@@ -1,14 +1,14 @@
 import { Vector3 } from "three";
-import { pitchedRoof, range, shifted, swapped, voxelBlocks, type Roof, type Row, type Walling } from "./building";
-import { voxel } from "./scale";
+import { pitchedRoof, quarterBlocks, range, shifted, swapped, type Roof, type Row, type Walling } from "./building";
+import { quarterVoxel } from "./scale";
 import { palette } from "./palette";
 import type { Cell } from "./cells";
 import type { clearings } from "./clearings";
 import { findSite, terraceCost, type Field, type Search } from "./sites";
 import { facing, type Box } from "./voxels";
 
-// A range of walls under one roof, in voxels, on a stone plinth that
-// reaches down over a sloping site. Every house fits within 14 by 10 voxels,
+// A range of walls under one roof, in quarter voxels, on a stone plinth that
+// reaches down over a sloping site. Every house fits within 14 by 10 of them,
 // with its front door in the front face at z = 5, so a scene can level and
 // approach any design alike.
 type Wing = {
@@ -153,7 +153,7 @@ const houses: House[] = [
 export function cottageDoor(design: number) {
   for (const wing of houses[design].wings) {
     const door = wing.front[0].pattern.indexOf("DD");
-    if (door >= 0) return (wing.x[0] + door + 1) * voxel;
+    if (door >= 0) return (wing.x[0] + door + 1) * quarterVoxel;
   }
   return 0;
 }
@@ -161,7 +161,7 @@ export function cottageDoor(design: number) {
 export function buildCottage(box: Box, design: number) {
   const house = houses[design];
   const { walling, covering } = house;
-  const block = voxelBlocks(box);
+  const block = quarterBlocks(box);
   const extraEaveDepth = covering === thatch ? 1 : 0;
   for (const wing of house.wings) {
     const { x, z, walls, tiers } = wing;
@@ -193,7 +193,7 @@ export function buildCottage(box: Box, design: number) {
   const ridgeTop = main.walls + extraEaveDepth + main.tiers;
   for (const [x, z] of house.chimneys) block(x, ridgeTop, z, 2, 2, 2, stone);
   const [x, z] = house.chimneys[0];
-  return new Vector3((x + 1) * voxel, (ridgeTop + 2) * voxel, (z + 1) * voxel);
+  return new Vector3((x + 1) * quarterVoxel, (ridgeTop + 2) * quarterVoxel, (z + 1) * quarterVoxel);
 }
 
 type Clearings = ReturnType<typeof clearings>;

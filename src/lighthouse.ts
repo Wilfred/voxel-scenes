@@ -1,4 +1,4 @@
-import { drum, voxelBlocks } from "./building";
+import { drum, quarterBlocks } from "./building";
 import { assetColours, palette as p } from "./palette";
 import type { Box } from "./voxels";
 
@@ -8,7 +8,7 @@ import type { Box } from "./voxels";
 // that it shines unlit behind dark glazing bars. The recessed door and the
 // windows above it face +z.
 export function lighthouse(box: Box, glow: Box) {
-  const block = voxelBlocks(box);
+  const block = quarterBlocks(box);
   const { red: band, iron } = assetColours.mark;
   const { lamp } = assetColours.lights;
   const wall = p.white;
@@ -27,7 +27,7 @@ export function lighthouse(box: Box, glow: Box) {
     block(-3.5, 17.5, x, 7, 0.5, 0.5, iron);
   }
   // The lantern: a lit drum two metres across behind glazing bars.
-  drum(voxelBlocks(glow), 16.5, 3, 2, lamp, 0.5);
+  drum(quarterBlocks(glow), 16.5, 3, 2, lamp, 0.5);
   for (const [x, z] of [
     [-2, -2],
     [1.75, -2],

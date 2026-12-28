@@ -47,9 +47,9 @@ const boundsAround = (halfX: number, halfZ: number): Bounds => ({
 });
 
 // The cells a scene generates. A vista is a square reaching `reach` cells
-// either side of the origin per unit of voxel density, growing more slowly
+// either side of the origin times the density, growing more slowly
 // on denser landscapes. A rectangular model spans `halfX` by `halfZ` cells
-// either side per unit of density.
+// either side times the density.
 export function sceneExtent(density: number, model: boolean, reach: number, [halfX, halfZ]: [number, number]) {
   const radius = Math.ceil(Math.min(reach * density, Math.max(reach, (2 / 3) * reach * density)));
   const radiusX = model ? Math.round(halfX * density) : radius,
@@ -98,7 +98,7 @@ export function groundColumns({ box, terrainLayer }: ReturnType<typeof voxelBatc
     soil = terrainLayer(),
     surface = terrainLayer();
   return {
-    // A half-unit surface block over soil, which itself lies over bedrock
+    // A half-voxel surface block over soil, which itself lies over bedrock
     // wherever the rock rises above the floor. The rock rises in whole
     // terrain layers.
     layered(x: number, z: number, h: number, color: number, bedrock = floor) {

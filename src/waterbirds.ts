@@ -1,5 +1,4 @@
 import type { Cell } from "./cells";
-import { voxel } from "./scale";
 import { weightedSite, type Field, type Search } from "./sites";
 import { assetColours, palette } from "./palette";
 import { lattice, turned, type Box } from "./voxels";
@@ -38,7 +37,7 @@ export function addBird(
     return;
   }
   const drake = species === "drake";
-  const cell = lattice(bird, voxel / 4);
+  const cell = lattice(bird, 1 / 16);
   cell(-3, -0.5, -1.5, 3, 1.5, 1.5, drake ? palette.beige : palette.tan);
   cell(-3, 1.5, -1.5, 1, 2.5, 1.5, palette.wood);
   // Lift the head one cell above the folded wings. Only the drake has a white collar.
@@ -106,9 +105,9 @@ export function waterfowl(
 }
 
 // A straight neck and a single raised tail step. Only the bill and
-// its dark knob need quarter-voxel detail.
+// its dark knob need sixteenth-voxel detail.
 export const swan = (box: Box) => {
-  const cell = lattice(box, voxel / 4);
+  const cell = lattice(box, 1 / 16);
   cell(-6, -1, -3, 4, 3, 3, palette.white);
   cell(-8, 3, -2, -4, 5, 2, palette.white);
   cell(2, 3, -1, 4, 9, 1, palette.white);

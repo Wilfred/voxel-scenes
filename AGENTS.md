@@ -37,7 +37,7 @@ file describes how to work on them.
 - Run `npm run build` for code changes and `npm run check` for generator
   changes. Use an explicit seed and lighting stop when checking a saved PNG. The check builds every scene across a sweep of seeds and fails on
   generation errors, routes that climb more than one terrain layer per
-  tread, and solid blocks that are not whole quarter-voxels. `npm run check -- --hash` fingerprints each landscape, so a refactor
+  tread, and solid blocks that are not on the 0.0625-voxel grid. `npm run check -- --hash` fingerprints each landscape, so a refactor
   can show it changes nothing.
 - After `npm run build`, `npm run smoke` opens every scene at its default
   settings in headless Chrome and fails on page errors or a blank canvas,
@@ -55,9 +55,10 @@ same game.
 - Generate terrain first, choose an existing relatively flat site, and thin
   just enough trees for the building and access. Connect cottage paths to
   visible destinations, such as a water landing.
-- Choose a voxel unit and align adjoining geometry to its grid. Check the
+- Give sizes in voxels, where one voxel is a block of land, two metres across.
+  Choose a block size and align adjoining geometry to its grid. Check the
   faces where pieces meet. Give paths full coloured terrain voxels, stairs
-  whole-voxel rises and runs, and bridges a usable approach on both banks.
+  rises and runs in whole 0.25-voxel blocks, and bridges a usable approach on both banks.
   Smooth a path by choosing a gentler route and cutting whole terrain layers
   from high spots. Keep its surface on the surrounding voxel grid.
 - Select crossings and occupied sites from the terrain. Rank bridge sites by

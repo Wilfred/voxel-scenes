@@ -36,17 +36,17 @@ type Berg = {
   turn: number;
 };
 
-// Bergs, floes, shore ice and the glacier's front stand on half-unit cells
+// Bergs, floes, shore ice and the glacier's front stand on half-voxel cells
 // that quarter the terrain cells, each keyed by its lower corner.
-const unit = 0.5;
-const snap = (v: number) => Math.floor(v / unit) * unit;
+const halfVoxel = 0.5;
+const snap = (v: number) => Math.floor(v / halfVoxel) * halfVoxel;
 
 // A rounded mound, by its middle and reach in a berg's own frame, where the
 // berg reaches 1 each way.
 const mound = (u: number, v: number, du: number, dv: number, reach: number) =>
   Math.sqrt(Math.max(0, 1 - ((u - du) ** 2 + (v - dv) ** 2) / reach ** 2));
 
-// The height of a berg above a point, in whole half-units, and how far out
+// The height of a berg above a point, in whole half-voxels, and how far out
 // from its middle the point lies, with its waterline at 1.
 function bergAt(berg: Berg, px: number, pz: number, rough: number) {
   const c = Math.cos(berg.turn),
@@ -66,7 +66,7 @@ function bergAt(berg: Berg, px: number, pz: number, rough: number) {
         0.3 * mound(u, v, 0.1, 0, 0.8),
       ),
   }[berg.kind]();
-  return { edge, top: Math.max(unit, Math.round((berg.top * shape + 0.5 * rough) / unit) * unit) };
+  return { edge, top: Math.max(halfVoxel, Math.round((berg.top * shape + 0.5 * rough) / halfVoxel) * halfVoxel) };
 }
 
 // An icy sea below a far, snowy coast, with bergs and floes adrift and an islet
@@ -278,9 +278,9 @@ export function buildAntarctic({
   const bergCells = new Map<string, { top: number; edge: number }>();
   for (const berg of bergs) {
     const reach = Math.ceil(1.5 * berg.a);
-    for (let z = berg.z - reach; z <= berg.z + reach; z += unit)
-      for (let x = berg.x - reach; x <= berg.x + reach; x += unit) {
-        const cell = bergAt(berg, x + unit / 2, z + unit / 2, relief(9 * x, 9 * z));
+    for (let z = berg.z - reach; z <= berg.z + reach; z += halfVoxel)
+      for (let x = berg.x - reach; x <= berg.x + reach; x += halfVoxel) {
+        const cell = bergAt(berg, x + halfVoxel / 2, z + halfVoxel / 2, relief(9 * x, 9 * z));
         if (cell.edge < 1.3) bergCells.set(cellKey(x, z), cell);
       }
   }
@@ -378,7 +378,7 @@ export function buildAntarctic({
   const iceTop = 0.25;
   const floes = new Set<string>();
   const onFloe = (x: number, z: number) => floes.has(cellKey(snap(x), snap(z)));
-  const terrainCell = (v: number) => Math.round(v + unit / 2);
+  const terrainCell = (v: number) => Math.round(v + halfVoxel / 2);
   // Whether a cell of ice would float on open water.
   const afloat = (x: number, z: number) => {
     const cx = terrainCell(x),
@@ -387,8 +387,8 @@ export function buildAntarctic({
   };
   const spanX = model ? radiusX : Math.min(radiusX, 100 * density),
     spanZ = model ? radiusZ : 62 * density;
-  for (let z = snap(-12 * density); z <= spanZ; z += unit)
-    for (let x = snap(-14 * density); x <= Math.min(radiusX, 26 * density); x += unit) {
+  for (let z = snap(-12 * density); z <= spanZ; z += halfVoxel)
+    for (let x = snap(-14 * density); x <= Math.min(radiusX, 26 * density); x += halfVoxel) {
       const out = -seaward(terrainCell(x), terrainCell(z));
       const width = density * (0.8 + 2.4 * smoothstep(relief(2 * x + 31, 11), -0.3, 0.4));
       if (afloat(x, z) && -ashore(x / density, z / density) < 5 && out + 1.5 * relief(8 * x, 8 * z) < width)
@@ -404,15 +404,16 @@ export function buildAntarctic({
     const belt = relief(1.6 * cx - 120, 2.6 * cz + 60);
     if (belt < -0.12 || inLead(cx, cz, size)) continue;
     const cells: Cell[] = [];
-    const span = Math.ceil(size / unit) * unit;
-    for (let z = cz - span; z <= cz + span; z += unit)
-      for (let x = cx - span; x <= cx + span; x += unit) {
+    const span = Math.ceil(size / halfVoxel) * halfVoxel;
+    for (let z = cz - span; z <= cz + span; z += halfVoxel)
+      for (let x = cx - span; x <= cx + span; x += halfVoxel) {
         const angle = Math.atan2(z - cz, x - cx);
         const edge = size * (1 + 0.2 * Math.sin(3 * angle + turn) + 0.12 * Math.cos(5 * angle - turn));
         if (Math.hypot(x - cx, z - cz) <= edge) cells.push({ x, z });
       }
     const clear = ({ x, z }: Cell) =>
-      afloat(x, z) && [-1, 0, 1].every(i => [-1, 0, 1].every(j => !floes.has(cellKey(x + i * unit, z + j * unit))));
+      afloat(x, z) &&
+      [-1, 0, 1].every(i => [-1, 0, 1].every(j => !floes.has(cellKey(x + i * halfVoxel, z + j * halfVoxel))));
     if (cells.length < 4 || !cells.every(clear)) continue;
     count++;
     for (const cell of cells) floes.add(cellKey(cell.x, cell.z));
@@ -420,7 +421,7 @@ export function buildAntarctic({
   // Lay the ice row by row, so its cells merge into runs.
   const sheet = batch.terrainLayer();
   for (const { x, z } of [...floes].map(parseCell).sort((a, b) => a.z - b.z || a.x - b.x))
-    sheet(x + unit / 2, iceTop - 0.25, z + unit / 2, unit, 0.5, unit, assetColours.snow);
+    sheet(x + halfVoxel / 2, iceTop - 0.25, z + halfVoxel / 2, halfVoxel, 0.5, halfVoxel, assetColours.snow);
 
   // Bergs are white with snow above the water. The sea wears a band of bare
   // ice at the foot of their cliffs, and their pale feet spread below it.
@@ -431,11 +432,11 @@ export function buildAntarctic({
     if (!inBounds(x, z)) continue;
     const afloat = edge < 1;
     const from = afloat ? -1.5 : -1,
-      waterline = afloat ? (top >= 1 ? unit : 0) : -0.5;
-    const cx = x + unit / 2,
-      cz = z + unit / 2;
-    bergIce(cx, (from + waterline) / 2, cz, unit, waterline - from, unit, palette.water.frozen);
-    if (afloat) bergSnow(cx, (waterline + top) / 2, cz, unit, top - waterline, unit, assetColours.snow);
+      waterline = afloat ? (top >= 1 ? halfVoxel : 0) : -0.5;
+    const cx = x + halfVoxel / 2,
+      cz = z + halfVoxel / 2;
+    bergIce(cx, (from + waterline) / 2, cz, halfVoxel, waterline - from, halfVoxel, palette.water.frozen);
+    if (afloat) bergSnow(cx, (waterline + top) / 2, cz, halfVoxel, top - waterline, halfVoxel, assetColours.snow);
   }
   if (feature === "ship") expeditionShip(box, berth.x, 0, berth.z, vesselHeading);
   if (feature === "yacht") expeditionYacht(box, berth.x, 0, berth.z, vesselHeading);
@@ -446,7 +447,7 @@ export function buildAntarctic({
   const standing = (x: number, z: number) => (onFloe(x, z) ? iceTop : elevation(x, z));
   const firm = (x: number, z: number) => {
     if (!inBounds(x, z)) return false;
-    if (onFloe(x, z)) return cardinal.every(([dx, dz]) => onFloe(x + dx * unit, z + dz * unit));
+    if (onFloe(x, z)) return cardinal.every(([dx, dz]) => onFloe(x + dx * halfVoxel, z + dz * halfVoxel));
     const cx = Math.round(x),
       cz = Math.round(z);
     return (
@@ -535,8 +536,8 @@ export function buildAntarctic({
       for (const dz of [-0.25, 0.25])
         for (const dx of [-0.25, 0.25]) {
           const slump = Math.max(0, relief(23 * (x + dx), 23 * (z + dz)) + 0.1) * Math.min(drop, 6);
-          const top = Math.max(foot + 0.5, h - Math.round(slump / unit) * unit);
-          box(x + dx, (foot + top) / 2, z + dz, unit, top - foot, unit, assetColours.snow);
+          const top = Math.max(foot + 0.5, h - Math.round(slump / halfVoxel) * halfVoxel);
+          box(x + dx, (foot + top) / 2, z + dz, halfVoxel, top - foot, halfVoxel, assetColours.snow);
         }
       return;
     }

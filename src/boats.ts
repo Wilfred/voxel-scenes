@@ -1,14 +1,13 @@
 import type { Cell } from "./cells";
-import { voxel } from "./scale";
 import { weightedSite, type Field, type Search } from "./sites";
 import { assetColours, palette } from "./palette";
 import { lattice, turned, type Box } from "./voxels";
 
-// Boats are built on half-voxel cells, so a hull
+// Boats are built on eighth-voxel cells, so a hull
 // has planked sides and a seat. Each block gives opposite corners in cells,
 // with the bow toward +x; `heading` turns the whole boat about its centre.
 function hullLattice(box: Box, x: number, y: number, z: number, heading: number) {
-  return lattice(turned(box, x, y, z, heading), voxel / 2);
+  return lattice(turned(box, x, y, z, heading), 1 / 8);
 }
 
 // An open hull, built in runs of columns from the transom to the stem. Each

@@ -53,17 +53,17 @@ export function facing(box: Box, x: number, y: number, z: number, forwardX: numb
     );
 }
 
-// Lay out a small model on its own lattice of `unit`-sized cells, giving the
+// Lay out a small model on its own lattice of `size`-sized cells, giving the
 // opposite corners of each block in cells. One lattice keeps one detail scale.
-export function lattice(box: Box, unit: number) {
+export function lattice(box: Box, size: number) {
   return (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, color: number) =>
     box(
-      ((x0 + x1) / 2) * unit,
-      ((y0 + y1) / 2) * unit,
-      ((z0 + z1) / 2) * unit,
-      (x1 - x0) * unit,
-      (y1 - y0) * unit,
-      (z1 - z0) * unit,
+      ((x0 + x1) / 2) * size,
+      ((y0 + y1) / 2) * size,
+      ((z0 + z1) / 2) * size,
+      (x1 - x0) * size,
+      (y1 - y0) * size,
+      (z1 - z0) * size,
       color,
     );
 }

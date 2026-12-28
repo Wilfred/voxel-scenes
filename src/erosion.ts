@@ -145,7 +145,7 @@ function weather(
   return { surface: sample(surface), cover: sample(cover) };
 }
 
-// The bedrock under every scene: hard beds, a fifth of a five-unit cycle
+// The bedrock under every scene: hard beds, a fifth of a five-voxel cycle
 // thick, between softer ones, dipping gently and warped, and broken by
 // joints into blocks that wear like the softer rock.
 export function beddedRock(seed: number): Hardness {
@@ -181,7 +181,7 @@ export function weatheredLand(
       return onGrid(x, z) ? Math.max(surface(x, z), Math.min(original, 0)) : original;
     },
     // Whether a cell shows bare rock: its cover is stripped and it stands
-    // a whole unit or more above a neighbour on the `ground` a scene draws.
+    // a whole voxel or more above a neighbour on the `ground` a scene draws.
     rocky: (x: number, z: number, ground: Field) => {
       if (!onGrid(x, z) || cover(x, z) >= 0.15) return false;
       const h = ground(x, z);

@@ -1,28 +1,27 @@
 import type { Cell } from "./cells";
-import { voxel } from "./scale";
 import { weightedSite, type Field, type Search } from "./sites";
 import { assetColours } from "./palette";
 import type { Box } from "./voxels";
 
 // An emperor penguin standing upright, facing `heading` from +x, on
-// quarter-voxel cells. It is drawn about half as tall again as life, at
+// sixteenth-voxel cells. It is drawn about half as tall again as life, at
 // 1.75 metres, so the black back, white front and golden ear patches read
 // from the wallpaper camera.
 export function addPenguin(box: Box, x: number, y: number, z: number, heading = 0) {
-  const unit = voxel / 4;
+  const size = 1 / 16;
   const cos = Math.cos(heading),
     sin = Math.sin(heading);
   const cell = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, color: number) => {
-    const cx = ((x0 + x1) / 2) * unit,
-      cz = ((z0 + z1) / 2) * unit;
+    const cx = ((x0 + x1) / 2) * size,
+      cz = ((z0 + z1) / 2) * size;
     box(
       x + cx * cos + cz * sin,
-      y + ((y0 + y1) / 2) * unit,
+      y + ((y0 + y1) / 2) * size,
       z + cz * cos - cx * sin,
-      (x1 - x0) * unit,
-      (y1 - y0) * unit,
+      (x1 - x0) * size,
+      (y1 - y0) * size,
       // Mirrored parts give their corners in either order across the body.
-      Math.abs(z1 - z0) * unit,
+      Math.abs(z1 - z0) * size,
       color,
       heading,
     );

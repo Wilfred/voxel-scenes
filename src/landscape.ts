@@ -10,7 +10,7 @@ export type GenerateOptions = {
   seed: number;
   // A rectangular model rather than a vista.
   model: boolean;
-  // Terrain cells per unit of the scene dimensions (see terrainDensity).
+  // How far the land scales up from its layout (see terrainDensity).
   density: number;
   season?: Season;
   designs?: Designs;
