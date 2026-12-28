@@ -37,8 +37,9 @@ file describes how to work on them.
 - Run `npm run build` for code changes and `npm run check` for generator
   changes. Use an explicit seed and lighting stop when checking a saved PNG. The check builds every scene across a sweep of seeds and fails on
   generation errors, routes that climb more than one terrain layer per
-  tread, and solid blocks that are not on the 0.0625-voxel grid. `npm run check -- --hash` fingerprints each landscape, so a refactor
-  can show it changes nothing.
+  tread, and colours or solid block sizes outside their limits. CI runs the
+  limits apart, as `npm run check:limits`. `npm run check:scenes -- --hash`
+  fingerprints each landscape, so a refactor can show it changes nothing.
 - After `npm run build`, `npm run smoke` opens every scene at its default
   settings in headless Chrome and fails on page errors or a blank canvas,
   as CI does. Without
