@@ -1,6 +1,11 @@
 * {
   box-sizing: border-box;
 }
+/* Safari on an iPhone enlarges text when the phone is on its side. */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
 body {
   margin: 0;
   background: #f4f2e9;
@@ -396,6 +401,42 @@ body.quiet .wallpaper > canvas {
   }
   #save {
     flex: 1;
+  }
+}
+/* A phone on its side is short, so drop the title and tighten both panels
+   to leave the scene in view between them. */
+@media (orientation: landscape) and (max-height: 30rem) {
+  .wallpaper header,
+  .toolbox {
+    padding: 0.4rem 0.6rem;
+  }
+  .wallpaper h1 {
+    display: none;
+  }
+  .scene-controls {
+    order: 0;
+    flex-basis: auto;
+  }
+  .wallpaper nav,
+  .wallpaper .field > :first-child {
+    font-size: 0.85rem;
+  }
+  .scene-controls:not([hidden]),
+  .controls {
+    gap: 0.35rem 0.8rem;
+  }
+  .wallpaper .field {
+    gap: 0.4rem;
+  }
+  .wallpaper select {
+    max-width: 11rem;
+  }
+  .wallpaper select,
+  .wallpaper button {
+    padding-inline: 0.5rem;
+  }
+  .wallpaper input[type="range"] {
+    width: 5rem;
   }
 }
 @media (prefers-reduced-motion: reduce) {

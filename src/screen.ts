@@ -16,7 +16,18 @@ function devicePixels(cssPixels: number, ratio: number) {
   return best;
 }
 
+// The screen's width and height in CSS pixels, the way it is held. An iPhone
+// reports its upright size even on its side, so order the sides by the
+// orientation. Safari before 16.4 has no orientation to read.
+export function screenSides() {
+  const sides = [screen.width, screen.height];
+  const orientation = (screen as Partial<Screen>).orientation?.type;
+  if (!orientation) return sides;
+  sides.sort((a, b) => a - b);
+  return orientation.startsWith("landscape") ? sides.reverse() : sides;
+}
+
 // The screen's size in device pixels.
 export function screenSize() {
-  return [screen.width, screen.height].map(side => devicePixels(side, devicePixelRatio));
+  return screenSides().map(side => devicePixels(side, devicePixelRatio));
 }

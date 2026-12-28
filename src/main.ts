@@ -10,7 +10,7 @@ import { dailySeed } from "./random";
 import { dealtSeed, unlikeSeed } from "./variety";
 import { createSmoke } from "./smoke";
 import { createSky } from "./sky";
-import { screenSize } from "./screen";
+import { screenSides, screenSize } from "./screen";
 import { framingPoints, openingOffset, vistaReach, zoomToFit } from "./framing";
 import { clearView } from "./sightline";
 import { composeCloseup } from "./closeup";
@@ -38,7 +38,15 @@ const vistaHorizon = 0.65;
 const closeup = { distance: 0.25, pitch: 12, radius: 4.5, focusY: -0.5 };
 
 // A generated landscape as the page shows it.
-type Landscape = { scene: Scene; generated: Generated; framing: Framing; water: THREE.Mesh[]; swell: Swell };
+type Landscape = {
+  scene: Scene;
+  generated: Generated;
+  framing: Framing;
+  water: THREE.Mesh[];
+  swell: Swell;
+  // Where the generator put the flying parts, before they are kept in frame.
+  flight?: THREE.Vector3;
+};
 
 function disposeLandscape({ generated, water, swell }: Landscape) {
   for (const part of [generated.mesh, ...(generated.extras ?? []), ...water]) {
@@ -72,31 +80,37 @@ if (!context) {
   // The preview takes the shape of the chosen PNG size, which defaults to
   // this screen's resolution in device pixels.
   const sizeSelect = document.querySelector<HTMLSelectElement>("#size")!;
-  const thisScreen = screenSize();
-  const sizes = [
-    thisScreen,
-    [3840, 2160],
-    [2560, 1600],
-    [2560, 1440],
-    [1920, 1080],
-    [1280, 720],
-    [1024, 768],
-    [800, 600],
-    [640, 480],
-  ];
-  const requestedSize = params.get("size");
-  const requested = requestedSize?.match(/^(\d+)x(\d+)$/);
-  if (requested) sizes.push([Number(requested[1]), Number(requested[2])]);
-  // List sizes from the most pixels to the fewest.
-  sizes.sort(([w1, h1], [w2, h2]) => w2 * h2 - w1 * h1 || w2 - w1);
-  for (const [width, height] of sizes) {
-    const value = `${width}x${height}`;
-    if ([...sizeSelect.options].some(option => option.value === value)) continue;
-    const label =
-      `${width} × ${height}` + (width === thisScreen[0] && height === thisScreen[1] ? " (this screen)" : "");
-    sizeSelect.add(new Option(label, value));
+  let thisScreen = screenSize().join("x");
+  const requestedSize = params.get("size")?.match(/^[1-9]\d*x[1-9]\d*$/)?.[0];
+  // List the sizes and select one. This screen's own size, either way up,
+  // selects the way up it is now.
+  function listSizes(selected: string) {
+    if (selected === thisScreen.split("x").reverse().join("x")) selected = thisScreen;
+    const sizes = new Set([
+      thisScreen,
+      "3840x2160",
+      "2560x1600",
+      "2560x1440",
+      "1920x1080",
+      "1280x720",
+      "1024x768",
+      "800x600",
+      "640x480",
+      selected,
+    ]);
+    // List sizes from the most pixels to the fewest.
+    const listed = [...sizes]
+      .map(value => ({ value, sides: value.split("x").map(Number) }))
+      .sort(({ sides: [w1, h1] }, { sides: [w2, h2] }) => w2 * h2 - w1 * h1 || w2 - w1);
+    sizeSelect.replaceChildren(
+      ...listed.map(({ value, sides }) => {
+        const label = sides.join(" × ") + (value === thisScreen ? " (this screen)" : "");
+        return new Option(label, value);
+      }),
+    );
+    sizeSelect.value = selected;
   }
-  sizeSelect.value = requested ? requested[0] : thisScreen.join("x");
+  listSizes(requestedSize ?? thisScreen);
   function exportSize() {
     const [width, height] = sizeSelect.value.split("x").map(Number);
     return { width, height };
@@ -452,6 +466,7 @@ if (!context) {
       framing: { ...entry.framing(generated, model), ...(model ? {} : generated.view) },
       water,
       swell,
+      flight: generated.flying?.[0]?.position.clone(),
     };
   }
   // The sea plane fills a rectangular model's bounds, or reaches toward the
@@ -472,9 +487,8 @@ if (!context) {
   // Slide flying parts across the opening view until they are well inside the
   // frame. A tall frame has open sky to lower them into; in a wide close-up
   // hills can reach the top, so they may pass above it.
-  function keepInFrame(parts: THREE.Mesh[], close: boolean) {
-    if (!parts.length) return;
-    const place = parts[0].position.clone().project(camera);
+  function keepInFrame(parts: THREE.Mesh[], flight: THREE.Vector3, close: boolean) {
+    const place = flight.clone().project(camera);
     const inFrame = (value: number, centre: number, low: number, high: number) =>
       centre + THREE.MathUtils.clamp((value - centre) * fit.zoom, low, high) / fit.zoom;
     place.x = inFrame(place.x, fit.centerX, -0.6, close ? 0.1 : 0.5);
@@ -484,7 +498,7 @@ if (!context) {
   }
   // Set the opening view, then keep any orbit the viewer made relative to
   // the opening angle.
-  function frameCamera({ generated, framing }: Landscape, model: boolean, close: boolean) {
+  function frameCamera({ generated, framing, flight }: Landscape, model: boolean, close: boolean) {
     const yaw = home.radius > 0 ? orbit.getAzimuthalAngle() - home.theta : 0;
     const tilt = home.radius > 0 ? orbit.getPolarAngle() - home.phi : 0;
     camera = model ? modelCamera : vistaCamera;
@@ -577,7 +591,7 @@ if (!context) {
         fit.centerY = Math.min(horizonY - highest / fit.zoom, focusY + (framing.focusDrop ?? 0.6) / fit.zoom);
       }
     }
-    if (!model) keepInFrame(generated.flying ?? [], close);
+    if (!model && flight) keepInFrame(generated.flying ?? [], flight, close);
     camera.position.setFromSpherical(new THREE.Spherical(home.radius, home.phi + tilt, home.theta + yaw)).add(target);
     orbit.update();
     applyZoom();
@@ -625,6 +639,20 @@ if (!context) {
     preview();
   }
 
+  // Fit the canvas to the chosen size and the way the screen is held.
+  function shapeCanvas() {
+    canvas.style.setProperty("--aspect", String(aspect()));
+    canvas.style.setProperty("--screen-height", screenSides()[1] + "px");
+  }
+  // Compose the landscape on show for a new shape of frame.
+  function reframe() {
+    shapeCanvas();
+    if (!landscape) return;
+    frameCamera(landscape, framing.value === "model", framing.value === "close");
+    applyLighting();
+    preview();
+  }
+
   densityInput.oninput = () => {
     densityValue.value = densityInput.value + "×";
   };
@@ -636,10 +664,14 @@ if (!context) {
     if (showsToday) seed = todaysSeed();
     update();
   };
-  sizeSelect.onchange = () => {
-    canvas.style.setProperty("--aspect", String(aspect()));
-    update();
-  };
+  sizeSelect.onchange = reframe;
+  // A size chosen for another screen keeps its shape when this one turns.
+  (screen as Partial<Screen>).orientation?.addEventListener("change", () => {
+    const selected = sizeSelect.value === thisScreen ? undefined : sizeSelect.value;
+    thisScreen = screenSize().join("x");
+    listSizes(selected ?? thisScreen);
+    reframe();
+  });
   lightSlider.oninput = () => {
     applyLighting();
     preview();
@@ -680,8 +712,7 @@ if (!context) {
     const value = params.get(key);
     if (value && [...select.options].some(option => option.value === value)) select.value = value;
   }
-  canvas.style.setProperty("--aspect", String(aspect()));
-  canvas.style.setProperty("--screen-height", screen.height + "px");
+  shapeCanvas();
   lightSlider.max = String(daylight.length - 1);
   lightSlider.valueAsNumber = daylightIndex(params.get("light"), today.getHours());
   const requestedSeed = Number(params.get("seed") ?? NaN);
