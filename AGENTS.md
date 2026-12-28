@@ -48,6 +48,24 @@ file describes how to work on them.
   seeds to catch clipped peaks, overlapping crowns, or paths that miss their
   destinations. Check the saved PNG when changing framing or rendering.
 
+## Hard limits
+
+These are rules, not guidelines. `npm run check:limits` enforces the limits on
+blocks and colours, and CI reports it as "Colour and voxel limits".
+
+- **Never draw a solid block finer than `smallestBlock`** in
+  `scripts/check-limits.ts`, or off its grid. If a detail does not fit,
+  simplify the model or leave the detail out.
+- **Never add a main colour to make a model work.** Reuse or merge one.
+- **Never loosen a limit to get a check to pass.** Do not lower
+  `smallestBlock`, raise the main colour cap, reduce the colour difference
+  threshold, or exempt a model unless Wilfred has agreed to that change.
+  Fix the model, or stop and ask.
+- **Always give sizes in voxels**, in code, comments, docs and conversation.
+  One voxel is a block of land, two metres across. Never call anything else a
+  voxel, and never measure in "units".
+- Run `npm run check:limits` before committing any change to a model or colour.
+
 ## Building scenes
 
 Woodland streams, hillsides, bays and islands should feel like places in the
@@ -56,8 +74,7 @@ same game.
 - Generate terrain first, choose an existing relatively flat site, and thin
   just enough trees for the building and access. Connect cottage paths to
   visible destinations, such as a water landing.
-- Give sizes in voxels, where one voxel is a block of land, two metres across.
-  Choose a block size and align adjoining geometry to its grid. Check the
+- Choose a block size and align adjoining geometry to its grid. Check the
   faces where pieces meet. Give paths full coloured terrain voxels, stairs
   rises and runs in whole 0.25-voxel blocks, and bridges a usable approach on both banks.
   Smooth a path by choosing a gentler route and cutting whole terrain layers
@@ -82,8 +99,7 @@ same game.
   main colour fits a detail of one asset, such as a duck's plumage.
   `npm run check` rejects an asset colour that is hard to tell from a main
   colour and a block in a colour from neither palette. It caps the number
-  of colours in each palette. Be strict about the main palette: reuse or
-  merge a main colour rather than add one, and lower its cap when it
+  of colours in each palette. Lower the main cap whenever the main palette
   shrinks. Asset colours can be added more freely, raising their cap when
   a model needs one. Name main families for what they colour.
 - Draw per-cell variation that should not disturb the rest of a landscape,
