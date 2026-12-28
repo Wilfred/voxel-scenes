@@ -39,7 +39,7 @@ file describes how to work on them.
   generation errors, routes that climb more than one terrain layer per
   tread, and colours or solid block sizes outside their limits. CI runs the
   limits apart, as `npm run check:limits`. `npm run check:scenes -- --hash`
-  fingerprints each landscape, so a refactor can show it changes nothing.
+  fingerprints each landscape, in no fixed order of scenes, so a refactor can show it changes nothing.
 - After `npm run build`, `npm run smoke` opens every scene at its default
   settings in headless Chrome and fails on page errors or a blank canvas,
   as CI does. Without
