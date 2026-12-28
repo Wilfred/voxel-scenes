@@ -80,7 +80,7 @@ export const scenes: Record<string, Scene> = {
   isles: islandScene("A chain of wooded islands along a drowned ridge, with a cottage on the largest", "isles"),
   antarctic: {
     description:
-      "An icy sea full of floes and bergs below a glacier, with an expedition ship at anchor and penguins on an islet beside a red field hut",
+      "An icy sea full of floes and bergs, with penguins on an islet where an expedition may have landed; its glaciers, peaks, ships and camps change from day to day",
     generate: buildAntarctic,
     framing: ({ focus }) => ({
       focus,

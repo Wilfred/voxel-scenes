@@ -29,6 +29,11 @@ export const decks: Record<string, Decks> = {
     features: ["quiet", "lighthouse", "hamlet", "regatta", "stacks"],
     alike: [["bay", "broken"]],
   },
+  antarctic: {
+    plans: ["glacier", "fjord", "shelf", "bergs", "peak"],
+    features: ["ship", "yacht", "hut", "camp", "rookery"],
+    alike: [["glacier", "fjord"]],
+  },
   christmas: {
     plans: ["dell", "lake", "river", "peak", "clearing", "fell"],
     features: ["quiet", "market", "village", "farm", "woodyard"],
