@@ -9,7 +9,7 @@ import { at, pivotMesh, type Box } from "./voxels";
 // A watermill on a floor at `floor`, its door to +z and its wheel on the
 // east side, turning in a race that runs toward +z. The mill stands half way
 // between cells, so the wheel fills the column of cells at `wheelX`. The
-// race's surface lies half a unit below the floor, over a pit a unit deeper.
+// race's surface lies half a voxel below the floor, over a pit a voxel deeper.
 export function watermill(x: number, floor: number, z: number) {
   const wheelX = x + 2.5;
   return {

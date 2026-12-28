@@ -1,19 +1,19 @@
 import * as THREE from "three";
-import { drum, voxelBlocks } from "./building";
+import { drum, quarterBlocks } from "./building";
 import { assetColours as a, palette as p } from "./palette";
-import { voxel } from "./scale";
+import { quarterVoxel } from "./scale";
 import { at, type Box } from "./voxels";
 
 // Where the windshaft meets the sails, in front of the hub.
 const hub = 29;
-export const windmillHub = new THREE.Vector3(0, hub * voxel, 6.5 * voxel);
+export const windmillHub = new THREE.Vector3(0, hub * quarterVoxel, 6.5 * quarterVoxel);
 
 // A whitewashed tower mill fourteen metres to the cap, standing clear of the
 // woods, with a timber reefing stage above the door. It faces +z, with the
 // door and the sails on that side. The sails are drawn apart by
 // windmillSails, so they can turn.
 export function windmill(box: Box) {
-  const block = voxelBlocks(box);
+  const block = quarterBlocks(box);
   block(-6, -4, -6, 12, 4, 12, p.stone);
   const wall = p.white;
   drum(block, 0, 10, 5.5, wall, 1, [{ pattern: "...DDD...", y: 0 }]);
@@ -37,7 +37,7 @@ export function windmill(box: Box) {
 // edged in timber, as the sails turn clockwise seen from the front. They
 // sweep about eighteen metres, clear of the stage.
 export function windmillSails(box: Box) {
-  const block = voxelBlocks(box);
+  const block = quarterBlocks(box);
   const length = 17,
     width = 4;
   for (const [dx, dy] of [

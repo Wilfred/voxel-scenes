@@ -27,15 +27,15 @@ export function blocksExtent(blocks: ArrayLike<number>) {
 type Rect = [u0: number, u1: number, v0: number, v1: number];
 
 // Find the parts of each block's faces that show, and pass them to `emit` in
-// world units. A face is hidden where it lies against or inside another
+// voxels. A face is hidden where it lies against or inside another
 // block. Where blocks overlap and share a plane, the later one shows. Turned blocks show
 // every face and hide nothing.
 function exposedFaces(
   blocks: ArrayLike<number>,
   emit: (block: number, axis: number, side: number, plane: number, rect: Rect) => void,
 ) {
-  // Compare positions as whole 1024ths of a unit, far finer than any block.
-  const unit = 1024;
+  // Compare positions as whole 1024ths of a voxel, far finer than any block.
+  const scale = 1024;
   const count = blocks.length / blockStride;
   const low = [0, 1, 2].map(() => new Int32Array(count));
   const high = [0, 1, 2].map(() => new Int32Array(count));
@@ -44,14 +44,14 @@ function exposedFaces(
     const at = i * blockStride;
     if (blocks[at + 7] === 0) square.push(i);
     for (let axis = 0; axis < 3; axis++) {
-      low[axis][i] = Math.round((blocks[at + axis] - blocks[at + 3 + axis] / 2) * unit);
-      high[axis][i] = Math.round((blocks[at + axis] + blocks[at + 3 + axis] / 2) * unit);
+      low[axis][i] = Math.round((blocks[at + axis] - blocks[at + 3 + axis] / 2) * scale);
+      high[axis][i] = Math.round((blocks[at + axis] + blocks[at + 3 + axis] / 2) * scale);
     }
   }
 
   // Index blocks by the cubes of space they reach into, in linked lists from
   // a hash table. Lists can mix cubes, so readers check each block.
-  const cube = 2 * unit;
+  const cube = 2 * scale;
   const heads = new Int32Array(2 ** Math.ceil(Math.log2(4 * count + 1))).fill(-1);
   const slot = (x: number, y: number, z: number) => {
     const h = Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791);
@@ -106,7 +106,8 @@ function exposedFaces(
             }
           }
         }
-        for (const [a, b, c, d] of showing) emit(i, axis, side, plane / unit, [a / unit, b / unit, c / unit, d / unit]);
+        for (const [a, b, c, d] of showing)
+          emit(i, axis, side, plane / scale, [a / scale, b / scale, c / scale, d / scale]);
       }
     }
   }

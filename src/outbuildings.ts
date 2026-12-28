@@ -1,5 +1,5 @@
 import { palette } from "./palette";
-import { pitchedRoof, range, swapped, voxelBlocks } from "./building";
+import { pitchedRoof, quarterBlocks, range, swapped } from "./building";
 import type { Field } from "./sites";
 import { cardinal, cellKey, type Cell } from "./cells";
 import { facing, type Box } from "./voxels";
@@ -7,15 +7,15 @@ import { facing, type Box } from "./voxels";
 export const buildingNames = { nets: "Net loft", store: "Stone storehouse", shelter: "Forester’s shelter" };
 type Kind = keyof typeof buildingNames;
 
-// Denser landscapes have room for outbuildings, from 1.5 terrain cells per scene unit
+// Denser landscapes have room for outbuildings, from a density of 1.5
 // unless a scene names its own threshold for each.
 export function outbuildingsFor(density: number, kinds: Kind[], from = [1.5, 1.5]) {
   return kinds.filter((_, i) => density >= from[i]);
 }
 
-// Each fits a 10 by 6 voxel plinth with its front face at z = 3.
+// Each fits a plinth of 10 by 6 quarter voxels with its front face at z = 3.
 export function buildOutbuilding(box: Box, kind: Kind) {
-  const block = voxelBlocks(box);
+  const block = quarterBlocks(box);
   const { wood, tan: sawnWood, stone, slate, terracotta } = palette;
   if (kind === "nets") {
     // A tall, narrow loft of timber boarding on a stone sill under slate,
@@ -47,7 +47,7 @@ export function buildOutbuilding(box: Box, kind: Kind) {
       block(x, 0, 2, 1, 4, 1, wood);
     }
     for (let x = -4; x < 4; x += 2) block(x, 0, -2, 2, 2 - (x & 2 ? 0.5 : 0), 3, sawnWood);
-    // Lap the boards by a voxel so each course bears on the one below.
+    // Lap the boards by a quarter voxel so each course bears on the one below.
     for (let i = 0; i < 4; i++) block(-6, 4 + i, 2 - 2 * i, 12, 1, i === 0 ? 2 : 3, sawnWood);
   }
 }

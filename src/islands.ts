@@ -4,16 +4,16 @@ import type { Cell } from "./cells";
 import { tropicalGrove, type Species } from "./trees";
 import type { Cards } from "./variety";
 
-// The outline and planting of one kind of island. Heights are in world
-// units on the island's half-unit terrain lattice; zero is sea level.
+// The outline and planting of one kind of island. Heights are in
+// voxels on the island's half-voxel terrain lattice; zero is sea level.
 type IslandShape = {
-  // World units per unit of the outline, in which the island's shape,
-  // cove and search area are drawn.
+  // How many voxels each step of the outline's own coordinates spans.
   scale: number;
   height: (x: number, z: number) => number;
-  // A sheltered water point, in scale units, that the cottage stairs should reach.
+  // A sheltered water point, in outline coordinates, that the cottage stairs
+  // should reach.
   cove: Cell;
-  // The area to search for a cottage terrace, in world units.
+  // The area to search for a cottage terrace, in voxels.
   search: Search;
   // An extra cost for a cottage terrace, such as distance from a headland.
   siteBias: (x: number, z: number) => number;
@@ -35,7 +35,7 @@ type IslandShape = {
 
 export type IslandKind = "crescent" | "tropical" | "isles";
 
-const unit = 0.5;
+const halfVoxel = 0.5;
 
 type Ellipse = { x: number; z: number; rx: number; rz: number; turn: number };
 
@@ -49,7 +49,7 @@ function inEllipse(e: Ellipse, x: number, z: number) {
   return { r: Math.hypot(u / e.rx, v / e.rz), angle: Math.atan2(v / e.rz, u / e.rx) };
 }
 
-// One unit of the outline spans two scene units before voxel density is applied.
+// Each step of the outline's coordinates spans two voxels times the density.
 export function islandShape(
   kind: IslandKind,
   random: () => number,
@@ -80,7 +80,7 @@ function isletHeight(isle: Islet, x: number, z: number, rough: number, phase: nu
 // The turn that lays an islet along a ring at angle `t`.
 const alongRing = (rx: number, rz: number, t: number) => Math.atan2(rz * Math.cos(t), -rx * Math.sin(t));
 
-// The numbers that draw a crescent, in outline units, with the bay's
+// The numbers that draw a crescent, in outline coordinates, with the bay's
 // opening toward +z.
 type CrescentForm = {
   // The main land, with a bay cut from it. A string of islets needs none.
@@ -283,7 +283,7 @@ function crescent(
         const f = 1 - Math.hypot(x - stack.x, z - stack.z) / stack.r;
         h = Math.max(h, f > 0 ? Math.min(1, 3 * f) * stack.top * (1 + 0.3 * rough) : f * 6);
       }
-      return Math.floor(h / unit) * unit;
+      return Math.floor(h / halfVoxel) * halfVoxel;
     },
     cove: { x: flip * cove.x, z: cove.z },
     search: {
@@ -455,7 +455,7 @@ function tropical(
           ? crest - Math.max(0, r - 1.08) * 30
           : Math.max(-1.5 - 1.6 * channel * Math.max(0, (r - 0.7) / 0.3), crest - Math.max(0, 0.9 - r) * 14);
       for (const motu of motus) water = Math.max(water, isletHeight(motu, x, z, rough, phase));
-      return Math.floor(Math.max(land, water) / unit) * unit;
+      return Math.floor(Math.max(land, water) / halfVoxel) * halfVoxel;
     },
     cove: { x: flip * bay.x, z: bay.z },
     search: {
@@ -573,7 +573,7 @@ function isles(
         h = Math.max(h, v);
       }
       if (joined) h = Math.max(h, Math.min(0.5, spit(x, z) + 0.2 * rough));
-      return Math.floor(h / unit) * unit;
+      return Math.floor(h / halfVoxel) * halfVoxel;
     },
     cove: { x: (main.x + neighbour.x) / 2, z: (main.z + neighbour.z) / 2 },
     search: {

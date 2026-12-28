@@ -15,7 +15,7 @@ import { weatheredLand } from "./erosion";
 import { cachedLattice, groundColumns, terrainField } from "./terrain";
 import { pier, shoreStairs, stairTreads } from "./trail-details";
 import { seawardLean, treePlanter, type Species } from "./trees";
-import { voxel } from "./scale";
+import { quarterVoxel } from "./scale";
 import { lighthouse } from "./lighthouse";
 import { at, facing, glowBatch, voxelBatch } from "./voxels";
 import { cardsFor } from "./variety";
@@ -46,58 +46,65 @@ export function buildIsland(
   // looks lost on a small island. Larger houses have neighbours.
   const cottageDesign = dealt ? smallHouses[designs.cottage % smallHouses.length] : designs.cottage;
   const shape = islandShape(kind, random, density, relief, dealt);
-  const unit = 0.5;
+  const halfVoxel = 0.5;
   // Let offshore shallows grade into the deep floor before the depth map ends.
   function outlineHeight(worldX: number, worldZ: number) {
     const height = shape.height(worldX, worldZ);
     const radius = Math.hypot(worldX, worldZ) / shape.scale;
     if (model || radius <= 22) return height;
-    return Math.min(height, Math.floor((-oceanDepth * THREE.MathUtils.smoothstep(radius, 22, 31)) / unit) * unit);
+    return Math.min(
+      height,
+      Math.floor((-oceanDepth * THREE.MathUtils.smoothstep(radius, 22, 31)) / halfVoxel) * halfVoxel,
+    );
   }
-  // Weathering works on the half-unit lattice, with heights counted in
-  // half units, so the land wears as it would on whole cells.
+  // Weathering works on the half-voxel lattice, with heights counted in
+  // half voxels, so the land wears as it would on whole cells.
   const weathered = weatheredLand(
     seed,
-    Math.ceil(42 * density) / unit + 2,
-    (i, j) => outlineHeight(i * unit, j * unit) / unit,
-    (i, j) => outlineHeight(i * unit, j * unit) < 0,
+    Math.ceil(42 * density) / halfVoxel + 2,
+    (i, j) => outlineHeight(i * halfVoxel, j * halfVoxel) / halfVoxel,
+    (i, j) => outlineHeight(i * halfVoxel, j * halfVoxel) < 0,
   );
-  // Heights are sampled many times on the half-unit lattice while the island
+  // Heights are sampled many times on the half-voxel lattice while the island
   // is laid out, so remember each lattice point across the depth map.
-  const lattice = cachedLattice((i, j) => Math.floor(weathered.height(i, j)) * unit, (depthExtent / 2 + 4) / unit);
-  const naturalHeight = (x: number, z: number) => lattice(x / unit, z / unit);
+  const lattice = cachedLattice(
+    (i, j) => Math.floor(weathered.height(i, j)) * halfVoxel,
+    (depthExtent / 2 + 4) / halfVoxel,
+  );
+  const naturalHeight = (x: number, z: number) => lattice(x / halfVoxel, z / halfVoxel);
 
   // Survey water cells touching dry land. Ranking the nearest one for each
   // shelf lets the house face a short, visible route into the sheltered cove.
   const shoreline: Cell[] = [];
-  for (let z = -Math.ceil(30 * density); z <= 30 * density; z += unit) {
-    for (let x = -Math.ceil(40 * density); x <= 40 * density; x += unit) {
+  for (let z = -Math.ceil(30 * density); z <= 30 * density; z += halfVoxel) {
+    for (let x = -Math.ceil(40 * density); x <= 40 * density; x += halfVoxel) {
       if (naturalHeight(x, z) >= 0) continue;
-      if (besideAny(x, z, (nx, nz) => naturalHeight(nx, nz) >= 0, unit)) shoreline.push({ x, z });
+      if (besideAny(x, z, (nx, nz) => naturalHeight(nx, nz) >= 0, halfVoxel)) shoreline.push({ x, z });
     }
   }
   // A landing needs a channel to the open sea, deep enough for a boat, so
-  // flood inward from the edge of the survey through water a unit deep.
+  // flood inward from the edge of the survey through water a voxel deep.
   const surveyX = Math.ceil(40 * density),
     surveyZ = Math.ceil(30 * density);
   const navigable = (x: number, z: number) =>
-    Math.abs(x) <= surveyX && Math.abs(z) <= surveyZ && naturalHeight(x, z) <= -2 * unit;
+    Math.abs(x) <= surveyX && Math.abs(z) <= surveyZ && naturalHeight(x, z) <= -2 * halfVoxel;
   const seaward = new Set<string>();
   const flood: Cell[] = [];
-  for (let x = -surveyX; x <= surveyX; x += unit) for (const z of [-surveyZ, surveyZ]) flood.push({ x, z });
-  for (let z = -surveyZ; z <= surveyZ; z += unit) for (const x of [-surveyX, surveyX]) flood.push({ x, z });
+  for (let x = -surveyX; x <= surveyX; x += halfVoxel) for (const z of [-surveyZ, surveyZ]) flood.push({ x, z });
+  for (let z = -surveyZ; z <= surveyZ; z += halfVoxel) for (const x of [-surveyX, surveyX]) flood.push({ x, z });
   while (flood.length) {
     const { x, z } = flood.pop()!;
     const key = cellKey(x, z);
     if (seaward.has(key) || !navigable(x, z)) continue;
     seaward.add(key);
-    for (const [dx, dz] of cardinal) flood.push({ x: x + dx * unit, z: z + dz * unit });
+    for (const [dx, dz] of cardinal) flood.push({ x: x + dx * halfVoxel, z: z + dz * halfVoxel });
   }
-  // The landing's pier reaches a couple of units out to the channel.
+  // The landing's pier reaches a couple of voxels out to the channel.
   const reach = 2;
   const landings = shoreline.filter(cell => {
-    for (let dz = -reach; dz <= reach; dz += unit)
-      for (let dx = -reach; dx <= reach; dx += unit) if (seaward.has(cellKey(cell.x + dx, cell.z + dz))) return true;
+    for (let dz = -reach; dz <= reach; dz += halfVoxel)
+      for (let dx = -reach; dx <= reach; dx += halfVoxel)
+        if (seaward.has(cellKey(cell.x + dx, cell.z + dz))) return true;
     return false;
   });
   function nearestWater(x: number, z: number) {
@@ -124,8 +131,8 @@ export function buildIsland(
       z = houseZ + forwardZ * 1.5;
     const route = [{ x, z }];
     while (x !== shore.x || z !== shore.z) {
-      if (Math.abs(shore.x - x) > Math.abs(shore.z - z)) x += Math.sign(shore.x - x) * unit;
-      else z += Math.sign(shore.z - z) * unit;
+      if (Math.abs(shore.x - x) > Math.abs(shore.z - z)) x += Math.sign(shore.x - x) * halfVoxel;
+      else z += Math.sign(shore.z - z) * halfVoxel;
       route.push({ x, z });
     }
     return route;
@@ -134,11 +141,11 @@ export function buildIsland(
   // `away` is the cost of facing other than toward the camera.
   const cottageSite = (area: typeof search, lowest: number, away = shape.facesFront ? Infinity : 30) =>
     findSite(
-      Math.round(area.left / unit) * unit,
-      Math.round(area.right / unit) * unit,
-      Math.round(area.back / unit) * unit,
-      Math.round(area.front / unit) * unit,
-      unit,
+      Math.round(area.left / halfVoxel) * halfVoxel,
+      Math.round(area.right / halfVoxel) * halfVoxel,
+      Math.round(area.back / halfVoxel) * halfVoxel,
+      Math.round(area.front / halfVoxel) * halfVoxel,
+      halfVoxel,
       (x, z) => {
         const h = naturalHeight(x, z);
         if (h < lowest) return Infinity;
@@ -170,12 +177,12 @@ export function buildIsland(
   const cottage =
     cottageSite(search, 2) ??
     cottageSite(anywhere, 2) ??
-    cottageSite(anywhere, unit) ??
-    cottageSite(anywhere, unit, 30)!;
+    cottageSite(anywhere, halfVoxel) ??
+    cottageSite(anywhere, halfVoxel, 30)!;
   const { x: cottageX, z: cottageZ } = cottage;
   const terrace = naturalHeight(cottageX, cottageZ);
-  const foundationTop = terrace + unit;
-  const dockTop = unit;
+  const foundationTop = terrace + halfVoxel;
+  const dockTop = halfVoxel;
   const shore = nearestWater(cottageX, cottageZ);
   const dx = shore.x - cottageX,
     dz = shore.z - cottageZ;
@@ -186,10 +193,10 @@ export function buildIsland(
   const route = stairRoute(cottageX, cottageZ, shore);
   let { x, z } = route[route.length - 1];
   // Very steep banks need a few more cells of run out over the water.
-  const risers = Math.round((foundationTop - dockTop) / unit);
+  const risers = Math.round((foundationTop - dockTop) / halfVoxel);
   while (route.length <= risers) {
-    x += forwardX * unit;
-    z += forwardZ * unit;
+    x += forwardX * halfVoxel;
+    z += forwardZ * halfVoxel;
     route.push({ x, z });
   }
   const treads = stairTreads(route, foundationTop, risers);
@@ -213,8 +220,8 @@ export function buildIsland(
 
   const batch = voxelBatch();
   const { box, terrainLayer, buildMesh } = batch;
-  // Island terrain stands on half-unit columns over a shallow floor.
-  const columns = groundColumns(batch, -unit, unit);
+  // Island terrain stands on half-voxel columns over a shallow floor.
+  const columns = groundColumns(batch, -halfVoxel, halfVoxel);
   const seabed = terrainLayer();
   // Turf or boards laid over sand.
   const overSand = terrainLayer();
@@ -244,16 +251,16 @@ export function buildIsland(
     for (let i = 0; limit && i < approaches.length; i++) {
       const p = approaches[i];
       if (p.approach.length >= limit) continue;
-      const top = p.approach.length ? height(p.x, p.z) + unit : treads[i].y;
+      const top = p.approach.length ? height(p.x, p.z) + halfVoxel : treads[i].y;
       for (const [dx, dz] of cardinal) {
-        const x = p.x + dx * unit,
-          z = p.z + dz * unit,
+        const x = p.x + dx * halfVoxel,
+          z = p.z + dz * halfVoxel,
           key = cellKey(x, z);
         const h = height(x, z);
         if (
           surveyed.has(key) ||
           h < 0 ||
-          Math.abs(h + unit - top) > unit ||
+          Math.abs(h + halfVoxel - top) > halfVoxel ||
           pads.some(pad => Math.abs(x - pad.x) <= pad.halfX && Math.abs(z - pad.z) <= pad.halfZ) ||
           (Math.abs((x - centreX) * sideX + (z - centreZ) * sideZ) < 2 &&
             Math.abs((x - centreX) * forwardX + (z - centreZ) * forwardZ) < 1.5)
@@ -275,7 +282,7 @@ export function buildIsland(
     const found = new Set([cellKey(x, z)]);
     for (const p of land)
       for (const [dx, dz] of cardinal) {
-        const next = { x: p.x + dx * unit, z: p.z + dz * unit },
+        const next = { x: p.x + dx * halfVoxel, z: p.z + dz * halfVoxel },
           key = cellKey(next.x, next.z);
         if (found.has(key) || atSea(next.x, next.z)) continue;
         found.add(key);
@@ -286,9 +293,9 @@ export function buildIsland(
   const extraChimneys: THREE.Vector3[] = [];
   const lanes = new Set<string>();
   function buildSite(halfX: number, halfZ: number, spread: number, cost: (x: number, z: number, h: number) => number) {
-    const site = findSite(-36 * density, 36 * density, -26 * density, 26 * density, unit, (x, z) => {
+    const site = findSite(-36 * density, 36 * density, -26 * density, 26 * density, halfVoxel, (x, z) => {
       const h = naturalHeight(x, z);
-      if (h < unit || Math.hypot(x - centreX, z - centreZ) < 7 || nearSteps(x, z, 4)) return Infinity;
+      if (h < halfVoxel || Math.hypot(x - centreX, z - centreZ) < 7 || nearSteps(x, z, 4)) return Infinity;
       if (pads.some(pad => Math.hypot(x - pad.x, z - pad.z) < spread)) return Infinity;
       let low = h,
         high = h;
@@ -299,12 +306,12 @@ export function buildIsland(
           high = Math.max(high, corner);
         }
       if (low < 0 || high - low > 1.5) return Infinity;
-      for (let dx = -halfX; dx <= halfX; dx += unit)
-        for (let dz = -halfZ; dz <= halfZ; dz += unit) if (lanes.has(cellKey(x + dx, z + dz))) return Infinity;
+      for (let dx = -halfX; dx <= halfX; dx += halfVoxel)
+        for (let dz = -halfZ; dz <= halfZ; dz += halfVoxel) if (lanes.has(cellKey(x + dx, z + dz))) return Infinity;
       return (high - h) * 4 + (h - low) * 2 + cost(x, z, h);
     });
     if (site) pads.push({ ...site, halfX, halfZ, h: naturalHeight(site.x, site.z) });
-    return site && { ...site, floor: naturalHeight(site.x, site.z) + unit };
+    return site && { ...site, floor: naturalHeight(site.x, site.z) + halfVoxel };
   }
   if (dealt?.feature === "lighthouse") {
     // On a tip of the bay toward the camera, well away from the cottage.
@@ -315,7 +322,7 @@ export function buildIsland(
     // a walk of the landing. One is a larger house. A small island holds only
     // one house, so there the neighbours are small houses on islets of their own.
     const home = islandAround(cottageX, cottageZ);
-    const small = home.size * unit * unit < hamletArea * density * density;
+    const small = home.size * halfVoxel * halfVoxel < hamletArea * density * density;
     const taken = small ? [home] : [];
     // How far wooded land between a site and the opening camera rises above the
     // line of sight to it.
@@ -323,7 +330,7 @@ export function buildIsland(
     const hidden = (x: number, z: number, h: number) => {
       let most = 0;
       for (let k = 4; k < 50 * density; k++) {
-        const [px, pz] = [x + k * toward.x, z + k * toward.z].map(v => Math.round(v / unit) * unit);
+        const [px, pz] = [x + k * toward.x, z + k * toward.z].map(v => Math.round(v / halfVoxel) * halfVoxel);
         if (!atSea(px, pz)) most = Math.max(most, naturalHeight(px, pz) + 3 - (h + 1 + 0.23 * k));
       }
       return most;
@@ -334,13 +341,13 @@ export function buildIsland(
     const neighbours = smallHouses.filter(d => d !== cottageDesign);
     for (const design of small ? neighbours : [1 + 3 * (seed % 2), ...neighbours]) {
       const reached = new Set(walks(140).map(p => cellKey(p.x, p.z)));
-      const doorX = Math.round(cottageDoor(design) / unit) * unit;
+      const doorX = Math.round(cottageDoor(design) / halfVoxel) * halfVoxel;
       const cost = (x: number, z: number, h: number) => {
         if (taken.some(island => island.has(cellKey(x, z)))) return Infinity;
         const front = naturalHeight(x + doorX, z + 2);
-        if ((!cutOff && !reached.has(cellKey(x + doorX, z + 2))) || Math.abs(front - h) > unit) return Infinity;
+        if ((!cutOff && !reached.has(cellKey(x + doorX, z + 2))) || Math.abs(front - h) > halfVoxel) return Infinity;
         return (
-          Math.abs(h - unit) * 2 +
+          Math.abs(h - halfVoxel) * 2 +
           Math.hypot(x / shape.scale - cove.x, z / shape.scale - cove.z) * 0.8 +
           Math.hypot(x - centreX, z - centreZ) * 0.2 +
           (small ? 10 * hidden(x, z, h) : 0)
@@ -373,33 +380,35 @@ export function buildIsland(
     // An island has little level ground, so its store waits for a denser landscape.
     outbuildingsFor(density, ["nets", "store"], [1.5, 3]),
     approaches,
-    unit,
-    (x, z) => height(x, z) + unit,
+    halfVoxel,
+    (x, z) => height(x, z) + halfVoxel,
     (x, z) => Math.hypot(x - centreX, z - centreZ) > 2.5 && !onStairs(x, z) && !built(x, z),
   );
   const snap = (v: number) => Math.round(v * 2) / 2;
   const rocky = (x: number, z: number) =>
-    weathered.rocky(x / unit, z / unit, (i, j) => height(i * unit, j * unit) / unit);
+    weathered.rocky(x / halfVoxel, z / halfVoxel, (i, j) => height(i * halfVoxel, j * halfVoxel) / halfVoxel);
   const landX = Math.ceil(42 * density),
     landZ = Math.ceil(28 * density);
   // Survey the shallow shelf across the depth map so its steps
   // follow the coast all the way into deep water.
   const bedX = model ? landX : depthExtent / 2;
   const bedZ = model ? landZ : depthExtent / 2;
-  for (let z = -bedZ; z <= bedZ; z += unit) {
-    for (let x = -bedX; x <= bedX; x += unit) {
+  for (let z = -bedZ; z <= bedZ; z += halfVoxel) {
+    for (let x = -bedX; x <= bedX; x += halfVoxel) {
       const h = height(x, z);
       if (h < 0) {
         const inside =
-          !model || (Math.abs(x) + unit / 2 <= bounds.width / 2 && Math.abs(z) + unit / 2 <= bounds.depth / 2);
-        if (h >= -shelfDepth && inside) seabed(x, h - 0.75, z, unit, 1.5, unit, seabedShade(bedDepth(x, z, h)));
+          !model ||
+          (Math.abs(x) + halfVoxel / 2 <= bounds.width / 2 && Math.abs(z) + halfVoxel / 2 <= bounds.depth / 2);
+        if (h >= -shelfDepth && inside)
+          seabed(x, h - 0.75, z, halfVoxel, 1.5, halfVoxel, seabedShade(bedDepth(x, z, h)));
         continue;
       }
       if (Math.abs(x) > landX || Math.abs(z) > landZ) continue;
       // The landing and stairs replace entire columns in the bank. Their
       // supports fill those columns down to the same base as the terrain.
       if (onStairs(x, z)) continue;
-      const top = h + unit;
+      const top = h + halfVoxel;
       // Rock rises to a surface course of grass or snow; beaches are sand
       // all the way down.
       const lane = lanes.has(cellKey(x, z));
@@ -407,8 +416,8 @@ export function buildIsland(
       const turfOnSand = h >= 1 && shape.sandy?.(x, z);
       if (turfOnSand) {
         const cover = path ? palette.tan : grassShade(h / 8 + 0.25 * relief(x - 29, z + 47));
-        columns.solid(x, z, top - unit, palette.sand);
-        overSand(x, top - unit / 2, z, unit, unit, unit, cover);
+        columns.solid(x, z, top - halfVoxel, palette.sand);
+        overSand(x, top - halfVoxel / 2, z, halfVoxel, halfVoxel, halfVoxel, cover);
       } else if (h >= 1) {
         columns.layered(
           x,
@@ -437,7 +446,7 @@ export function buildIsland(
       // Keep beach palms framing the stairs by moving them along the
       // same contour, only where the crown and trunk have room.
       if (species !== "palm") continue;
-      const site = findSite(x - 3, x + 3, z - 3, z + 3, unit, (px, pz) =>
+      const site = findSite(x - 3, x + 3, z - 3, z + 3, halfVoxel, (px, pz) =>
         Math.abs(px) <= landX &&
         Math.abs(pz) <= landZ &&
         height(px, pz) === h &&
@@ -468,7 +477,7 @@ export function buildIsland(
     headings.find(([dx, dz]) =>
       [1, 2, 3].every(i =>
         [-0.375, 0.375].every(
-          side => naturalHeight(end.x + dx * unit * i + dz * side, end.z + dz * unit * i - dx * side) < 0,
+          side => naturalHeight(end.x + dx * halfVoxel * i + dz * side, end.z + dz * halfVoxel * i - dx * side) < 0,
         ),
       ),
     ) ?? incoming;
@@ -491,7 +500,7 @@ export function buildIsland(
     const z = positions.getZ(i);
     const natural = naturalHeight(x, z);
     // Sink the smooth floor below the stepped shallows so it never pokes through.
-    const y = natural >= -shelfDepth - unit ? natural - 1.5 : THREE.MathUtils.clamp(natural, -oceanDepth, -0.14);
+    const y = natural >= -shelfDepth - halfVoxel ? natural - 1.5 : THREE.MathUtils.clamp(natural, -oceanDepth, -0.14);
     // The floor and water sample the same world-space footprint at every voxel density.
     const col = i % resolution;
     const row = Math.floor(i / resolution);
@@ -521,11 +530,12 @@ export function buildIsland(
     const y = naturalHeight(x, z);
     if (y > -0.5 || y < -2.5) continue;
     if (model && (Math.abs(x) + 0.5 >= bounds.width / 2 || Math.abs(z) + 0.5 >= bounds.depth / 2)) continue;
-    // Each stone is one to three voxels across, on their grid.
-    const size = Math.max(1, Math.round((0.22 + random() * 0.52) / voxel));
+    // Each stone measures up to three quarters of a voxel, on the quarter-voxel
+    // grid.
+    const size = Math.max(1, Math.round((0.22 + random() * 0.52) / quarterVoxel));
     const [w, h, d] = [size, Math.max(1, Math.round(size * 0.7)), Math.max(1, Math.round(size * 0.8))];
-    const snap = (v: number, n: number) => (Math.round(v / voxel - n / 2) + n / 2) * voxel;
-    box(snap(x, w), snap(y, h), snap(z, d), w * voxel, h * voxel, d * voxel, palette.stone);
+    const snap = (v: number, n: number) => (Math.round(v / quarterVoxel - n / 2) + n / 2) * quarterVoxel;
+    box(snap(x, w), snap(y, h), snap(z, d), w * quarterVoxel, h * quarterVoxel, d * quarterVoxel, palette.stone);
   }
   const landing = { x: end.x + pierX, z: end.z + pierZ };
   const home = { x: centreX, z: centreZ };

@@ -1,14 +1,14 @@
 import { Vector3 } from "three";
-import { pitchedRoof, range, voxelBlocks } from "./building";
+import { pitchedRoof, quarterBlocks, range } from "./building";
 import { assetColours, palette } from "./palette";
-import { voxel } from "./scale";
+import { quarterVoxel } from "./scale";
 import type { Box } from "./voxels";
 
 // A timber hut for an Antarctic field party, red by default and six metres by
 // four, raised on stilts so that drifting snow blows underneath. Its door opens
 // on a deck at +z. Returns the top of its flue, for smoke.
 export function fieldHut(box: Box, wall: number = palette.red) {
-  const block = voxelBlocks(box);
+  const block = quarterBlocks(box);
   const { slate, wood } = palette;
   const { iron } = assetColours.mark;
   // Stilts stand under each corner and midway along the long sides.
@@ -29,13 +29,13 @@ export function fieldHut(box: Box, wall: number = palette.red) {
   // Steps lead down from the deck.
   block(-1, 0, 6, 2, 1, 1, wood);
   raise(-4, 9, -0.5, 1, 2, 1, iron);
-  return new Vector3(-3.5 * voxel, (floor + 12) * voxel, 0);
+  return new Vector3(-3.5 * quarterVoxel, (floor + 12) * quarterVoxel, 0);
 }
 
 // An orange pyramid tent, three metres square and as tall, with a dark door at
 // +z and snow banked round its skirts to hold it down.
 export function pyramidTent(box: Box) {
-  const block = voxelBlocks(box);
+  const block = quarterBlocks(box);
   const { orange } = assetColours.mark;
   block(-4, 0, -4, 8, 1, 8, assetColours.snow);
   [6, 6, 4, 4, 2, 2].forEach((width, tier) => block(-width / 2, 1 + tier, -width / 2, width, 1, width, orange));
@@ -44,7 +44,7 @@ export function pyramidTent(box: Box) {
 
 // A sledge four metres long, loaded with crates and a rolled tent.
 export function sledge(box: Box) {
-  const block = voxelBlocks(box);
+  const block = quarterBlocks(box);
   const { wood, tan, red } = palette;
   for (const z of [-2, 1]) block(-4, 0, z, 8, 0.5, 1, wood);
   block(-4, 0.5, -2, 8, 0.5, 4, wood);

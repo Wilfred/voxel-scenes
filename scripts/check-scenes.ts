@@ -7,7 +7,6 @@ import { differenceCiede2000 } from "culori";
 import { createServer } from "vite";
 import { terrainDensity } from "../src/density.ts";
 import { assetColours, palette } from "../src/palette.ts";
-import { voxel } from "../src/scale.ts";
 import type { Generated } from "../src/landscape.ts";
 
 const server = await createServer({ server: { middlewareMode: true }, appType: "custom", logLevel: "error" });
@@ -29,7 +28,7 @@ const sweeps: { density: number; seeds: number[]; dealt?: boolean }[] = [
   { density: 1, seeds: [1], dealt: true },
 ];
 const failures: string[] = [];
-// Blocks off the quarter-voxel grid, once for each scene, size and colour.
+// Blocks off the sixteenth-voxel grid, once for each scene, size and colour.
 // Water may depart from the solid grid.
 const offGrid = new Map<string, string>();
 // Blocks in a colour from neither palette, once for each scene and colour.
@@ -104,11 +103,11 @@ for (const { density, seeds, dealt } of sweeps) {
           const color = block[6];
           if (!assetOnly.has(color) && !mainHexes.has(color)) unlisted.set(`${name}: ${hex(color)}`, label);
           if (!block.every(Number.isFinite)) failures.push(`${label}: block ${i} has a non-finite measure`);
-          // Blocks measure whole quarter-voxels along each axis.
+          // Blocks measure whole sixteenth-voxels along each axis.
           for (const extent of water.has(color) ? [] : block.slice(3, 6)) {
-            const size = extent / (voxel / 4);
+            const size = extent * 16;
             if (Math.abs(size - Math.round(size)) > 1e-3) {
-              offGrid.set(`${name}: ${(size / 4).toFixed(3)} voxels, colour ${color.toString(16)}`, label);
+              offGrid.set(`${name}: ${(size / 16).toFixed(4)} voxels, colour ${color.toString(16)}`, label);
               break;
             }
           }
@@ -141,7 +140,7 @@ for (const { density, seeds, dealt } of sweeps) {
   }
 }
 await server.close();
-for (const [block, label] of offGrid) failures.push(`${label}: block off the quarter-voxel grid: ${block}`);
+for (const [block, label] of offGrid) failures.push(`${label}: block off the sixteenth-voxel grid: ${block}`);
 for (const [block, label] of unlisted) failures.push(`${label}: block colour in neither palette: ${block}`);
 if (failures.length) {
   console.error(failures.join("\n"));

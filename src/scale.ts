@@ -1,4 +1,5 @@
-// One world unit represents two metres. Buildings, trees and props share
-// one voxel of a quarter unit (half a metre), with half-voxel details where a
-// model needs them and quarter-voxel cells for animals and small props.
-export const voxel = 0.25;
+// Sizes and positions are in voxels. A voxel is one block of land, two metres
+// across. Buildings, trees and props share blocks of a quarter voxel (half a
+// metre), with eighth-voxel details where a model needs them and
+// sixteenth-voxel cells for animals and small props.
+export const quarterVoxel = 0.25;

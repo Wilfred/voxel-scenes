@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { raised, range, shifted, voxelBlocks } from "./building";
+import { quarterBlocks, raised, range, shifted } from "./building";
 import { besideAny } from "./cells";
 import { clearings } from "./clearings";
 import { designNames, designsFor } from "./designs";
@@ -14,14 +14,14 @@ import { farmland, livestock } from "./fences";
 import { treePlanter } from "./trees";
 import { cardsFor } from "./variety";
 import { at, lattice, voxelBatch, type Box } from "./voxels";
-import { voxel } from "./scale";
+import { quarterVoxel } from "./scale";
 import { riverDepthMap } from "./water";
 
 const smooth = THREE.MathUtils.smoothstep;
 const { sandstone, rust, darkRust } = palette;
 const crust = palette.sand;
 const oasis = palette.lightGreen;
-// Rock strata repeat up the cliffs in bands a terrain unit and a half deep.
+// Rock strata repeat up the cliffs in bands a voxel and a half deep.
 const bands = [sandstone, rust, crust, darkRust, rust];
 const stratum = 1.5;
 const fanPalm = designNames.palm.indexOf("Fan palm");
@@ -29,10 +29,10 @@ const fanPalm = designNames.palm.indexOf("Fan palm");
 // A flat-roofed adobe house of two storeys stepped back, with projecting
 // roof beams, parapets, a ladder to the roof and a shaded ramada beside it,
 // a beehive oven in the yard and water jars by the walls.
-// Its front keeps a two-voxel rhythm: the upper window stands over the
+// Its front keeps a half-voxel rhythm: the upper window stands over the
 // door, and a beam stands over each opening and pier.
 export function adobe(box: Box) {
-  const block = voxelBlocks(box);
+  const block = quarterBlocks(box);
   const { adobe: wall, sandstone } = palette;
   const { wood, tan: sawnWood } = palette;
   const walling = { wall, door: { height: 4, color: wood } };
@@ -82,12 +82,12 @@ export function adobe(box: Box) {
     [-5, 4.5],
     [6.5, 2],
   ])
-    olla(at(box, x * voxel, 0, z * voxel));
+    olla(at(box, x * quarterVoxel, 0, z * quarterVoxel));
 }
 
 // A clay water jar on quarter-voxel cells, three quarters of a metre tall.
 function olla(box: Box) {
-  const cell = lattice(box, voxel / 4);
+  const cell = lattice(box, 1 / 16);
   const clay = palette.rust;
   cell(-1, 0, -1, 1, 1, 1, clay);
   cell(-2, 1, -2, 2, 4, 2, clay);
@@ -364,7 +364,7 @@ export function buildDesert({
   eachCell(extent, random, (x, z, chance, sapling) => {
     const path = trail.height(x, z);
     const h = path ?? paddocks.height(x, z) ?? cell(x, z);
-    // Rock rises above two units; dunes alone do not make cliffs.
+    // Rock rises above two voxels; dunes alone do not make cliffs.
     if (path === undefined && poolEdge(x, z) >= 0 && weathered.height(x, z) > 1.5) {
       // Cliffs show their strata from the ground up.
       land.solid(x, z, 0, palette.stone);

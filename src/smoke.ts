@@ -1,13 +1,13 @@
 import * as THREE from "three";
 import { palette } from "./palette";
-import { voxel } from "./scale";
+import { quarterVoxel } from "./scale";
 
-// A small plume of voxel puffs over each chimney, drifting slowly downwind
+// A small plume of quarter-voxel puffs over each chimney, drifting slowly downwind
 // toward +x. One house in four has a fire lit, starting with the main ones,
 // so smoke draws the eye to the heart of a scene.
 export function createSmoke() {
   const plume = new THREE.Group();
-  const geometry = new THREE.BoxGeometry(voxel, voxel, voxel);
+  const geometry = new THREE.BoxGeometry(quarterVoxel, quarterVoxel, quarterVoxel);
   const puffsPerPlume = 4;
   let puffs: { mesh: THREE.Mesh<THREE.BoxGeometry, THREE.MeshLambertMaterial>; phase: number }[] = [];
   function place(chimneys: readonly THREE.Vector3[]) {

@@ -619,7 +619,7 @@ export function buildYuletide({
       return (dy * cos - dz * sin) / (-dy * sin - dz * cos);
     };
     const [x, z] = [centre.x - 4 + sleighShift, centre.z - 14];
-    // Firs stand a few units above the ground along the skyline.
+    // Firs stand a few voxels above the ground along the skyline.
     let skyline = -Infinity;
     for (let cz = -radiusZ; cz < z; cz++)
       for (let cx = x - 12; cx <= x + 8; cx++) skyline = Math.max(skyline, above(natural(cx, cz) + 4, cz));
@@ -693,9 +693,9 @@ export function buildYuletide({
     const slope = Math.max(...[-1, 1].flatMap(d => [elevation(x + d, z), elevation(x, z + d)]).map(n => h - n));
     const trodden = path !== undefined || yards.onPath(x, z);
     const color = trodden || slope > 2.5 || weathered.rocky(x, z, elevation) ? palette.stone : palette.white;
-    // Snow lies a half-unit deep over soil and the rock beneath, which a
+    // Snow lies half a voxel deep over soil and the rock beneath, which a
     // rectangular model shows on its cut faces. Where the ground drops a
-    // whole unit or more, the snow caps bare rock.
+    // whole voxel or more, the snow caps bare rock.
     const steep = !trodden && slope >= 1;
     land.cell(x, z, h, color, { bedrock: steep ? h - 0.5 : h - 2.5 + 2 * relief(x + 76, z - 43), solid: !steep });
     if (Math.abs(x) >= radiusX - 1 || Math.abs(z) >= radiusZ - 1 || clear.covers(x, z)) return;

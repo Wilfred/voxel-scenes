@@ -27,8 +27,8 @@ const defaultYaw = 0.5,
 // Models turned by hand ease back to the shared view after this pause.
 const settleDelay = 4000,
   settleDuration = 900;
-// One world unit is two metres; the ground grid has one-metre squares.
-const metresPerUnit = 2;
+// One voxel is two metres; the ground grid has one-metre squares.
+const metresPerVoxel = 2;
 // A family whose smallest model is at least this fraction of its largest
 // shares one scale. Otherwise each model fills the frame by the cube root of
 // its size ratio, so smaller models stay smaller without becoming tiny.
@@ -58,7 +58,7 @@ function trees(species: Species): Asset[] {
 }
 
 function groundGrid(bounds: THREE.Box3, reach: number) {
-  const cell = 1 / metresPerUnit;
+  const cell = 1 / metresPerVoxel;
   const cells = 2 * Math.ceil(reach / cell);
   const grid = new THREE.GridHelper(cells * cell, cells, 0x8f9c86, 0x8f9c86);
   const material = grid.material as THREE.LineBasicMaterial;
