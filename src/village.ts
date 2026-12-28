@@ -34,44 +34,30 @@ export const cow: Model = box => {
   for (const z of [-1, 1]) cell(8, 10, z * 3 - 1, 9, 11, z * 3 + 1, a.animal.hide);
   cell(-10, 6, -0.5, -9, 10, 0.5, a.animal.hide);
 };
-// A bay horse a little larger than life on sixteenth-voxel cells, like the cow,
-// in the proportions of a well-made horse: square, as tall at the withers as
-// it is long from shoulder to buttock, with legs as long as the chest is deep
-// and a level back. The neck runs up and forward at about 45 degrees under a
-// dark mane, half as long again as the head, which angles down to a dark
-// muzzle. It has dark lower legs, upright ears and a hanging tail.
+// A bay horse a little larger than life on eighth-voxel cells: legs as long
+// as the chest is deep, a level back, and a neck that climbs under a dark mane
+// to a head angled down to a dark nose. It has dark hooves and a hanging tail.
 export const horse: Model = box => {
-  const cell = lattice(box, 1 / 16);
-  // Each leg tapers from a bay forearm or thigh to a slim lower leg with a
-  // dark hoof.
-  for (const x of [-6, 4])
-    for (const z of [-2, 1]) {
-      cell(x, 0, z, x + 1, 2, z + 1, a.animal.hide);
-      cell(x, 2, z, x + 1, 5, z + 1, a.animal.bay);
-      cell(x, 5, z, x + 2, 7, z + 1, a.animal.bay);
+  const cell = lattice(box, 1 / 8);
+  for (const x of [-3, 2])
+    for (const z of [-1.5, 0.5]) {
+      cell(x, 0, z, x + 1, 1, z + 1, a.animal.hide);
+      cell(x, 1, z, x + 1, 4, z + 1, a.animal.bay);
     }
-  // A rounded haunch above the hind legs and a tucked flank.
-  cell(-6, 7, -2, -3, 13, 2, a.animal.bay);
-  cell(-7, 8, -2, -6, 12, 2, a.animal.bay);
-  cell(-3, 8, -2, 1, 13, 2, a.animal.bay);
-  cell(1, 7, -2, 6, 13, 2, a.animal.bay);
+  cell(-3, 4, -1.5, 3, 7, 1.5, a.animal.bay);
   // The neck climbs in even steps, its crest carrying the mane.
-  cell(3, 13, -1, 8, 15, 1, a.animal.bay);
-  cell(5, 15, -1, 9, 17, 1, a.animal.bay);
-  cell(6, 17, -1, 9, 19, 1, a.animal.bay);
-  cell(2, 13, -0.5, 3, 15, 0.5, a.animal.hide);
-  cell(4, 15, -0.5, 5, 17, 0.5, a.animal.hide);
-  cell(5, 17, -0.5, 6, 19, 0.5, a.animal.hide);
-  cell(6, 19, -0.5, 7, 21, 0.5, a.animal.hide);
-  // The head runs down and forward at 45 degrees from the poll to a dark
-  // nose, clear of the neck beneath the jaw.
-  cell(7, 19, -1, 10, 21, 1, a.animal.bay);
-  cell(9, 17, -1, 12, 19, 1, a.animal.bay);
-  cell(11, 15, -1, 13, 17, 1, a.animal.bay);
-  cell(13, 15, -1, 14, 17, 1, a.animal.hide);
-  cell(7, 21, -1, 8, 23, 1, a.animal.bay);
-  cell(-8, 8, -1, -7, 12, 1, a.animal.hide);
-  cell(-8, 4, -1, -6, 8, 1, a.animal.hide);
+  cell(2, 7, -0.5, 4, 8, 0.5, a.animal.bay);
+  cell(3, 8, -0.5, 5, 10, 0.5, a.animal.bay);
+  cell(1, 7, -0.5, 2, 8, 0.5, a.animal.hide);
+  cell(2, 8, -0.5, 3, 10, 0.5, a.animal.hide);
+  cell(3, 10, -0.5, 4, 11, 0.5, a.animal.hide);
+  // The head steps down and forward from the poll, below a single ear.
+  cell(4, 11, -0.5, 5, 12, 0.5, a.animal.bay);
+  cell(4, 10, -0.5, 6, 11, 0.5, a.animal.bay);
+  cell(5, 9, -0.5, 7, 10, 0.5, a.animal.bay);
+  cell(6, 8, -0.5, 7, 9, 0.5, a.animal.bay);
+  cell(7, 8, -0.5, 8, 9, 0.5, a.animal.hide);
+  cell(-4, 3, -0.5, -3, 6, 0.5, a.animal.hide);
 };
 // A red deer stag a little larger than life, keeping its order of size above
 // the sheep. Its body is built on eighth-voxel cells, so its
