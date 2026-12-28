@@ -85,11 +85,11 @@ export function expeditionShip(box: Box, x: number, y: number, z: number, headin
   });
   cell(-22, deck, -4, -21, 5, 4, red);
 
-  // The deckhouse, with a row of portholes, and the bridge above it with
+  // The deckhouse, with portholes flush in its sides, and the bridge above it with
   // windows all round and wings out over the sides.
   cell(-6, deck, -4, 9, 8, 4, white);
-  for (const side of [-4.25, 4])
-    for (const port of [-4, -1, 2, 5]) cell(port, 5.5, side, port + 1, 6.5, side + 0.25, slate);
+  for (const side of [-4, 3.5])
+    for (const port of [-4, -1, 2, 5]) cell(port, 5.5, side, port + 1, 6.5, side + 0.5, slate);
   cell(-7, 8, -5, 10, 8.5, 5, white);
   cell(2, 8.5, -4, 8, 9.5, 4, white);
   cell(2, 9.5, -4, 8, 11, 4, glass);

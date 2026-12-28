@@ -42,14 +42,13 @@ type Paint = { hull: number; trim: number };
 const { blue } = assetColours.boat;
 const { wood, tan, white, red, darkGreen, sand, terracotta } = palette;
 
-// A clinker rowing boat about three and a half metres long, with a thwart
-// and a pair of oars shipped along the sides.
+// A clinker rowing boat about three and a half metres long, with two
+// thwarts.
 function rowingBoat(box: Box, x: number, y: number, z: number, heading: number, paint: Paint) {
   const cell = hullLattice(box, x, y, z, heading);
   hull(cell, [2, 3, 3, 3, 3, 3, 3, 3, 3, 2, 2, 1], paint);
   cell(0, 1, -2, 2, 2, 2, tan);
   cell(-5, 1, -2, -3, 2, 2, tan);
-  for (const z of [-2, 1]) cell(-4, 2, z, 2, 2.5, z + 1, tan);
 }
 
 const rowingBoats: (Paint & { name: string })[] = [
@@ -91,14 +90,14 @@ function sailingDinghy(box: Box, x: number, y: number, z: number, heading: numbe
   // across the middle of some.
   const cloth = (row: number, from: number, to: number) => {
     const colour = row === 3 || row === 4 ? (design.band ?? design.sail) : design.sail;
-    cell(from, 5 + row * 2, -0.25, to, 7 + row * 2, 0.25, colour);
+    cell(from, 5 + row * 2, -0.5, to, 7 + row * 2, 0.5, colour);
   };
   if (design.rig === "gaff") {
     for (let row = 0; row < 6; row++) cloth(row, Math.round(-7 + row / 2), 3);
     // The gaff rises aft from the mast, and the sail's head follows it.
     for (let step = 0; step < 4; step++) {
       const front = 3 - 2 * step;
-      if (step > 0) cell(-4, 15 + 2 * step, -0.25, front, 17 + 2 * step, 0.25, design.sail);
+      if (step > 0) cell(-4, 15 + 2 * step, -0.5, front, 17 + 2 * step, 0.5, design.sail);
       cell(front - 2, 17 + 2 * step, -0.5, front, 18 + 2 * step, 0.5, wood);
     }
     return;
@@ -109,7 +108,7 @@ function sailingDinghy(box: Box, x: number, y: number, z: number, heading: numbe
   if (design.rig === "sloop")
     for (let row = 0; row < 7; row++) {
       const reach = Math.ceil(4 * (1 - row / 7));
-      cell(4, 5 + row * 2, -0.25, 4 + reach, 7 + row * 2, 0.25, design.sail);
+      cell(4, 5 + row * 2, -0.5, 4 + reach, 7 + row * 2, 0.5, design.sail);
     }
 }
 
