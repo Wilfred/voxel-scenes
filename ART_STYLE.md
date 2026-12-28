@@ -243,7 +243,8 @@ as a signboard, sill or window reveal. Keep the waypost plain and the
 rowing boat flat underneath. A step up at the bow makes it look blunt
 at this scale.
 
-Animals and small props such as handcarts can use a grid of 0.0625 voxels.
+Build vehicles, from handcarts to ships, from blocks of 0.125 voxels or larger.
+Animals and small props can use a grid of 0.0625 voxels.
 Keep most shapes broad even on that grid. Use detail that fine sparingly.
 Reserve it for features that identify the subject, such as a swan's bill
 or the slim, connected forks of an antler. A straight neck and a

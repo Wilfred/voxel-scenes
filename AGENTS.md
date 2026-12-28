@@ -56,11 +56,14 @@ blocks and colours, and CI reports it as "Colour and voxel limits".
 - **Never draw a solid block finer than `smallestBlock`** in
   `scripts/check-limits.ts`, or off its grid. If a detail does not fit,
   simplify the model or leave the detail out.
+- **Never draw a vehicle finer than `smallestVehicleBlock`**, 0.125 voxels.
+  This covers boats, ships, carts and sleighs. Add every new vehicle to
+  `src/vehicles.ts` so the check sees it.
 - **Never add a main colour to make a model work.** Reuse or merge one.
 - **Never loosen a limit to get a check to pass.** Do not lower
-  `smallestBlock`, raise the main colour cap, reduce the colour difference
-  threshold, or exempt a model unless Wilfred has agreed to that change.
-  Fix the model, or stop and ask.
+  `smallestBlock` or `smallestVehicleBlock`, raise the main colour cap, reduce
+  the colour difference threshold, or exempt a model unless Wilfred has agreed
+  to that change. Fix the model, or stop and ask.
 - **Always give sizes in voxels**, in code, comments, docs and conversation.
   One voxel is a block of land, two metres across. Never call anything else a
   voxel, and never measure in "units".

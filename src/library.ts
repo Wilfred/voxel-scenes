@@ -1,6 +1,6 @@
 import { fenceBuilder } from "./fences";
 import { contactRays } from "./contact-rays";
-import { animals, appleTree, cart, flyingSleigh, millAtRest, stall } from "./village";
+import { animals, appleTree, millAtRest, stall } from "./village";
 import { christmasTree, snowman } from "./christmas";
 import { buildOutbuilding, buildingNames } from "./outbuildings";
 import { windmillAtRest } from "./windmill";
@@ -9,10 +9,9 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { buildCottage } from "./cottage";
 import { designNames } from "./designs";
 import { addBird, swan } from "./waterbirds";
-import { beachedInflatable, expeditionShip, expeditionYacht } from "./polar-boats";
-import { fieldHut, pyramidTent, sledge } from "./field-hut";
+import { fieldHut, pyramidTent } from "./field-hut";
 import { addPenguin } from "./penguins";
-import { boats } from "./boats";
+import { vehicles } from "./vehicles";
 import { adobe } from "./desert";
 import { lightScene } from "./lighting";
 import { skyColours, palette } from "./palette";
@@ -342,18 +341,12 @@ function library(renderer: THREE.WebGLRenderer) {
     { name: "Mute swan", draw: swan },
   ]);
   section("props", "Boats and props", [
-    ...boats,
-    { name: "Expedition ship", draw: (box: Box) => expeditionShip(box, 0, 0, 0, 0) },
-    { name: "Expedition yacht", draw: (box: Box) => expeditionYacht(box, 0, 0, 0, 0) },
-    { name: "Inflatable", draw: (box: Box) => beachedInflatable(box, 0, 0, 0, 0) },
+    ...vehicles,
     { name: "Pyramid tent", draw: pyramidTent },
-    { name: "Sledge", draw: sledge },
-    { name: "Handcart", draw: cart },
     { name: "Produce stall", draw: stall },
     { name: "Stacked firewood", draw: (box: Box) => firewood(box, 0, 0, 0) },
     { name: "Christmas tree", draw: (box: Box) => christmasTree(box, box) },
     { name: "Snowman", draw: snowman },
-    { name: "Sleigh and reindeer", draw: flyingSleigh },
   ]);
   section("structures", "Paths and crossings", [
     {

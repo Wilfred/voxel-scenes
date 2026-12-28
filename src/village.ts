@@ -98,12 +98,14 @@ const reindeer: Model = (box, glow = box) => {
   lattice(glow, 1 / 16)(6, 14, -1, 8, 16, 1, a.mark.red);
 };
 
-// A sleigh facing +x behind a team of three reindeer in single file, flying
-// with daylight under the runners. Santa holds the reins, with a sack of
-// gifts behind his seat. Only the leader's nose goes to the glow mesh.
-export const flyingSleigh: Model = (box, glow = box) => {
-  const step = 1 / 8;
-  const cell = lattice(box, step);
+// Where each reindeer of the sleigh's team flies, in eighths of a voxel ahead
+// of the sleigh. The team climbs away from it, each a step above the one behind.
+const team = [4, 18, 32].map((x, i) => ({ x, lift: i + 1 }));
+
+// A sleigh facing +x with daylight under the runners, a sack of gifts behind
+// the seat, and the harness that reaches along its team.
+export const sleigh: Model = box => {
+  const cell = lattice(box, 1 / 8);
   for (const z of [-3, 2]) {
     // A pair of upturned runners with daylight under the seat.
     cell(-18, 0, z, -5, 1, z + 1, p.yellow);
@@ -122,21 +124,26 @@ export const flyingSleigh: Model = (box, glow = box) => {
   cell(-16, 8, -1, -13, 9, 1, p.tan);
   cell(-12, 4, -2, -11, 6, 2, p.wood);
   cell(-11, 4, -2, -9, 5, 2, p.wood);
-  santa(at(box, -10 * step, 5 * step, 0));
-  // The team climbs away from the sleigh, each reindeer a step above the
-  // one behind, legs outstretched.
+  // A collar on each reindeer, and one trace from its hind end to the chest of
+  // the reindeer behind, so the team stays clear to see.
   let hitch = -6;
-  let lift = 0;
-  for (const x of [4, 18, 32]) {
-    lift++;
-    stag(at(box, x * step, lift * step, 0), true, true);
-    for (const z of [-1.5, 1]) {
-      cell(x, 3 + lift, z, x + 1, 5 + lift, z + 0.5, p.red);
-      cell(hitch, 4 + lift, z, x, 4.5 + lift, z + 0.5, p.wood);
-    }
-    hitch = x + 1;
+  for (const { x, lift } of team) {
+    for (const z of [-2, 1]) cell(x, 3 + lift, z, x + 1, 5 + lift, z + 1, p.red);
+    cell(hitch, 3 + lift, -0.5, x - 4, 4 + lift, 0.5, p.wood);
+    hitch = x + 2;
   }
-  lattice(glow, step)(hitch + 2, 7 + lift, -0.5, hitch + 3, 8 + lift, 0.5, p.red);
+};
+// The sleigh behind three reindeer in single file, legs outstretched, with
+// Santa holding the reins. Only the leader's nose goes to the glow mesh.
+export const flyingSleigh: Model = (box, glow = box) => {
+  const step = 1 / 8;
+  sleigh(box);
+  santa(at(box, -10 * step, 5 * step, 0));
+  for (const { x, lift } of team) stag(at(box, x * step, lift * step, 0), true, true);
+  const leader = team[team.length - 1];
+  const nose = leader.x + 3,
+    height = 7 + leader.lift;
+  lattice(glow, step)(nose, height, -0.5, nose + 1, height + 1, 0.5, p.red);
 };
 // Santa seated on eighth-voxel cells, facing +x with his seat at the origin: a
 // red coat trimmed in white, a full white beard, and a red cap that flops
@@ -160,53 +167,26 @@ function santa(box: Box) {
   cell(-3, 6.5, -0.5, -2, 7.5, 0.5, white);
 }
 
-// A three-metre handcart on sixteenth-voxel cells, its bed a metre and a
-// quarter wide, on wheels as tall as its bed is wide, set out on stub axles.
-// It carries three sacks of grain.
-// It stands tipped forward with its handles on the ground. The tipped bed is
-// drawn as the cells whose centres fall inside it.
+// A handcart on eighth-voxel cells, a little over three metres long with its
+// handles toward +z. Its bed rides level on two spoked wheels as tall as the
+// bed is wide. It carries three sacks of grain.
 export const cart: Model = box => {
-  const cell = lattice(box, 1 / 16);
-  // The bed, its sides and front board, and the handles, in cells, level
-  // with the axle at the origin and the handles toward +z.
-  const parts: [number, number, number, number, number, number, number?][] = [
-    [-5, 0, -8, 5, 1, 8, p.tan],
-    [-5, 1, -8, -4, 3, 8],
-    [4, 1, -8, 5, 3, 8],
-    [-4, 1, -8, 4, 3, -7],
-    [-5, 0, 8, -4, 1, 18],
-    [4, 0, 8, 5, 1, 18],
-    [-4, 1, -7, 0, 5, -2, a.cloth.canvas],
-    [0, 1, -7, 4, 4, -3, a.cloth.canvas],
-    [-3, 1, -1, 1, 4, 4, a.cloth.canvas],
-  ];
-  const axle = 5;
-  // Tip forward until the handle ends rest on the ground.
-  const tilt = Math.asin(axle / 18);
-  const cos = Math.cos(tilt),
-    sin = Math.sin(tilt);
-  for (let y = 0; y < 14; y++)
-    for (let z = -12; z < 20; z++) {
-      // Turn each cell centre back into the level cart.
-      const cy = y + 0.5 - axle,
-        cz = z + 0.5;
-      const ly = cy * cos + cz * sin,
-        lz = cz * cos - cy * sin;
-      for (const [x0, y0, z0, x1, y1, z1, colour = p.wood] of parts)
-        if (ly >= y0 && ly < y1 && lz >= z0 && lz < z1) cell(x0, y, z, x1, y + 1, z + 1, colour);
-    }
-  // Spoked wheels outside the bed, turning on the axle.
-  for (const [inner, outer] of [
-    [-7, -6],
-    [6, 7],
-  ]) {
-    cell(inner < 0 ? outer : inner - 1, axle - 1, -1, inner < 0 ? outer + 1 : inner, axle + 1, 1, p.wood);
-    for (let y = 0; y < 2 * axle; y++)
-      for (let z = -axle; z < axle; z++) {
-        const r = Math.hypot(y + 0.5 - axle, z + 0.5);
-        const spoke = y === axle - 1 || y === axle || z === -1 || z === 0;
-        if (r < axle && (r > axle - 1 || spoke)) cell(inner, y, z, outer, y + 1, z + 1, p.wood);
-      }
+  const cell = lattice(box, 1 / 8);
+  cell(-2.5, 2, -4, 2.5, 3, 4, p.tan);
+  cell(-1.5, 3, -4, 1.5, 4, -3, p.tan);
+  for (const x of [-2.5, 1.5]) {
+    cell(x, 3, -4, x + 1, 4, 4, p.tan);
+    cell(x, 2, 4, x + 1, 3, 9, p.wood);
+  }
+  cell(-1.5, 3, -3, 0.5, 5, -1, a.cloth.canvas);
+  cell(0.5, 3, -2, 1.5, 4, 0, a.cloth.canvas);
+  cell(-0.5, 3, 0, 1.5, 5, 3, a.cloth.canvas);
+  for (const x of [-3.5, 2.5]) {
+    // The rim, round a hub and four spokes.
+    for (const y of [0, 4]) cell(x, y, -1.5, x + 1, y + 1, 1.5, p.wood);
+    for (const z of [-2.5, 1.5]) cell(x, 1, z, x + 1, 4, z + 1, p.wood);
+    cell(x, 1, -0.5, x + 1, 4, 0.5, p.wood);
+    for (const z of [-1.5, 0.5]) cell(x, 2, z, x + 1, 3, z + 1, p.wood);
   }
 };
 // A market stall on eighth-voxel cells. It stands half a cell off centre so

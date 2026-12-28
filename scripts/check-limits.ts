@@ -11,6 +11,12 @@ const { blockStride } = (await load("/src/surface.ts")) as typeof import("../src
 // The smallest size of a solid block, in voxels. Every block measures a whole
 // number of these along each axis. Water may depart from the solid grid.
 const smallestBlock = 0.0625;
+// Vehicles have a coarser limit of their own. This covers the sleigh and its
+// harness, but not the reindeer or Santa.
+const smallestVehicleBlock = 0.125;
+
+const { vehicles } = (await load("/src/vehicles.ts")) as typeof import("../src/vehicles.ts");
+const { voxelBatch } = (await load("/src/voxels.ts")) as typeof import("../src/voxels.ts");
 
 const failures: string[] = [];
 // Blocks off the grid, once for each scene, size and colour.
@@ -53,18 +59,32 @@ const assetColourLimit = 17;
 if (assetOnly.size > assetColourLimit)
   failures.push(`asset colours number ${assetOnly.size}, more than the limit of ${assetColourLimit}`);
 
+// The first measure of a block that is not a whole number of `smallest`.
+const offSize = (blocks: readonly number[], at: number, smallest: number) =>
+  blocks.slice(at + 3, at + 6).find(extent => {
+    const size = extent / smallest;
+    return Math.abs(size - Math.round(size)) > 1e-3;
+  });
+
+for (const { name, draw, vehicle = draw } of vehicles) {
+  const { box, blocks } = voxelBatch();
+  vehicle(box);
+  const sizes = new Set<number>();
+  for (let at = 0; at < blocks.length; at += blockStride) {
+    const extent = offSize(blocks, at, smallestVehicleBlock);
+    if (extent !== undefined) sizes.add(extent);
+  }
+  for (const extent of sizes)
+    failures.push(`${name}: vehicle block size not a multiple of ${smallestVehicleBlock} voxels: ${extent} voxels`);
+}
+
 await sweep(failures, ({ mesh: { blocks } }, label, name) => {
   for (let at = 0; at < blocks.length; at += blockStride) {
     const color = blocks[at + 6];
     if (!assetOnly.has(color) && !mainHexes.has(color)) unlisted.set(`${name}: ${hex(color)}`, label);
     if (water.has(color)) continue;
-    for (const extent of blocks.slice(at + 3, at + 6)) {
-      const size = extent / smallestBlock;
-      if (Math.abs(size - Math.round(size)) > 1e-3) {
-        offGrid.set(`${name}: ${extent.toFixed(4)} voxels, colour ${hex(color)}`, label);
-        break;
-      }
-    }
+    const extent = offSize(blocks, at, smallestBlock);
+    if (extent !== undefined) offGrid.set(`${name}: ${extent.toFixed(4)} voxels, colour ${hex(color)}`, label);
   }
 });
 for (const [block, label] of offGrid)
