@@ -100,7 +100,7 @@ const reindeer: Model = (box, glow = box) => {
 
 // Where each reindeer of the sleigh's team flies, in eighths of a voxel ahead
 // of the sleigh. The team climbs away from it, each a step above the one behind.
-const team = [4, 18, 32].map((x, i) => ({ x, lift: i + 1 }));
+const team = [4, 18, 32, 46].map((x, i) => ({ x, lift: i + 1 }));
 
 // A sleigh facing +x with daylight under the runners, a sack of gifts behind
 // the seat, and the harness that reaches along its team.
@@ -133,7 +133,7 @@ export const sleigh: Model = box => {
     hitch = x + 2;
   }
 };
-// The sleigh behind three reindeer in single file, legs outstretched, with
+// The sleigh behind four reindeer in single file, legs outstretched, with
 // Santa holding the reins. Only the leader's nose goes to the glow mesh.
 export const flyingSleigh: Model = (box, glow = box) => {
   const step = 1 / 8;
