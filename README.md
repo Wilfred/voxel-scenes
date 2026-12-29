@@ -57,10 +57,11 @@ Direct sunlight uses shadow maps.
 ## Daily wallpaper
 
 The site publishes the day's landscape as static PNGs for each lighting stop,
-at 2560 × 1600, 1920 × 1080 and 1080 × 2424 (portrait). From 10 December to
-New Year's Day they show the Christmas scene. A scheduled deploy renders them
-shortly after 00:00 UTC for yesterday, today and tomorrow, so every time zone
-finds its local date:
+at 2560 × 1600, 1920 × 1080 and 1080 × 2424 (portrait). They show the
+Christmas scene from 10 to 29 December, the Antarctic scene from 30 December to
+27 January, and Lagoon island the rest of the year. A scheduled deploy renders
+them shortly after 00:00 UTC for yesterday, today and tomorrow, so every time
+zone finds its local date:
 
 ```
 https://www.wilfred.me.uk/voxel-scenes/wallpapers/YYYY-MM-DD/LIGHT-SIZE.png
