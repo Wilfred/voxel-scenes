@@ -70,7 +70,10 @@ export function contactRays({ blocks, material }: VoxelMesh, density?: number, m
     volumeOrigin: { value: origin },
     cellSize: { value: cell },
   };
-  material.onBeforeCompile = shader => {
+  const { onBeforeCompile, customProgramCacheKey } = material;
+  const key = material.customProgramCacheKey();
+  material.onBeforeCompile = (shader, renderer) => {
+    onBeforeCompile.call(material, shader, renderer);
     Object.assign(shader.uniforms, uniforms);
     const varyings = "varying vec3 rayPos; varying vec3 rayNormal;\n";
     shader.vertexShader =
@@ -103,11 +106,11 @@ export function contactRays({ blocks, material }: VoxelMesh, density?: number, m
       reflectedLight.indirectDiffuse *= mix(0.38, 1.0, open*0.25);`,
       );
   };
-  material.customProgramCacheKey = () => "voxel-contact-rays";
+  material.customProgramCacheKey = () => key + "-contact-rays";
   material.needsUpdate = true;
   return () => {
-    material.onBeforeCompile = THREE.Material.prototype.onBeforeCompile;
-    material.customProgramCacheKey = THREE.Material.prototype.customProgramCacheKey;
+    material.onBeforeCompile = onBeforeCompile;
+    material.customProgramCacheKey = customProgramCacheKey;
     material.needsUpdate = true;
     volume.dispose();
   };
