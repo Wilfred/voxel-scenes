@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { textureLayer } from "./textures";
 
 // Blocks are packed as eight numbers each: centre, size, colour and yaw.
 export const blockStride = 8;
@@ -161,6 +162,7 @@ export function surfaceGeometries(blocks: ArrayLike<number>, overlap = landscape
   const positions = new Float32Array(12 * maxQuads);
   const normals = new Int8Array(16 * maxQuads);
   const colours = new Uint16Array(16 * maxQuads);
+  const texturing = new Float32Array(12 * maxQuads);
   let quads = 0;
   // Turn the quads so far into a geometry.
   const flush = () => {
@@ -168,6 +170,7 @@ export function surfaceGeometries(blocks: ArrayLike<number>, overlap = landscape
     geometry.setAttribute("position", new THREE.BufferAttribute(positions.slice(0, 12 * quads), 3));
     geometry.setAttribute("normal", new THREE.BufferAttribute(normals.slice(0, 16 * quads), 4, true));
     geometry.setAttribute("color", new THREE.BufferAttribute(colours.slice(0, 16 * quads), 4, true));
+    geometry.setAttribute("blockTexture", new THREE.BufferAttribute(texturing.slice(0, 12 * quads), 3));
     geometry.setIndex(index);
     geometry.setDrawRange(0, 6 * quads);
     geometries.push(geometry);
@@ -191,6 +194,10 @@ export function surfaceGeometries(blocks: ArrayLike<number>, overlap = landscape
     normal[axis] = 127 * outward;
     let tint = tints.get(hex);
     if (!tint) tints.set(hex, (tint = new THREE.Color(hex)));
+    const layer = textureLayer(hex, blocks[at + 3], blocks[at + 4], blocks[at + 5]);
+    // Lay textures level across the sides of a block.
+    const across = axis === 0 ? 2 : 0,
+      up = axis === 1 ? 2 : 1;
     let vertex = 4 * quads++;
     // Anticlockwise seen from outside.
     for (const [s, t] of side ? anticlockwise : clockwise) {
@@ -209,6 +216,9 @@ export function surfaceGeometries(blocks: ArrayLike<number>, overlap = landscape
       colours[4 * vertex + 1] = tint.g * 65535;
       colours[4 * vertex + 2] = tint.b * 65535;
       colours[4 * vertex + 3] = 65535;
+      texturing[3 * vertex] = corner[across];
+      texturing[3 * vertex + 1] = corner[up];
+      texturing[3 * vertex + 2] = layer;
       vertex++;
     }
   });

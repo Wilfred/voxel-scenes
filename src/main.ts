@@ -9,6 +9,7 @@ import { createWater, emptySwell, swellMap, type Swell } from "./water";
 import { dailySeed } from "./random";
 import { dealtSeed, unlikeSeed } from "./variety";
 import { createSmoke } from "./smoke";
+import { showTextures } from "./textures";
 import { createSky } from "./sky";
 import { screenSides, screenSize } from "./screen";
 import { framingPoints, openingOffset, vistaReach, zoomToFit } from "./framing";
@@ -144,6 +145,7 @@ if (!context) {
   const sceneSelect = document.querySelector<HTMLSelectElement>("#scene")!;
   const densityInput = document.querySelector<HTMLInputElement>("#density")!;
   const densityValue = document.querySelector<HTMLOutputElement>("#density-value")!;
+  const texturesInput = document.querySelector<HTMLInputElement>("#textures")!;
   // The density of the landscape on show.
   let density = terrainDensity(densityInput.valueAsNumber);
   const framing = document.querySelector<HTMLSelectElement>("#framing")!;
@@ -206,6 +208,7 @@ if (!context) {
         seed: String(seed),
         season,
         density: densityInput.value,
+        textures: texturesInput.checked ? "on" : "off",
         size: sizeSelect.value,
         zoom: String(Math.round(zoom * 100)),
         yaw: yaw.toFixed(1),
@@ -664,6 +667,11 @@ if (!context) {
     if (showsToday) seed = todaysSeed();
     update();
   };
+  texturesInput.onchange = () => {
+    showTextures.value = texturesInput.checked;
+    preview();
+    shareSettings();
+  };
   sizeSelect.onchange = reframe;
   // A size chosen for another screen keeps its shape when this one turns.
   (screen as Partial<Screen>).orientation?.addEventListener("change", () => {
@@ -686,7 +694,7 @@ if (!context) {
   document.querySelector<HTMLButtonElement>("#save")!.onclick = () => {
     if (density !== terrainDensity(densityInput.valueAsNumber)) update();
     const light = daylight[lightSlider.valueAsNumber].key;
-    const variant = `-${framing.value}-${densityInput.value}x-${light}`;
+    const variant = `-${framing.value}-${densityInput.value}x-${light}${texturesInput.checked ? "-textured" : ""}`;
     const zoomSuffix = zoomValue.value === "100%" ? "" : `-zoom${parseInt(zoomValue.value, 10)}`;
     const filename = `${sceneSelect.value}-${seed}${variant}${zoomSuffix}-${sizeSelect.value}.png`;
     const { width, height } = exportSize();
@@ -721,6 +729,7 @@ if (!context) {
   const requestedDensity = Number(params.get("density") ?? NaN);
   if (requestedDensity >= Number(densityInput.min) && requestedDensity <= Number(densityInput.max))
     densityInput.value = String(requestedDensity);
+  texturesInput.checked = showTextures.value = params.get("textures") === "on";
   update();
   // Restore a turned, zoomed or panned view from the URL.
   const number = (key: string) => {
@@ -772,7 +781,9 @@ if (!context) {
   document.querySelector<HTMLButtonElement>("#hide-controls")!.onclick = hideControls;
   document.querySelector<HTMLButtonElement>("#show-controls")!.onclick = showControls;
   document.addEventListener("keydown", event => {
-    if (event.code === "Space" || event.key === "Escape") {
+    // Space ticks a focused checkbox.
+    const ticks = event.code === "Space" && event.target === texturesInput;
+    if ((event.code === "Space" && !ticks) || event.key === "Escape") {
       if (event.defaultPrevented) return;
       event.preventDefault();
       if (!event.repeat) toggleControls();
@@ -786,7 +797,7 @@ if (!context) {
     const focus = event.target;
     if (
       focus instanceof HTMLElement &&
-      (focus.isContentEditable || focus.matches("input:not([type=range]), textarea, select"))
+      (focus.isContentEditable || focus.matches("input:not([type=range], [type=checkbox]), textarea, select"))
     )
       return;
     event.preventDefault();

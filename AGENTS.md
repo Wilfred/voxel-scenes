@@ -105,6 +105,7 @@ same game.
   of colours in each palette. Lower the main cap whenever the main palette
   shrinks. Asset colours can be added more freely, raising their cap when
   a model needs one. Name main families for what they colour.
+- Give a colour its texture in `src/textures.ts`, which every `VoxelMesh` applies.
 - Draw per-cell variation that should not disturb the rest of a landscape,
   such as foam, from a positional hash rather than the seeded sequence.
 

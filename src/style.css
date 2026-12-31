@@ -304,6 +304,12 @@ header a,
   margin: 0;
   accent-color: #294e40;
 }
+.wallpaper input[type="checkbox"] {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  accent-color: #294e40;
+}
 .wallpaper output {
   font-variant-numeric: tabular-nums;
 }
@@ -358,7 +364,7 @@ body.quiet .wallpaper > canvas {
   }
 }
 /* Without room for one row, the scene controls go below the title and links. */
-@media (max-width: 62rem) {
+@media (max-width: 72rem) {
   .scene-controls {
     order: 1;
     flex-basis: 100%;
