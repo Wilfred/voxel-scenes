@@ -6,10 +6,10 @@ Use the whole viewport to compose a calm landscape. Let broad shapes, a
 restrained palette, and sparing detail set the mood. Keep the scene calming
 in motion as well as in the saved wallpaper.
 
-Build woodland props from a few large blocks. Give wildlife a simple shape
-that identifies it from the wallpaper camera, such as a duck's head and bill.
-A walker can read from a head and coat, and a distant cottage from its roof,
-chimney, and doorway. Choose the few features still visible across the valley.
+Build woodland props from a few large blocks. Give wildlife a simple shape that
+identifies it from the wallpaper camera, such as a duck's head and bill. A
+distant cottage can read from its roof, chimney, and doorway. Choose the few
+features still visible across the valley.
 
 Judge each model by its outline at wallpaper size. Compare the old and new
 versions side by side from the same angle and in the same light, then look
@@ -92,10 +92,11 @@ the sky distinct values so their broad shapes read clearly across the wallpaper.
 
 ## Signs of life
 
-Keep the landscape sparsely inhabited. A single cottage with smoke rising
-from its chimney, two walkers on a mountain saddle, or a few deer peeking
-out between the trees can give the whole scene a sense of scale. Let the
-terrain catch the eye first and leave these details for a second glance.
+Keep the landscape sparsely inhabited. A single cottage with smoke rising from
+its chimney or a few deer peeking out between the trees can give the whole
+scene a sense of scale. Let the terrain catch the eye first and leave these
+details for a second glance. Show no people: buildings, boats and smoke
+suggest them. Santa in his sleigh is the only exception.
 
 Put no more than one house or hut on a small island. Spread neighbours over
 islets of their own, in view of the camera, and keep hamlets for the mainland
@@ -227,16 +228,21 @@ standing at random. Draw falling water as uneven, chunky whitewater
 rather than regular bars.
 
 In Antarctica, give most of the ground to a sea scattered with floes and bergs,
-with any coast far off: a glacier, a fjord, a level ice shelf or a lone peak. Gather the ice round a
-broad lead of clear water rather than spreading it evenly. Let snow cover
-nearly all the land. Glaciers and bergs are white above the water, with bare
-ice only where the sea washes them, and rock shows on a few of the steepest
-crags. Weather the ice with the land, so its front slumps between standing
-columns. Shape bergs as worn mounds, tilted wedges and paired peaks rather than
-flat-topped blocks, and build all floating ice and the glacier's front from
-blocks half the width of the land's. Keep bright
-accents few: a red hut with a red ship or a tan-sailed yacht, a yellow hut
-alone, orange tents, or only penguins. No berg stands in front of the boat.
+with any coast far off: a glacier, a fjord, a level ice shelf, a lone peak or a
+scatter of steep isles. On some days the sea is frozen into cracked plates of
+pack ice. Gather the ice round a broad lead of clear water rather than
+spreading it evenly. Let snow cover nearly all the land. Glaciers and bergs are
+white above the water, with bare ice only where the sea washes them, and rock
+shows on a few of the steepest crags. A dark crag may stand at the back of the
+islet, with snow on its ledges. Weather the ice with the land, so its front
+slumps between standing columns. Shape bergs as worn mounds, tilted wedges,
+paired peaks, arches and split towers rather than flat-topped blocks, and build
+all floating ice and the glacier's front from blocks half the width of the
+land's. Keep bright accents few: a red or yellow hut, orange tents, or only
+penguins. On most days a red ship or a tan-sailed yacht lies off the islet. No
+berg stands in front of the boat. Keep penguins at the other end of the islet
+from any hut or tents, at least 9 voxels from the middle of each. On some days
+a few orcas surface in the lead.
 
 ## When to subdivide a voxel
 

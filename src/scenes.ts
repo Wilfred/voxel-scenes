@@ -21,10 +21,10 @@ export type Framing = {
   // The radius of the land around the focus that a vista fits in its frame,
   // in voxels times the density. A rectangular model fits the whole model.
   focusRadius: number;
-  // How a vista taller than it is wide differs: the radius it fits, the
-  // furthest it looks down, in degrees, and the focus's height in the frame,
-  // in clip space.
-  portrait?: { focusRadius: number; maxPitch: number; focusY: number };
+  // How a vista taller than it is wide differs: the radius it fits, or
+  // the features it keeps whole from side to side, the furthest it looks down,
+  // in degrees, and the focus's height in the frame, in clip space.
+  portrait?: { focusRadius?: number; across?: THREE.Box3[]; maxPitch: number; focusY: number };
   // Model framing: the point to aim at and the frame half-height in voxels
   // times the density, which also sets the vista's distance, and the camera's rise.
   modelTarget: THREE.Vector3;
@@ -82,10 +82,11 @@ export const scenes: Record<string, Scene> = {
     description:
       "An icy sea full of floes and bergs, with penguins on an islet where an expedition may have landed; its glaciers, peaks, ships and camps change from day to day",
     generate: buildAntarctic,
-    framing: ({ focus }) => ({
+    framing: ({ focus, across }) => ({
       focus,
       thirds: true,
       focusRadius: 15,
+      portrait: { across, maxPitch: 15, focusY: -0.4 },
       horizon: 0.5,
       modelTarget: new THREE.Vector3(0, 3, 0),
       modelHeight: 32,

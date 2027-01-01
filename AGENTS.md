@@ -113,6 +113,12 @@ same game.
 
 ## Choosing assets
 
+- Voxel Scenes deliberately makes visually interesting, attractive landscapes
+  from a small set of components. Do not add a new asset lightly. First vary
+  the terrain, layout and composition, or reuse and refine an existing model.
+  Add one only when nothing existing fills the role and it clearly belongs in
+  the scene's setting and period.
+- Never put people in a scene. Santa in his sleigh is the only exception.
 - Choose simple, low-poly wildlife built from a few chunky shapes. Inspect
   the preview art for voxel density before recommending a pack.
 - Judge third-party assets at the intended camera distance, beside a familiar

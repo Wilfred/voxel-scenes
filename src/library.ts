@@ -11,6 +11,7 @@ import { designNames } from "./designs";
 import { addBird, swan } from "./waterbirds";
 import { fieldHut, pyramidTent } from "./field-hut";
 import { addPenguin } from "./penguins";
+import { orca } from "./orca";
 import { vehicles } from "./vehicles";
 import { adobe } from "./desert";
 import { lightScene } from "./lighting";
@@ -340,6 +341,7 @@ function library(renderer: THREE.WebGLRenderer): void {
       draw: (box: Box) => addBird(box, 0, 0, 0, species),
     })),
     { name: "Emperor penguin", draw: (box: Box) => addPenguin(box, 0, 0, 0) },
+    { name: "Orca", draw: orca },
     { name: "Mute swan", draw: swan },
   ]);
   section("props", "Boats and props", [

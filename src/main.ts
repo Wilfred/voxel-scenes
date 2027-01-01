@@ -12,7 +12,16 @@ import { createSmoke } from "./smoke";
 import { showTextures } from "./textures";
 import { createSky } from "./sky";
 import { screenSides, screenSize } from "./screen";
-import { framingPoints, openingOffset, thirdsShift, vistaFov, vistaPitch, vistaReach, zoomToFit } from "./framing";
+import {
+  fitAcross,
+  framingPoints,
+  openingOffset,
+  thirdsShift,
+  vistaFov,
+  vistaPitch,
+  vistaReach,
+  zoomToFit,
+} from "./framing";
 import { clearView } from "./sightline";
 import { composeCloseup } from "./closeup";
 import type { Generated } from "./landscape";
@@ -473,7 +482,7 @@ if (!context) {
     });
     scene.add(generated.mesh, ...(generated.extras ?? []), ...water);
     // Waves roll in from behind the opening view.
-    const view = openingOffset(generated.facade ?? 0, 0);
+    const view = openingOffset(generated.facade ?? 0, 0, generated.mirrored);
     const swell = entry.coastal ? swellMap(generated.depth, new THREE.Vector2(-view.x, -view.z)) : emptySwell();
     return {
       scene: entry,
@@ -524,7 +533,7 @@ if (!context) {
     // A close-up settles on the building or crossing, even where the vista
     // takes in a whole island.
     const focus = close ? generated.focus : framing.focus;
-    const offset = openingOffset(generated.facade ?? 0, framing.modelRise ?? 60);
+    const offset = openingOffset(generated.facade ?? 0, framing.modelRise ?? 60, generated.mirrored);
     const portrait = aspect() < 1 ? framing.portrait : undefined;
     let composed: ReturnType<typeof composeCloseup>;
     orbit.minPolarAngle = 0.3;
@@ -593,6 +602,7 @@ if (!context) {
       fit.centerX = projected.x;
       fit.centerY = projected.y - closeup.focusY / fit.zoom;
     } else if (!model && portrait) {
+      if (portrait.across) Object.assign(fit, fitAcross(camera, portrait.across));
       fit.centerY = focus.clone().project(camera).y - portrait.focusY / fit.zoom;
     } else if (!model) {
       // Lower the land in the frame until the horizon leaves room for sky,

@@ -27,6 +27,9 @@ export type IceCoast = {
   peaks: Peak[];
   // Scales the hills down toward the open sea.
   taper: (u: number) => number;
+  // Whether the sea has frozen into plates of pack ice, rather than carrying
+  // loose floes.
+  packed?: boolean;
   // The islet in front of the coast: its half-length, half-width and hump.
   islet: { a: number; b: number; hump: number };
   // The bergs that shape the view, by size, height and where they drift.
@@ -170,6 +173,61 @@ export function plannedIceCoast(plan: string, random: () => number): IceCoast {
         { size: between(6, 7.5), top: between(4, 5), area: [-58, -44, -8, 8] },
         { size: between(7, 9), top: between(5, 6.5), area: [22, 40, -40, -20] },
         { size: between(7, 10), top: between(5, 7), area: [-90, -66, -60, -30] },
+      ],
+    };
+  }
+
+  if (plan === "pack") {
+    // The frozen sea runs back, flat and cracked, to a far range.
+    function shore(u: number) {
+      return -58 + 4 * wave(u, 15) + 2 * wave(-u, 6);
+    }
+    const peaks: Peak[] = [];
+    for (let u = -140; u <= 100; u += 27)
+      peaks.push(peak(u + between(-7, 7), between(-88, -78), between(20, 27), between(13, 24)));
+    return {
+      coast: (u, v) => shore(u) - v,
+      packed: true,
+      peaks,
+      taper: () => 1,
+      islet: { a: between(9.5, 11.5), b: between(7, 8), hump: 3 },
+      bergs: [
+        { size: between(7, 9), top: between(5, 7), area: [-52, -34, -34, -14] },
+        { size: between(5, 7), top: between(4, 5.5), area: [14, 34, -44, -24] },
+      ],
+    };
+  }
+
+  if (plan === "isles") {
+    // Steep islands stand one behind another, as far as the haze.
+    const isles = [
+      { x: between(-46, -38), z: between(-26, -20), r: between(10, 12), top: between(11, 14) },
+      { x: between(-22, -14), z: between(-46, -40), r: between(13, 15), top: between(16, 20) },
+      { x: between(10, 18), z: between(-38, -32), r: between(9, 11), top: between(9, 13) },
+      { x: between(-72, -62), z: between(-54, -46), r: between(14, 17), top: between(15, 20) },
+      { x: between(-50, -40), z: between(-82, -72), r: between(16, 19), top: between(20, 25) },
+      { x: between(24, 36), z: between(-72, -62), r: between(14, 17), top: between(15, 19) },
+    ].map(isle => ({ ...isle, turn: random() * 7 }));
+    return {
+      coast: (u, v) =>
+        Math.max(
+          ...isles.map(({ x, z, r, turn }) => {
+            const angle = Math.atan2(v - z, u - x);
+            return (
+              r * (1 + 0.16 * Math.sin(2 * angle + turn) + 0.1 * Math.sin(3 * angle - turn)) - Math.hypot(u - x, v - z)
+            );
+          }),
+        ),
+      // Each has a summit to one side and a lesser one beside it.
+      peaks: isles.flatMap(({ x, z, r, top, turn }) => [
+        peak(x + 0.15 * r * Math.cos(turn), z, 1.15 * r, 1.3 * top),
+        peak(x - 0.5 * r * Math.cos(turn), z + 0.2 * r, 0.7 * r, 0.7 * top),
+      ]),
+      taper: () => 1,
+      islet: { a: between(9, 11), b: between(7, 8.5), hump: 3 },
+      bergs: [
+        { size: between(5, 6.5), top: between(3.5, 5), area: [-54, -38, -4, 10] },
+        { size: between(4, 6), top: between(3, 4.5), area: [24, 40, -26, -8] },
       ],
     };
   }

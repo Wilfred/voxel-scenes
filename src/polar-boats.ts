@@ -36,20 +36,6 @@ function hull(cell: Lattice, { from: stern, to: bow, top: highest, deck, halfBea
     }
 }
 
-// An orange inflatable, three and a half metres long, with its bow at +x.
-function inflatable(cell: Lattice): void {
-  const { orange } = assetColours.mark;
-  cell(-4, 0, -3, 3, 1.5, -1.5, orange);
-  cell(-4, 0, 1.5, 3, 1.5, 3, orange);
-  cell(2, 0, -1.5, 3.5, 1.5, 1.5, orange);
-  cell(-4, 0, -1.5, 2, 0.5, 1.5, palette.slate);
-}
-
-// The inflatable drawn up on the snow.
-export function beachedInflatable(box: Box, x: number, y: number, z: number, heading: number): void {
-  inflatable(lattice(turned(box, x, y, z, heading), quarterVoxel));
-}
-
 // Half the ship's length in voxels, for keeping the water round it clear.
 export const shipReach = 23 * quarterVoxel;
 
@@ -59,7 +45,6 @@ export const shipReach = 23 * quarterVoxel;
 export function expeditionShip(box: Box, x: number, y: number, z: number, heading: number): void {
   const cell = lattice(turned(box, x, y, z, heading), quarterVoxel);
   const { red, darkRust, white, glass, slate, wood } = palette;
-  const { iron, orange } = assetColours.mark;
   const deck = 4;
 
   hull(cell, {
@@ -98,17 +83,17 @@ export function expeditionShip(box: Box, x: number, y: number, z: number, headin
   // The funnel stands aft of the bridge, and the mast on its roof.
   cell(-4, 8.5, -1.5, -1, 13, 1.5, red);
   cell(-4, 13, -1.5, -1, 14, 1.5, slate);
-  cell(3, 12, -0.5, 4, 21, 0.5, orange);
-  cell(3, 17, -3, 4, 17.5, 3, orange);
+  cell(3, 12, -0.5, 4, 21, 0.5, slate);
+  cell(3, 17, -3, 4, 17.5, 3, slate);
   cell(2.5, 14, -1.5, 5, 14.5, 1.5, white);
 
-  // An orange inflatable rides on the after deck under a crane, and a hatch
-  // and foremast stand on the foredeck.
-  inflatable((x0, y0, z0, x1, y1, z1, colour) => cell(x0 - 14, y0 + deck, z0, x1 - 14, y1 + deck, z1, colour));
-  cell(-9, deck, -0.5, -8, 11, 0.5, iron);
-  cell(-17, 10, -0.5, -9, 11, 0.5, iron);
+  // A crane reaches over the after deck. Each deck has a hatch, and a foremast
+  // stands at the bow.
+  cell(-17, deck, -2, -13, 5, 2, wood);
+  cell(-9, deck, -0.5, -8, 11, 0.5, slate);
+  cell(-17, 10, -0.5, -9, 11, 0.5, slate);
   cell(11, deck, -2, 14, 5, 2, wood);
-  cell(16, deck, -0.5, 17, 12, 0.5, orange);
+  cell(16, deck, -0.5, 17, 12, 0.5, slate);
 }
 
 // Half the yacht's length in voxels.

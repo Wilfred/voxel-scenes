@@ -16,9 +16,10 @@ export function vistaReach(modelHeight: number, density: number): number {
 }
 
 // The opening camera stands off the focus to the front and side of the
-// facade, an azimuth from +z.
-export function openingOffset(facade: number, rise: number): THREE.Vector3 {
-  return new THREE.Vector3(32, rise, 80).applyAxisAngle(new THREE.Vector3(0, 1, 0), facade);
+// facade, an azimuth from +z. In a mirrored landscape it stands to the
+// other side.
+export function openingOffset(facade: number, rise: number, mirrored = false): THREE.Vector3 {
+  return new THREE.Vector3(mirrored ? -32 : 32, rise, 80).applyAxisAngle(new THREE.Vector3(0, 1, 0), facade);
 }
 
 // How far across the frame a vista aims beside its focus, to set the focus on
@@ -102,6 +103,18 @@ export function framingPoints(
     }
   }
   return points;
+}
+
+// The zoom and middle that fit boxes across the width of the image, with a
+// small margin either side.
+export function fitAcross(camera: THREE.Camera, boxes: readonly THREE.Box3[]): { zoom: number; centerX: number } {
+  const across = new THREE.Box3();
+  const corner = new THREE.Vector3();
+  for (const { min, max } of boxes)
+    for (const x of [min.x, max.x])
+      for (const y of [min.y, max.y])
+        for (const z of [min.z, max.z]) across.expandByPoint(corner.set(x, y, z).project(camera));
+  return { zoom: 1.84 / (across.max.x - across.min.x), centerX: (across.min.x + across.max.x) / 2 };
 }
 
 // Centring moves the points' bounds to the middle of the image, rather than

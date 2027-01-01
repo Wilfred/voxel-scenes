@@ -35,10 +35,15 @@ export type Generated = {
   // What a close-up composes its frame from: the centrepiece at the focus,
   // then the buildings and props round it.
   subjects?: THREE.Box3[];
+  // What a vista taller than it is wide keeps whole from side to side.
+  across?: THREE.Box3[];
   // Extras in the air, sharing one position, which the page moves into frame.
   flying?: THREE.Mesh[];
   // The direction the focus faces, as an azimuth from +z.
   facade?: number;
+  // Whether the scene is laid out as its own mirror image, left to right, so
+  // the opening camera stands to the other side.
+  mirrored?: boolean;
   // How far the vista looks down on this landscape's layout, in degrees,
   // over the scene's usual framing.
   view?: { pitch: number };

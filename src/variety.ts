@@ -30,7 +30,7 @@ export const decks: Record<string, Decks> = {
     alike: [["bay", "broken"]],
   },
   antarctic: {
-    plans: ["glacier", "fjord", "shelf", "bergs", "peak"],
+    plans: ["glacier", "fjord", "shelf", "bergs", "peak", "pack", "isles"],
     features: ["ship", "yacht", "hut", "camp", "rookery"],
     alike: [["glacier", "fjord"]],
   },
