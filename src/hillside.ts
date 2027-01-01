@@ -6,7 +6,6 @@ import { designsFor } from "./designs";
 import { waterLevels } from "./falls";
 import { fenceBuilder } from "./fences";
 import type { GenerateOptions, Generated } from "./landscape";
-import { outbuildingsFor, placeOutbuildings } from "./outbuildings";
 import { grassShade, palette } from "./palette";
 import { seededRandom, wildlifeRandom } from "./random";
 import { levelGround } from "./sites";
@@ -20,14 +19,14 @@ import { sheep, villageYard } from "./village";
 import { voxelBatch } from "./voxels";
 import { riverDepthMap } from "./water";
 
-export function buildHillside({ seed, model, density, designs = designsFor(seed) }: GenerateOptions): Generated {
+export function buildHillside({ seed, model, designs = designsFor(seed) }: GenerateOptions): Generated {
   const random = seededRandom(seed);
   const relief = terrainField(seed);
   const wildlife = wildlifeRandom(seed);
   const phase = random() * Math.PI * 2;
   const drop = 3 + Math.floor(random() * 3) * 0.5;
   const lip = -2;
-  const extent = sceneExtent(density, model, 108, [30, 20]);
+  const extent = sceneExtent(model, 108, [38, 25]);
   const { radius, radiusX, radiusZ, bounds } = extent;
   const batch = voxelBatch();
   const land = landColumns(batch, { model, bounds });
@@ -116,20 +115,6 @@ export function buildHillside({ seed, model, density, designs = designsFor(seed)
     }
   }
   barrier.finish();
-  const yards = placeOutbuildings(
-    box,
-    outbuildingsFor(density, ["store", "shelter"]),
-    approaches,
-    1,
-    level,
-    (x, z) =>
-      bankDistance(x, z) > 1 &&
-      Math.hypot(x - cabinX, z - cabinZ) > 3 &&
-      !trail.has(Math.round(x), Math.round(z)) &&
-      clearOfStack(x, z, 1.5),
-  );
-  clear.add(yards.near);
-  clear.add(yards.onPath);
   const yard = villageYard(
     box,
     level,
@@ -138,7 +123,6 @@ export function buildHillside({ seed, model, density, designs = designsFor(seed)
       Math.abs(z) <= radiusZ &&
       bankDistance(x, z) > 0 &&
       Math.hypot(x - cabinX, z - cabinZ) > 2.5 &&
-      !yards.near(x, z) &&
       !trail.near(Math.round(x), Math.round(z)) &&
       clearOfStack(x, z, 1),
   );
@@ -152,7 +136,7 @@ export function buildHillside({ seed, model, density, designs = designsFor(seed)
   );
   // Sheep graze open grass near the cottage.
   function habitat(x: number, z: number) {
-    return x < channel(z) && bankDistance(x, z) > 2 && bedrockHeight(x, z) < elevation(x, z) && !yards.onPath(x, z)
+    return x < channel(z) && bankDistance(x, z) > 2 && bedrockHeight(x, z) < elevation(x, z)
       ? Math.max(0, 0.3 - cover(x, z))
       : 0;
   }
@@ -161,11 +145,9 @@ export function buildHillside({ seed, model, density, designs = designsFor(seed)
     { left: -radiusX + 2, right: radiusX - 2, back: -radiusZ + 2, front: radiusZ - 2 },
     cottage,
     0,
-    12 * density,
+    15,
     (x, z) =>
-      Math.hypot(x - cabinX, z - cabinZ) > 4 && levelGround(elevation, x, z) && !trail.near(x, z) && !yards.near(x, z)
-        ? habitat(x, z)
-        : 0,
+      Math.hypot(x - cabinX, z - cabinZ) > 4 && levelGround(elevation, x, z) && !trail.near(x, z) ? habitat(x, z) : 0,
     wildlife,
   );
   if (pasture) {
@@ -186,7 +168,7 @@ export function buildHillside({ seed, model, density, designs = designsFor(seed)
     { left: -radiusX, right: radiusX, back: -radiusZ, front: radiusZ },
     cottage,
     0,
-    16 * density,
+    20,
     poolDepth,
     wildlife,
   );
@@ -200,7 +182,7 @@ export function buildHillside({ seed, model, density, designs = designsFor(seed)
     const h = path ?? elevation(x, z);
     const exposed = rock >= h || weathered.rocky(x, z, elevation);
     const color =
-      path !== undefined || yards.onPath(x, z)
+      path !== undefined
         ? palette.tan
         : exposed
           ? palette.stone

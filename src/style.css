@@ -355,9 +355,6 @@ header a,
 #light-value {
   min-width: 4.5em;
 }
-#density-value {
-  min-width: 2.5em;
-}
 #zoom-value {
   min-width: 4ch;
   text-align: center;

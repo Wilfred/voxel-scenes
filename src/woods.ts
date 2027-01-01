@@ -3,7 +3,6 @@ import { cardinal, diagonal, type Cell } from "./cells";
 import { clearings } from "./clearings";
 import { designsFor } from "./designs";
 import type { GenerateOptions, Generated } from "./landscape";
-import { outbuildingsFor, placeOutbuildings } from "./outbuildings";
 import { grassShade, palette } from "./palette";
 import { seededRandom, wildlifeRandom } from "./random";
 import { bankApproach, findSite, levelGround, riverBanks } from "./sites";
@@ -20,15 +19,15 @@ import { ducksOnWater, gatheringSite } from "./wildlife";
 import { riverDepthMap } from "./water";
 
 // How the scene is framed, which sets where the vista's camera stands.
-export const woodsFraming = { modelHeight: 38, pitch: 15 };
+export const woodsFraming = { modelHeight: 47.5, pitch: 15 };
 
-export function buildWoods({ seed, model, density, designs = designsFor(seed) }: GenerateOptions): Generated {
+export function buildWoods({ seed, model, designs = designsFor(seed) }: GenerateOptions): Generated {
   const random = seededRandom(seed);
   const relief = terrainField(seed);
 
   const wildlife = wildlifeRandom(seed);
   const phase = random() * 2 * Math.PI;
-  const radius = Math.round(98 * density);
+  const radius = 123;
   const bends = new Map<number, number>();
   function riverX(z: number) {
     let x = bends.get(z);
@@ -62,12 +61,12 @@ export function buildWoods({ seed, model, density, designs = designsFor(seed) }:
   function viewOf(z: number) {
     const { west, east } = banks(z);
     const focus = new THREE.Vector3((west + east) / 2, Math.max(elevation(west, z), elevation(east, z)), z);
-    const reach = vistaReach(woodsFraming.modelHeight, density);
+    const reach = vistaReach(woodsFraming.modelHeight);
     return sightlines(elevation, vistaEye(focus, 0, woodsFraming.pitch, reach));
   }
   // Cross where the banks are close and easily reached, and where no hill
   // hides the bridge or the ground its paths climb from the vista.
-  const range = Math.round(16 * density);
+  const range = 20;
   const crossing = findSite(0, 0, -3 - range, -3 + range, 1, (_, z) => {
     const { west, east } = banks(z);
     if (elevation(east, z + 1) <= 0 && elevation(east, z - 1) <= 0) return Infinity;
@@ -83,8 +82,8 @@ export function buildWoods({ seed, model, density, designs = designsFor(seed) }:
 
   const centreX = (west + east) / 2;
   const centreZ = bridgeZ;
-  const width = 2 * Math.round(34 * density) + 1;
-  const depth = 2 * Math.round(24 * density) + 1;
+  const width = 2 * 43 + 1;
+  const depth = 2 * 30 + 1;
   // Snap the sides to terrain cell boundaries.
   const left = Math.floor(centreX) - width / 2;
   const back = centreZ - depth / 2;
@@ -98,7 +97,7 @@ export function buildWoods({ seed, model, density, designs = designsFor(seed) }:
   const view = viewOf(bridgeZ);
   // The paths near the bridge keep in view of the vista.
   function nearBridge(x: number, z: number) {
-    return Math.hypot(x - centreX, z - bridgeZ) < 24 * density;
+    return Math.hypot(x - centreX, z - bridgeZ) < 30;
   }
   // Start on each bridge landing. Stay on the bank until the route has
   // climbed out of the channel, then turn towards the forest tracks.
@@ -181,27 +180,12 @@ export function buildWoods({ seed, model, density, designs = designsFor(seed) }:
   // Wildlife keeps within the frame of a rectangular model, about the bridge.
   const area = { left, right: left + width, back, front: back + depth };
   const bridge = { x: centreX, z: bridgeZ };
-  ducksOnWater(box, 2, area, bridge, 0, 16 * density, swimmingDepth, wildlife);
+  ducksOnWater(box, 2, area, bridge, 0, 20, swimmingDepth, wildlife);
 
-  const tracks = trail
-    .cells()
-    .filter(p => Math.abs(p.x - centreX) < 30 * density && Math.abs(p.z - centreZ) < 20 * density);
-  const yards = placeOutbuildings(
-    box,
-    outbuildingsFor(density, ["shelter", "store"]),
-    tracks,
-    1,
-    level,
-    (x, z) =>
-      inside(x, z) && Math.abs(x - riverX(z)) > 5 && !trail.has(Math.round(x), Math.round(z)) && awayFromSigns(x, z),
-  );
-  clear.add(yards.near);
-  clear.add(yards.onPath);
   const yard = villageYard(
     box,
     level,
-    (x, z) =>
-      (!model || inside(x, z)) && !trail.near(Math.round(x), Math.round(z)) && !yards.near(x, z) && awayFromSigns(x, z),
+    (x, z) => (!model || inside(x, z)) && !trail.near(Math.round(x), Math.round(z)) && awayFromSigns(x, z),
   );
   clear.add((x, z) => yard.near(x, z, 1.5));
   // Keep the bridge approaches open.
@@ -229,11 +213,8 @@ export function buildWoods({ seed, model, density, designs = designsFor(seed) }:
     area,
     bridge,
     0,
-    16 * density,
-    (x, z) =>
-      elevation(x, z) > 0.5 && levelGround(elevation, x, z) && !trail.near(x, z) && !yards.near(x, z)
-        ? groveEdge(x, z)
-        : 0,
+    20,
+    (x, z) => (elevation(x, z) > 0.5 && levelGround(elevation, x, z) && !trail.near(x, z) ? groveEdge(x, z) : 0),
     wildlife,
   );
   if (haunt) {
@@ -263,7 +244,7 @@ export function buildWoods({ seed, model, density, designs = designsFor(seed) }:
                 ? palette.sand
                 : grassShade(h / 24 + 0.25 * relief(x - 29, z + 47));
         // Feet leave no path on the sandy banks.
-        const onPath = yards.onPath(x, z) || pathHeight !== undefined;
+        const onPath = pathHeight !== undefined;
         const tint = onPath && groundColor !== palette.sand ? palette.tan : groundColor;
         land.cell(x, z, h, tint, { water: h < 0 ? 0 : undefined, solid: true });
       }

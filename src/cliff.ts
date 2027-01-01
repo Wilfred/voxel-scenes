@@ -25,7 +25,10 @@ import { windmillAtRest } from "./windmill";
 const stratum = 1;
 const floor = -4;
 
-// The line of a coast, in voxels at a density of 1, with the sea toward +z.
+// How many voxels each step of a coast's form spans.
+const scale = 1.25;
+
+// The line of a coast, in steps of `scale`, with the sea toward +z.
 type CoastForm = {
   // How far the land reaches at `x`, measured from the point.
   shore: (x: number) => number;
@@ -127,7 +130,6 @@ function coastForm(plan: string, random: () => number): CoastForm {
 export function buildCliff({
   seed,
   model,
-  density,
   designs = designsFor(seed),
   cards = cardsFor("cliff", seed)!,
 }: GenerateOptions): Generated {
@@ -137,34 +139,34 @@ export function buildCliff({
   const wildlife = wildlifeRandom(seed);
   const phase = random() * Math.PI * 2;
   // Reach past the haze on both sides, so the coast runs out of the frame.
-  const extent = sceneExtent(density, model, 160, [36, 26]);
+  const extent = sceneExtent(model, 160, [45, 33]);
   const { radius, radiusX, radiusZ, bounds } = extent;
 
   // The sea lies toward +z. The headland reaches out toward it from a
   // coast of small bays.
-  const pointX = Math.round((random() - 0.5) * 12 * density);
+  const pointX = Math.round((random() - 0.5) * 15);
   const form = coastForm(plan, random);
   // Distance along the coast from the point, as the form measures it.
   function alongCoast(x: number) {
-    return (x - pointX) / density;
+    return (x - pointX) / scale;
   }
   function coastZ(x: number) {
-    return density * form.shore(alongCoast(x)) + 2 * relief(x * 2, 17);
+    return scale * form.shore(alongCoast(x)) + 2 * relief(x * 2, 17);
   }
   const { bay } = form;
-  const bayX = bay ? pointX + bay.x * density : 0,
-    bayZ = bay ? bay.z * density : 0;
+  const bayX = bay ? pointX + bay.x * scale : 0,
+    bayZ = bay ? bay.z * scale : 0;
   function fromBay(x: number, z: number) {
-    return bay ? Math.hypot(x - bayX, z - bayZ) - bay.r * density + relief(x * 3, z * 3) : Infinity;
+    return bay ? Math.hypot(x - bayX, z - bayZ) - bay.r * scale + relief(x * 3, z * 3) : Infinity;
   }
   const { arch } = form;
   const pointZ = coastZ(pointX);
   // Distance into the wall of rock that carries an arch, negative outside it.
   function inWall(x: number, z: number) {
     if (!arch) return -Infinity;
-    const out = (z - pointZ) / density;
+    const out = (z - pointZ) / scale;
     const d = alongCoast(x);
-    return density * Math.min(d - arch.left, 1 - d, out - arch.back, arch.front - out) + 0.6 * relief(x * 4, z * 4);
+    return scale * Math.min(d - arch.left, 1 - d, out - arch.back, arch.front - out) + 0.6 * relief(x * 4, z * 4);
   }
   // Distance to the sea, negative in it. In a vista the land also ends in
   // cliffs a little inside the edge, so the sea surrounds it.
@@ -180,8 +182,8 @@ export function buildCliff({
   // Stacks stand off the point, where the sea has cut through old arches.
   const stacks = form.stacks.map(stack => ({
     ...stack,
-    x: Math.round(pointX + stack.x * density),
-    z: Math.round(pointZ + stack.z * density),
+    x: Math.round(pointX + stack.x * scale),
+    z: Math.round(pointZ + stack.z * scale),
   }));
   // The roof of the arch, over open water.
   const archRoof = 3.5;
@@ -207,7 +209,7 @@ export function buildCliff({
   }
   // The grass rises inland from the cliff top toward low hills behind.
   function downs(x: number, z: number) {
-    const back = THREE.MathUtils.clamp((coastZ(x) - z) / (40 * density), 0, 1);
+    const back = THREE.MathUtils.clamp((coastZ(x) - z) / 50, 0, 1);
     return 5 + 5 * back + 2.5 * relief(x, z) + form.top(alongCoast(x)) * (1 - 0.8 * back);
   }
   // The sea keeps the cliffs sheer, carrying off what falls from them, so
@@ -286,11 +288,11 @@ export function buildCliff({
     [door.x, door.z],
     [lightDoor.x, lightDoor.z],
   ]);
-  const laneEnd = Math.round(Math.max(-radiusZ + 3, door.z - 30 * density));
+  const laneEnd = Math.round(Math.max(-radiusZ + 3, door.z - 37.5));
   trail.tryRoute([
     [door.x, door.z],
-    [door.x - Math.round(4 * density), Math.round((door.z + laneEnd) / 2)],
-    [door.x - Math.round(2 * density), laneEnd],
+    [door.x - 5, Math.round((door.z + laneEnd) / 2)],
+    [door.x - 3, laneEnd],
   ]);
   clear.add(trail.near);
 
@@ -408,7 +410,7 @@ export function buildCliff({
   const sea = waterLevels(phase);
   // Woods cover about a tenth of the headland, thinning toward the windy edge.
   const cover = coverShare(
-    (x, z) => relief(x + 41, z - 67) + 0.35 * THREE.MathUtils.smoothstep(seaward(x, z), 8 * density, 30 * density),
+    (x, z) => relief(x + 41, z - 67) + 0.35 * THREE.MathUtils.smoothstep(seaward(x, z), 10, 37.5),
     radius,
     (x, z) => seaward(x, z) >= 4,
     0.1,

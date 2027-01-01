@@ -8,7 +8,7 @@ import { cellKey, type Cell } from "./cells";
 import type { GenerateOptions, Generated } from "./landscape";
 import { clearings } from "./clearings";
 import { farmland, livestock } from "./fences";
-import { buildOutbuilding, outbuildingsFor, placeOutbuildings } from "./outbuildings";
+import { buildOutbuilding } from "./outbuildings";
 import { palette } from "./palette";
 import { cellNoise, seededRandom } from "./random";
 import { findSite, footprintRange, terraceCost } from "./sites";
@@ -82,7 +82,7 @@ function plannedDell(plan: string, random: () => number): Dell {
 // How far the vista looks down on the hamlet, in degrees, and the
 // half-height of the model's frame, which sets the vista's distance. The
 // sleigh is placed to suit them.
-export const yuletideFraming = { pitch: 24, modelHeight: 26 };
+export const yuletideFraming = { pitch: 24, modelHeight: 32.5 };
 
 // A hamlet in a snowbound dell at Christmas: deep snow over the fields,
 // the roofs and the firs, three houses round a ringed green with a
@@ -91,13 +91,12 @@ export const yuletideFraming = { pitch: 24, modelHeight: 26 };
 export function buildYuletide({
   seed,
   model,
-  density,
   designs = designsFor(seed),
   cards = cardsFor("christmas", seed)!,
 }: GenerateOptions): Generated {
   const random = seededRandom(seed);
   const relief = terrainField(seed);
-  const extent = sceneExtent(density, model, 108, [30, 20]);
+  const extent = sceneExtent(model, 108, [38, 25]);
   const { radius, radiusX, radiusZ, bounds } = extent;
 
   // The pond lies in front of the cottage, toward the camera.
@@ -507,16 +506,6 @@ export function buildYuletide({
 
   const stack = gableFirewood(box, elevation, cottage, inDell);
   if (stack) clear.circle(stack, 2);
-  const yards = placeOutbuildings(
-    box,
-    outbuildingsFor(density, ["shelter", "store"]),
-    trail.cells(),
-    1,
-    level,
-    (x, z) => free(x, z) && (!stack || Math.hypot(x - stack.x, z - stack.z) > 2),
-  );
-  clear.add(yards.near);
-  clear.add(yards.onPath);
   // A farm keeps horses and cattle in fenced paddocks on gentle ground, no
   // higher than the houses and clear of the view of the green.
   const fields = farmland(
@@ -528,8 +517,6 @@ export function buildYuletide({
     (x, z, h) =>
       !free(x, z) ||
       !inBounds(x, z) ||
-      yards.near(x, z) ||
-      yards.onPath(x, z) ||
       pondEdge(x, z) < 1 ||
       h > centreHeight + 1.5 ||
       (Math.abs(x - centre.x) < ring + 2 && z > centre.z) ||
@@ -558,7 +545,6 @@ export function buildYuletide({
       !built(x, z, 1) &&
       !fields.inField(x, z, 1) &&
       houses.every(house => !house.footprint(x, z) && Math.hypot(x - house.door.x, z - house.door.z) >= 1.5) &&
-      !yards.near(x, z) &&
       (!stack || Math.hypot(x - stack.x, z - stack.z) > 1.5)
     );
   }
@@ -639,7 +625,7 @@ export function buildYuletide({
     // it, a little behind the hamlet. The camera stands back from the green
     // and looks down on it, as the scene's framing sets.
     const pitch = THREE.MathUtils.degToRad(view.pitch);
-    const reach = vistaReach(yuletideFraming.modelHeight, density);
+    const reach = vistaReach(yuletideFraming.modelHeight);
     const camera = new THREE.Vector3(0, Math.sin(pitch), Math.cos(pitch)).multiplyScalar(reach);
     camera.add(new THREE.Vector3(centre.x, centreHeight, centre.z));
     const [sin, cos] = [Math.sin(pitch), Math.cos(pitch)];
@@ -680,7 +666,7 @@ export function buildYuletide({
   clear.add((x, z) => x >= west && x <= east && z >= north && z <= south);
   // Keep trees below the sightlines from the camera to the green, the
   // buildings and the snowman, and low enough for a closer, lower camera.
-  const cameraReach = vistaReach(yuletideFraming.modelHeight, density) * Math.cos(Math.atan(slope));
+  const cameraReach = vistaReach(yuletideFraming.modelHeight) * Math.cos(Math.atan(slope));
   const treeTop = 4;
   for (const { site, half } of [
     { site: centre, half: ring + 2 },
@@ -722,7 +708,7 @@ export function buildYuletide({
       return;
     }
     const slope = Math.max(...[-1, 1].flatMap(d => [elevation(x + d, z), elevation(x, z + d)]).map(n => h - n));
-    const trodden = path !== undefined || yards.onPath(x, z);
+    const trodden = path !== undefined;
     const color = trodden || slope > 2.5 || weathered.rocky(x, z, elevation) ? palette.stone : palette.white;
     // Snow lies half a voxel deep over soil and the rock beneath, which a
     // rectangular model shows on its cut faces. Where the ground drops a

@@ -1,4 +1,4 @@
-// Every scene across a sweep of seeds, densities and dealt cards, for the
+// Every scene across a sweep of seeds and dealt cards, for the
 // scripts that check them. Each scene runs in a process of its own, as many at
 // once as there are cores.
 import { fork } from "node:child_process";
@@ -6,7 +6,6 @@ import { once } from "node:events";
 import { availableParallelism } from "node:os";
 import pMap from "p-map";
 import { createServer } from "vite";
-import { terrainDensity } from "../src/density.ts";
 import type { Generated } from "../src/landscape.ts";
 import type { Cards } from "../src/variety.ts";
 
@@ -23,14 +22,7 @@ const { dailySeed } = (await load("/src/random.ts")) as typeof import("../src/ra
 const { decks } = (await load("/src/variety.ts")) as typeof import("../src/variety.ts");
 
 const seeds = [dailySeed(new Date(2026, 10, 22)), ...Array.from({ length: 3 }, (_, i) => 1000 + i * 7919)];
-// The default density across every seed, and in-between slider positions,
-// where positions scaled by the density fall between terrain cells, on one.
-const sweeps: { density: number; seeds: number[]; dealt?: boolean }[] = [
-  { density: 1, seeds },
-  { density: 0.6, seeds: seeds.slice(0, 1) },
-  { density: 0.8, seeds: seeds.slice(0, 1) },
-  { density: 1, seeds: [1], dealt: true },
-];
+const sweeps: { seeds: number[]; dealt?: boolean }[] = [{ seeds }, { seeds: [1], dealt: true }];
 
 // Every layout with every feature a scene can be dealt, each on its own seed.
 function combinations(scene: string): Cards[] {
@@ -64,18 +56,18 @@ export async function sweep(
     await pMap(checked, ([name]) => checkApart(name, failures), { concurrency: availableParallelism() });
     return;
   }
-  for (const { density, seeds, dealt } of sweeps) {
+  for (const { seeds, dealt } of sweeps) {
     for (const [name, scene] of checked) {
       const builds = dealt
         ? combinations(name).map((cards, i) => ({ seed: seeds[0] + i * 7919, cards }))
         : seeds.map(seed => ({ seed, cards: undefined }));
       for (const { seed, cards } of builds) {
         for (const model of dealt ? [false] : [false, true]) {
-          const variant = `${cards ? ` ${cards.plan} ${cards.feature}` : ""}${density === 1 ? "" : ` density ${density}`}`;
+          const variant = `${cards ? ` ${cards.plan} ${cards.feature}` : ""}`;
           const label = `${name} seed ${seed} ${model ? "model" : "vista"}${variant}`;
           let landscape: Generated;
           try {
-            landscape = scene.generate({ seed, model, density: terrainDensity(density), cards });
+            landscape = scene.generate({ seed, model, cards });
           } catch (error) {
             failures.push(`${label}: generation failed: ${error}`);
             continue;
@@ -99,8 +91,7 @@ export function report(failures: string[], passed: string): void {
     console.error(failures.join("\n"));
     process.exit(1);
   }
-  const densities = [...new Set(sweeps.map(s => s.density))].join(", ");
   console.log(
-    `${passed} in ${checked.length} scenes across ${seeds.length} seeds at densities ${densities}, and every layout with every feature.`,
+    `${passed} in ${checked.length} scenes across ${seeds.length} seeds, and every layout with every feature.`,
   );
 }

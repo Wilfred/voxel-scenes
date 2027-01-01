@@ -20,7 +20,6 @@ import { riverDepthMap } from "./water";
 export function buildMillpond({
   seed,
   model,
-  density,
   designs = designsFor(seed),
   season = "harvest",
 }: GenerateOptions): Generated {
@@ -28,19 +27,19 @@ export function buildMillpond({
     relief = terrainField(seed);
   const wildlife = wildlifeRandom(seed);
   const phase = random() * Math.PI * 2;
-  const pondX = 4 * density,
-    pondZ = 2 * density;
-  const wheelZ = -Math.round(4.8 * density),
-    wheelX = -Math.round(7 * density);
+  const pondX = 5,
+    pondZ = 2.5;
+  const wheelZ = -6,
+    wheelX = -9;
   const watermillSite = watermill(wheelX - 2.5, 0.5, wheelZ);
   const { x: millX, door } = watermillSite;
-  const extent = sceneExtent(density, model, 86, [32, 22]);
+  const extent = sceneExtent(model, 86, [40, 28]);
   const { radius, radiusX, radiusZ, bounds } = extent;
 
   // How far a point lies from the pond, the headrace or the outlet: below
   // zero in the water.
   function bankDistance(x: number, z: number) {
-    const shoreline = Math.hypot((x - pondX) / 1.4, z - pondZ) - density * (9 + 1.2 * relief(x, z));
+    const shoreline = Math.hypot((x - pondX) / 1.4, z - pondZ) - (11.25 + 1.5 * relief(x, z));
     // The headrace straightens at the wheel. Its tail empties into the pond.
     const bend = Math.max(0, wheelZ - 2 - z);
     const leatX = wheelX + Math.min(1, bend / 7) * (2.2 * Math.sin(bend * 0.14 + phase));
@@ -71,8 +70,8 @@ export function buildMillpond({
   const clear = clearings();
   const wheel = watermillSite.build(box, clear);
   const doorX = door.x;
-  const orchardX = doorX - Math.round(8 * density);
-  const orchardZ = wheelZ + Math.round(6 * density);
+  const orchardX = doorX - 10;
+  const orchardZ = wheelZ + 8;
   const trail = terrainTrail(elevation, (x, z) => elevation(x, z) > 0 && x <= doorX + 1);
   trail.route([
     [doorX, door.z],
@@ -171,7 +170,7 @@ export function buildMillpond({
   );
   clear.add((x, z) => fields.inField(x, z, 1.5));
 
-  const rows = Math.min(6, 2 + Math.floor(2 * density));
+  const rows = 4;
   const inOrchard = orchard(
     box,
     elevation,
@@ -188,8 +187,8 @@ export function buildMillpond({
     random,
   );
   clear.add((x, z) => inOrchard(x, z, 1.5));
-  const ducks = waterfowl(box, pondX, pondZ, phase, (x, z) => -level(x, z), wildlife, Math.ceil(10 * density));
-  swanPair(box, pondX, pondZ, (x, z) => -level(x, z), wildlife, Math.ceil(10 * density), ducks);
+  const ducks = waterfowl(box, pondX, pondZ, phase, (x, z) => -level(x, z), wildlife, 13);
+  swanPair(box, pondX, pondZ, (x, z) => -level(x, z), wildlife, 13, ducks);
   const plant = treePlanter(box, designs, seed);
   // Woods cover about a fifth of the land round the pond.
   const cover = coverShare(

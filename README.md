@@ -21,10 +21,8 @@ in `dist/`. Run `npm run preview` to serve that build locally. Run
 `npm run check` to generate every scene across a sweep of seeds and check
 that each builds and that its paths climb at most one terrain layer per step.
 
-Voxel density controls how many voxels of land fit across the wallpaper.
-The range is 0.6× to 4× in 0.2 steps, with 1× as the default. The scene updates
-when you release the slider. The export size stays the same. Textures, off by
-default, adds a pattern to grass, sand, stone, paths, walls and roofs.
+Textures, off by default, adds a pattern to grass, sand, stone, paths, walls
+and roofs.
 Each landscape draws from five cottages, four pines, four broadleaves and three
 palms using its seed, so
 every design appears across the days. The asset library shows them all, each
@@ -43,7 +41,7 @@ Crescent, Lagoon, Antarctic, Cliff and Desert scenes deal each day a layout, suc
 a frozen river or an atoll, and a feature, such as a market or a lighthouse, so
 neighbouring days differ. The address bar
 keeps every setting, so a copied URL opens the same view. The `scene`, `framing`,
-`light`, `seed`, `season`, `density`, `textures`, `size`, `zoom`, `yaw`, `tilt`,
+`light`, `seed`, `season`, `textures`, `size`, `zoom`, `yaw`, `tilt`,
 `panx` and `pany` URL parameters open a particular composition,
 for example `?scene=woods&framing=model&light=morning&seed=123&size=2560x1600`. In Orchard millpond, follow
 the headrace past the waterwheel to the duck pond and the cart track to the
