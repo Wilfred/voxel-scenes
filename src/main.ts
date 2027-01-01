@@ -1,6 +1,5 @@
 import { daylight, daylightIndex, orchardSeason, type Season } from "./day";
 import { contactRays } from "./contact-rays";
-import { terrainDensity } from "./density";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { lightScene, lightingPresets, sunToward, type LightingPreset } from "./lighting";
 import { skyColours } from "./palette";
@@ -42,9 +41,9 @@ const vistaHorizon = 0.65;
 // A close-up frames a few features around the focus for small portrait
 // screens such as a phone. The camera stands low beside the focus, under a
 // tall sky: at a fraction of the vista's distance, looking down a few
-// degrees, fitting the land within a radius of the focus, in voxels times the
-// density, and setting the focus at a height in the frame, in clip space.
-const closeup = { distance: 0.25, pitch: 12, radius: 4.5, focusY: -0.5 };
+// degrees, fitting the land within a radius of the focus, in voxels,
+// and setting the focus at a height in the frame, in clip space.
+const closeup = { distance: 0.25, pitch: 12, radius: 5.625, focusY: -0.5 };
 
 // A generated landscape as the page shows it.
 type Landscape = {
@@ -164,11 +163,7 @@ if (!context) {
     requestedSeason === "blossom" || requestedSeason === "harvest" ? requestedSeason : orchardSeason(today);
   const sceneSelect = document.querySelector<HTMLSelectElement>("#scene")!;
   const todayButton = document.querySelector<HTMLButtonElement>("#today")!;
-  const densityInput = document.querySelector<HTMLInputElement>("#density")!;
-  const densityValue = document.querySelector<HTMLOutputElement>("#density-value")!;
   const texturesInput = document.querySelector<HTMLInputElement>("#textures")!;
-  // The density of the landscape on show.
-  let density = terrainDensity(densityInput.valueAsNumber);
   const framing = document.querySelector<HTMLSelectElement>("#framing")!;
   let landscape: Landscape | undefined;
   const home = new THREE.Spherical(0);
@@ -228,7 +223,6 @@ if (!context) {
         light: daylight[lightSlider.valueAsNumber].key,
         seed: String(seed),
         season,
-        density: densityInput.value,
         textures: texturesInput.checked ? "on" : "off",
         size: sizeSelect.value,
         zoom: String(Math.round(zoom * 100)),
@@ -396,7 +390,7 @@ if (!context) {
   // How far the vista camera stands from its target.
   function distance() {
     const scale = framing.value === "close" ? closeup.distance : 1;
-    return scale * vistaReach(landscape?.framing.modelHeight ?? 26, density);
+    return scale * vistaReach(landscape?.framing.modelHeight ?? 32.5);
   }
   function applyLighting() {
     const { key, label } = daylight[lightSlider.valueAsNumber];
@@ -409,21 +403,21 @@ if (!context) {
     const model = camera === modelCamera;
     // A haze a little darker than the sky above it draws the skyline.
     const haze = new THREE.Color(horizon).lerp(new THREE.Color(preset.cloudShade), 0.4).getHex();
-    sky.update(seed, preset, horizon, haze, density);
+    sky.update(seed, preset, horizon, haze);
     scene.background = model ? new THREE.Color(skyColours.backdrop) : null;
     // Keep the focus crisp and let the haze close in on the far terrain.
     // A close-up hazes over the same stretch of land as the vista.
     const reach = distance();
-    const vista = vistaReach(landscape?.framing.modelHeight ?? 26, density);
+    const vista = vistaReach(landscape?.framing.modelHeight ?? 32.5);
     scene.fog = model
-      ? new THREE.FogExp2(horizon, preset.haze / density)
+      ? new THREE.FogExp2(horizon, preset.haze / 1.25)
       : new THREE.Fog(haze, reach + (reach < vista ? 0.1 : -0.1) * vista, reach + (vista * 0.003) / preset.haze);
     sun.color.setHex(preset.sunlight);
     sun.intensity = preset.sun;
     skyLight.intensity = preset.ambient;
     skyLight.color.setHex(midday ? skyColours.skyLight : preset.horizon);
     const light = new THREE.Vector3(...preset.position);
-    sun.position.copy(light).multiplyScalar(density).add(target);
+    sun.position.copy(light).multiplyScalar(1.25).add(target);
     sun.target.position.copy(target);
     sun.target.updateMatrixWorld();
     surface.sun.value.copy(light).normalize();
@@ -435,7 +429,7 @@ if (!context) {
   // Cover the land the camera sees clearly, at about five shadow texels per
   // quarter voxel where the GPU allows.
   function fitShadow(light: THREE.Vector3) {
-    const radius = camera === modelCamera ? 56 * density : Math.max(0.9 * distance(), 45 * density);
+    const radius = camera === modelCamera ? 70 : Math.max(0.9 * distance(), 56.25);
     const size = THREE.MathUtils.clamp(
       THREE.MathUtils.ceilPowerOfTwo((2 * radius) / 0.05),
       2048,
@@ -451,7 +445,7 @@ if (!context) {
       right: radius,
       top: radius,
       bottom: -radius,
-      far: light.length() * density + 2 * radius,
+      far: light.length() * 1.25 + 2 * radius,
     });
     // Look shadows up a little off each surface, as far as their blur reaches,
     // so that lit faces don't shade themselves in stripes.
@@ -474,7 +468,7 @@ if (!context) {
   // Generate the selected scene and add it to the page.
   function generateLandscape(model: boolean): Landscape {
     const entry = scenes[sceneSelect.value];
-    const generated = entry.generate({ seed, model, density, season });
+    const generated = entry.generate({ seed, model, season });
     const water = (generated.water ?? []).map(({ geometry, height }) => {
       const mesh = createSurface(geometry, height);
       mesh.renderOrder = 1;
@@ -499,7 +493,7 @@ if (!context) {
     const { width, height } = sea.geometry.parameters;
     sea.visible = entry.waterPlane;
     sea.position.set(0, 0, 0);
-    sea.scale.set(density, density, 1);
+    sea.scale.set(1.25, 1.25, 1);
     if (model) {
       const { bounds } = generated;
       sea.position.set(bounds.x, 0.002, bounds.z);
@@ -541,22 +535,22 @@ if (!context) {
       target.copy(framing.modelTarget);
       orbit.maxPolarAngle = 1.02;
       surface.reach.value = Infinity;
-      const top = framing.modelHeight * density;
+      const top = framing.modelHeight;
       Object.assign(modelCamera, {
         top,
         bottom: -top,
         right: top * aspect(),
         left: -top * aspect(),
         near: 0.1,
-        far: 700 * density,
+        far: 875,
       });
-      offset.multiplyScalar(density);
+      offset.multiplyScalar(1.25);
     } else {
       const reach = distance();
       if (close) {
         const azimuth = Math.atan2(offset.x, offset.z);
         composed = composeCloseup(generated, azimuth, closeup.pitch, reach, aspect());
-        offset.copy(composed?.direction ?? clearView(generated.mesh, focus, azimuth, closeup.pitch, reach, density));
+        offset.copy(composed?.direction ?? clearView(generated.mesh, focus, azimuth, closeup.pitch, reach));
       } else {
         const pitch = Math.min(framing.pitch ?? vistaPitch, portrait?.maxPitch ?? 90);
         offset.y = Math.hypot(offset.x, offset.z) * Math.tan(THREE.MathUtils.degToRad(pitch));
@@ -587,9 +581,9 @@ if (!context) {
     camera.zoom = 1;
     camera.updateProjectionMatrix();
     const vistaRadius = portrait?.focusRadius ?? framing.focusRadius;
-    const radius = (close ? closeup.radius : vistaRadius) * density;
+    const radius = close ? closeup.radius : vistaRadius;
     const vista = model ? undefined : { focus, radius };
-    fit = zoomToFit(camera, framingPoints(generated.mesh, density, vista), model || close || !framing.thirds);
+    fit = zoomToFit(camera, framingPoints(generated.mesh, vista), model || close || !framing.thirds);
     if (composed) {
       const halfHeight = Math.tan(THREE.MathUtils.degToRad(vistaFov / 2));
       fit.zoom = (halfHeight * aspect()) / composed.halfWidth;
@@ -634,8 +628,6 @@ if (!context) {
     clearRays = undefined;
     if (landscape) disposeLandscape(landscape);
 
-    density = terrainDensity(densityInput.valueAsNumber);
-    densityValue.value = densityInput.value + "×";
     const model = framing.value === "model";
     landscape = generateLandscape(model);
     const { scene: entry, generated } = landscape;
@@ -653,7 +645,7 @@ if (!context) {
     showSwell(landscape.swell);
     surface.deep.value.setHex(entry.deepWater);
     applyLighting();
-    clearRays = contactRays(generated.mesh, density, volumeLimit);
+    clearRays = contactRays(generated.mesh, volumeLimit);
     const receivers = new Set([generated.mesh.material, ...(generated.extras ?? []).flatMap(part => part.material)]);
     for (const material of receivers) sky.receiveCloudShadows(material);
     surface.phase.value = (seed % 997) / 53;
@@ -698,12 +690,6 @@ if (!context) {
     preview();
   }
 
-  densityInput.oninput = () => {
-    densityValue.value = densityInput.value + "×";
-  };
-  densityInput.onchange = () => {
-    if (density !== terrainDensity(densityInput.valueAsNumber)) update();
-  };
   framing.onchange = update;
   sceneSelect.onchange = () => {
     if (showsToday) seed = todaysSeed();
@@ -746,9 +732,9 @@ if (!context) {
     statusTimer = window.setTimeout(() => (status.textContent = ""), 4000);
   }
   async function savePng() {
-    if (updating || density !== terrainDensity(densityInput.valueAsNumber)) await update();
+    if (updating) await update();
     const light = daylight[lightSlider.valueAsNumber].key;
-    const variant = `-${framing.value}-${densityInput.value}x-${light}${texturesInput.checked ? "-textured" : ""}`;
+    const variant = `-${framing.value}-${light}${texturesInput.checked ? "-textured" : ""}`;
     const zoomSuffix = zoomValue.value === "100%" ? "" : `-zoom${parseInt(zoomValue.value, 10)}`;
     const filename = `${sceneSelect.value}-${seed}${variant}${zoomSuffix}-${sizeSelect.value}.png`;
     const { width, height } = exportSize();
@@ -785,9 +771,6 @@ if (!context) {
   const requestedSeed = Number(params.get("seed") ?? NaN);
   showsToday = !(Number.isInteger(requestedSeed) && requestedSeed >= 0);
   seed = showsToday ? todaysSeed() : requestedSeed >>> 0;
-  const requestedDensity = Number(params.get("density") ?? NaN);
-  if (requestedDensity >= Number(densityInput.min) && requestedDensity <= Number(densityInput.max))
-    densityInput.value = String(requestedDensity);
   texturesInput.checked = showTextures.value = params.get("textures") === "on";
   await update();
   // Restore a turned, zoomed or panned view from the URL.

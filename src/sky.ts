@@ -26,7 +26,7 @@ const skyShader = `
 
 type Sky = {
   texture: THREE.CubeTexture;
-  update: (seed: number, preset: LightingPreset, horizon: number, haze: number, density: number) => void;
+  update: (seed: number, preset: LightingPreset, horizon: number, haze: number) => void;
   drift: (seconds: number) => boolean;
   renderVista: (view: THREE.PerspectiveCamera) => void;
   receiveCloudShadows: (material: THREE.Material) => void;
@@ -95,7 +95,6 @@ export function createSky(renderer: THREE.WebGLRenderer): Sky {
   scene.add(clouds);
   clouds.layers.enable(1);
   const shadows = cloudShadows(renderer, scene);
-  let shadowDensity = 1;
   let previous = "";
   let lastCloudFrame = -1;
   // The distant layer moves less than a pixel between cube map updates.
@@ -105,14 +104,13 @@ export function createSky(renderer: THREE.WebGLRenderer): Sky {
     lastCloudFrame = frame;
     clouds.rotation.y = frame * 0.00009;
     camera.update(renderer, scene);
-    shadows.update(uniforms.sun.value, shadowDensity);
+    shadows.update(uniforms.sun.value);
     return true;
   }
-  function update(seed: number, preset: LightingPreset, horizon: number, haze: number, density: number) {
-    const key = JSON.stringify([seed, preset, horizon, haze, density]);
+  function update(seed: number, preset: LightingPreset, horizon: number, haze: number) {
+    const key = JSON.stringify([seed, preset, horizon, haze]);
     if (key === previous) return;
     previous = key;
-    shadowDensity = density;
     const random = seededRandom(seed ^ 0x1e597c);
     uniforms.horizon.value.setHex(horizon);
     uniforms.haze.value.setHex(haze);

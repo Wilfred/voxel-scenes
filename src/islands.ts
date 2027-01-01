@@ -49,16 +49,17 @@ function inEllipse(e: Ellipse, x: number, z: number): { r: number; angle: number
   return { r: Math.hypot(u / e.rx, v / e.rz), angle: Math.atan2(v / e.rz, u / e.rx) };
 }
 
-// Each step of the outline's coordinates spans two voxels times the density.
+// How many voxels each step of the outline's coordinates spans.
+const outlineScale = 2.5;
+
 export function islandShape(
   kind: IslandKind,
   random: () => number,
-  density: number,
   relief: (x: number, z: number) => number,
   cards?: Cards,
 ): IslandShape {
   const phase = random() * Math.PI * 2;
-  return { crescent, tropical, isles }[kind](random, phase, 2 * density, relief, cards);
+  return { crescent, tropical, isles }[kind](random, phase, outlineScale, relief, cards);
 }
 
 type Bay = { x: number; z: number; rx: number; rz: number };

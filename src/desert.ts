@@ -172,14 +172,13 @@ function rockForm(plan: string, relief: (x: number, z: number) => number, random
 export function buildDesert({
   seed,
   model,
-  density,
   designs = designsFor(seed),
   cards = cardsFor("desert", seed)!,
 }: GenerateOptions): Generated {
   const { plan, feature } = cards;
   const random = seededRandom(seed);
   const relief = terrainField(seed);
-  const extent = sceneExtent(density, model, 108, [28, 20]);
+  const extent = sceneExtent(model, 108, [35, 25]);
   const { radius, radiusX, radiusZ, bounds } = extent;
 
   const pool = {

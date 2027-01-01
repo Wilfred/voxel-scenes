@@ -7,7 +7,6 @@ import { cameraSide, towardCamera } from "./framing";
 import { gullsInFlight, waterfowl } from "./waterbirds";
 import { islandShape, type IslandKind } from "./islands";
 import type { GenerateOptions, Generated } from "./landscape";
-import { outbuildingsFor, placeOutbuildings } from "./outbuildings";
 import { grassShade, palette, seabedShade } from "./palette";
 import { harbourRandom, seededRandom, wildlifeRandom } from "./random";
 import { findSite, reservoir } from "./sites";
@@ -21,22 +20,21 @@ import { at, facing, glowBatch, voxelBatch } from "./voxels";
 import { cardsFor } from "./variety";
 import { depthTexture } from "./water";
 
-// The ground an island needs, in square voxels at a density of 1, to hold more
-// than one house.
-const hamletArea = 700;
+// The ground an island needs, in square voxels, to hold more than one house.
+const hamletArea = 1093.75;
 
 // The stone bothy, net mender's house and crofter's cottage.
 const smallHouses = [0, 2, 3];
 
 export function buildIsland(
-  { seed, model, density, designs = designsFor(seed), cards }: GenerateOptions,
+  { seed, model, designs = designsFor(seed), cards }: GenerateOptions,
   kind: IslandKind,
 ): Generated {
-  const bounds = { x: 0, z: 0, width: 76 * density, depth: 56 * density };
-  const depthExtent = 128 * density;
+  const bounds = { x: 0, z: 0, width: 95, depth: 70 };
+  const depthExtent = 160;
   const oceanDepth = 7;
   // Cover the far corners of the vista frustum even at the widest zoom.
-  const seaExtent = 3200 * density;
+  const seaExtent = 4000;
   const random = seededRandom(seed);
   const relief = terrainField(seed);
 
@@ -45,7 +43,7 @@ export function buildIsland(
   // A house on its own is a small one, as a two-storey house or a farmhouse
   // looks lost on a small island. Larger houses have neighbours.
   const cottageDesign = dealt ? smallHouses[designs.cottage % smallHouses.length] : designs.cottage;
-  const shape = islandShape(kind, random, density, relief, dealt);
+  const shape = islandShape(kind, random, relief, dealt);
   const halfVoxel = 0.5;
   // Let offshore shallows grade into the deep floor before the depth map ends.
   function outlineHeight(worldX: number, worldZ: number) {
@@ -61,7 +59,7 @@ export function buildIsland(
   // half voxels, so the land wears as it would on whole cells.
   const weathered = weatheredLand(
     seed,
-    Math.ceil(42 * density) / halfVoxel + 2,
+    53 / halfVoxel + 2,
     (i, j) => outlineHeight(i * halfVoxel, j * halfVoxel) / halfVoxel,
     (i, j) => outlineHeight(i * halfVoxel, j * halfVoxel) < 0,
   );
@@ -78,16 +76,16 @@ export function buildIsland(
   // Survey water cells touching dry land. Ranking the nearest one for each
   // shelf lets the house face a short, visible route into the sheltered cove.
   const shoreline: Cell[] = [];
-  for (let z = -Math.ceil(30 * density); z <= 30 * density; z += halfVoxel) {
-    for (let x = -Math.ceil(40 * density); x <= 40 * density; x += halfVoxel) {
+  for (let z = -38; z <= 37.5; z += halfVoxel) {
+    for (let x = -50; x <= 50; x += halfVoxel) {
       if (naturalHeight(x, z) >= 0) continue;
       if (besideAny(x, z, (nx, nz) => naturalHeight(nx, nz) >= 0, halfVoxel)) shoreline.push({ x, z });
     }
   }
   // A landing needs a channel to the open sea, deep enough for a boat, so
   // flood inward from the edge of the survey through water a voxel deep.
-  const surveyX = Math.ceil(40 * density),
-    surveyZ = Math.ceil(30 * density);
+  const surveyX = 50,
+    surveyZ = 38;
   function navigable(x: number, z: number) {
     return Math.abs(x) <= surveyX && Math.abs(z) <= surveyZ && naturalHeight(x, z) <= -2 * halfVoxel;
   }
@@ -177,7 +175,7 @@ export function buildIsland(
     );
   }
   // A low island may offer no high terrace, or none on its headland.
-  const anywhere = { left: -34 * density, right: 34 * density, back: -24 * density, front: 24 * density };
+  const anywhere = { left: -42.5, right: 42.5, back: -30, front: 30 };
   const cottage =
     cottageSite(search, 2) ??
     cottageSite(anywhere, 2) ??
@@ -263,7 +261,7 @@ export function buildIsland(
   function walks(limit: number) {
     const approaches: Approach[] = route.map(p => ({ ...p, approach: [] }));
     const surveyed = new Set(stairs);
-    for (let i = 0; limit && i < approaches.length; i++) {
+    for (let i = 0; i < approaches.length; i++) {
       const p = approaches[i];
       if (p.approach.length >= limit) continue;
       const top = p.approach.length ? height(p.x, p.z) + halfVoxel : treads[i].y;
@@ -308,7 +306,7 @@ export function buildIsland(
   const extraChimneys: THREE.Vector3[] = [];
   const lanes = new Set<string>();
   function buildSite(halfX: number, halfZ: number, spread: number, cost: (x: number, z: number, h: number) => number) {
-    const site = findSite(-36 * density, 36 * density, -26 * density, 26 * density, halfVoxel, (x, z) => {
+    const site = findSite(-45, 45, -32.5, 32.5, halfVoxel, (x, z) => {
       const h = naturalHeight(x, z);
       if (h < halfVoxel || Math.hypot(x - centreX, z - centreZ) < 7 || nearSteps(x, z, 4)) return Infinity;
       if (pads.some(pad => Math.hypot(x - pad.x, z - pad.z) < spread)) return Infinity;
@@ -337,14 +335,14 @@ export function buildIsland(
     // a walk of the landing. One is a larger house. A small island holds only
     // one house, so there the neighbours are small houses on islets of their own.
     const home = islandAround(cottageX, cottageZ);
-    const small = home.size * halfVoxel * halfVoxel < hamletArea * density * density;
+    const small = home.size * halfVoxel * halfVoxel < hamletArea;
     const taken = small ? [home] : [];
     // How far wooded land between a site and the opening camera rises above the
     // line of sight to it.
     const toward = towardCamera(facadeAngle);
     function hidden(x: number, z: number, h: number) {
       let most = 0;
-      for (let k = 4; k < 50 * density; k++) {
+      for (let k = 4; k < 62.5; k++) {
         const [px, pz] = [x + k * toward.x, z + k * toward.z].map(v => Math.round(v / halfVoxel) * halfVoxel);
         if (!atSea(px, pz)) most = Math.max(most, naturalHeight(px, pz) + 3 - (h + 1 + 0.23 * k));
       }
@@ -389,25 +387,14 @@ export function buildIsland(
     );
   }
 
-  // The selected approach to a loft site becomes the path to its door.
-  const approaches = walks(density >= 1.5 ? 28 : 0);
-  const yards = placeOutbuildings(
-    box,
-    // An island has little level ground, so its store waits for a denser landscape.
-    outbuildingsFor(density, ["nets", "store"], [1.5, 3]),
-    approaches,
-    halfVoxel,
-    (x, z) => height(x, z) + halfVoxel,
-    (x, z) => Math.hypot(x - centreX, z - centreZ) > 2.5 && !onStairs(x, z) && !built(x, z),
-  );
   function snap(v: number) {
     return Math.round(v * 2) / 2;
   }
   function rocky(x: number, z: number) {
     return weathered.rocky(x / halfVoxel, z / halfVoxel, (i, j) => height(i * halfVoxel, j * halfVoxel) / halfVoxel);
   }
-  const landX = Math.ceil(42 * density),
-    landZ = Math.ceil(28 * density);
+  const landX = 53,
+    landZ = 35;
   // Survey the shallow shelf across the depth map so its steps
   // follow the coast all the way into deep water.
   const bedX = model ? landX : depthExtent / 2;
@@ -431,18 +418,17 @@ export function buildIsland(
       // Rock rises to a surface course of grass or snow; beaches are sand
       // all the way down.
       const lane = lanes.has(cellKey(x, z));
-      const path = lane || yards.onPath(x, z);
       const turfOnSand = h >= 1 && shape.sandy?.(x, z);
       if (turfOnSand) {
-        const cover = path ? palette.tan : grassShade(h / 8 + 0.25 * relief(x - 29, z + 47));
+        const cover = lane ? palette.tan : grassShade(h / 8 + 0.25 * relief(x - 29, z + 47));
         columns.solid(x, z, top - halfVoxel, palette.sand);
-        overSand(x, top - halfVoxel / 2, z, halfVoxel, halfVoxel, halfVoxel, cover, 0, path ? "path" : undefined);
+        overSand(x, top - halfVoxel / 2, z, halfVoxel, halfVoxel, halfVoxel, cover, 0, lane ? "path" : undefined);
       } else if (h >= 1) {
         columns.layered(
           x,
           z,
           top,
-          path ? palette.tan : rocky(x, z) ? palette.stone : grassShade(h / 8 + 0.25 * relief(x - 29, z + 47)),
+          lane ? palette.tan : rocky(x, z) ? palette.stone : grassShade(h / 8 + 0.25 * relief(x - 29, z + 47)),
           h,
         );
       } else {
@@ -452,8 +438,7 @@ export function buildIsland(
       }
       const density = shape.density(x, z, h);
       if (built(x, z) || lane) continue;
-      if (yards.near(x, z) || yards.onPath(x, z) || Math.hypot(x - centreX, z - centreZ) < 3.5 || random() > density)
-        continue;
+      if (Math.hypot(x - centreX, z - centreZ) < 3.5 || random() > density) continue;
       const { species, design } = shape.tree(x, z, h, Math.hypot(x - centreX, z - centreZ));
       // Leave a verge on the shore stairs without shifting the random
       // sequence for the rest of the woodland.
@@ -470,9 +455,7 @@ export function buildIsland(
         Math.abs(pz) <= landZ &&
         height(px, pz) === h &&
         !nearSteps(px, pz, 2) &&
-        Math.hypot(px - centreX, pz - centreZ) >= 3.5 &&
-        !yards.near(px, pz) &&
-        !yards.onPath(px, pz)
+        Math.hypot(px - centreX, pz - centreZ) >= 3.5
           ? Math.hypot(px - x, pz - z)
           : Infinity,
       );
@@ -520,7 +503,7 @@ export function buildIsland(
     const natural = naturalHeight(x, z);
     // Sink the smooth floor below the stepped shallows so it never pokes through.
     const y = natural >= -shelfDepth - halfVoxel ? natural - 1.5 : THREE.MathUtils.clamp(natural, -oceanDepth, -0.14);
-    // The floor and water sample the same world-space footprint at every voxel density.
+    // The floor and water sample the same world-space footprint.
     const col = i % resolution;
     const row = Math.floor(i / resolution);
     const sampleX = (col / (resolution - 1) - 0.5) * depthExtent;
@@ -574,7 +557,7 @@ export function buildIsland(
   for (const cell of shoreline)
     resting.offer(
       cell,
-      inFrame(cell.x, cell.z, 3) && awayFromHome(cell.x, cell.z, 16 * density) ? facingCamera(cell.x, cell.z) : 0,
+      inFrame(cell.x, cell.z, 3) && awayFromHome(cell.x, cell.z, 20) ? facingCamera(cell.x, cell.z) : 0,
     );
   const raft = resting.chosen ?? landing;
   waterfowl(
@@ -609,8 +592,8 @@ export function buildIsland(
       sounding,
       harbour,
       [
-        { ...home, radius: (fleet.length ? 12 : 28) * density },
-        { ...landing, radius: 10 * density },
+        { ...home, radius: fleet.length ? 15 : 35 },
+        { ...landing, radius: 12.5 },
         { ...raft, radius: 4 },
         ...(moored ? [{ ...moored, radius: 4 }] : []),
         ...fleet,
@@ -618,10 +601,8 @@ export function buildIsland(
       (x, z) => [x / Math.hypot(x, z), z / Math.hypot(x, z)],
       // Further from the cottage spreads the scene's interest.
       (x, z) =>
-        (shape.sailing?.(x, z) ?? 1) *
-        facingCamera(x, z) *
-        Math.min(2, Math.hypot(x - home.x, z - home.z) / (20 * density)),
-      6 * density,
+        (shape.sailing?.(x, z) ?? 1) * facingCamera(x, z) * Math.min(2, Math.hypot(x - home.x, z - home.z) / 25),
+      7.5,
       seed,
       fleet.length,
     );
@@ -640,7 +621,7 @@ export function buildIsland(
     let around = 0;
     for (let k = 0; k < 8; k++) {
       const angle = (k / 8) * Math.PI * 2;
-      if (land(x + 4 * density * Math.cos(angle), z + 4 * density * Math.sin(angle))) around++;
+      if (land(x + 5 * Math.cos(angle), z + 5 * Math.sin(angle))) around++;
     }
     return around >= 7;
   }
@@ -649,10 +630,10 @@ export function buildIsland(
     frame,
     (x, z) => naturalHeight(snap(x), snap(z)),
     (x, z) => {
-      if (!awayFromHome(x, z, 10 * density) || Math.hypot(x - raft.x, z - raft.z) < 16 * density) return 0;
+      if (!awayFromHome(x, z, 12.5) || Math.hypot(x - raft.x, z - raft.z) < 20) return 0;
       if (!land(x, z)) return 0;
       if (!mainland(x, z)) return 0;
-      const distance = Math.min(1, Math.hypot(x - home.x, z - home.z) / (40 * density));
+      const distance = Math.min(1, Math.hypot(x - home.x, z - home.z) / 50);
       return (0.3 + facingCamera(x, z)) * distance * distance;
     },
     harbour,

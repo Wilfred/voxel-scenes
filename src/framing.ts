@@ -9,10 +9,9 @@ export const vistaFov = 36;
 export const vistaPitch = 13;
 
 // The vista camera stands back from its focus in proportion to the scene's
-// model frame and the density, so a denser landscape shows more land
-// at the same apparent size.
-export function vistaReach(modelHeight: number, density: number): number {
-  return 3.1 * modelHeight * density;
+// model frame.
+export function vistaReach(modelHeight: number): number {
+  return 3.1 * modelHeight;
 }
 
 // The opening camera stands off the focus to the front and side of the
@@ -66,12 +65,11 @@ export function cameraSide(facade: number, centre: Cell, bias: number): (x: numb
 // within a radius of its focus and lets the deeper beds fade out.
 export function framingPoints(
   { blocks }: VoxelMesh,
-  density: number,
   vista?: { focus: THREE.Vector3; radius: number },
 ): THREE.Vector3[] {
   const tiles = new Map<string, THREE.Box3>();
   const bounds = new THREE.Box3();
-  const tileSize = 4 * density;
+  const tileSize = 5;
   const framingFloor = vista ? -1.5 : -Infinity;
   for (let at = 0; at < blocks.length; at += blockStride) {
     const x = blocks[at];

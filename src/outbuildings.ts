@@ -7,12 +7,6 @@ import { facing, type Box } from "./voxels";
 export const buildingNames = { nets: "Net loft", store: "Stone storehouse", shelter: "Forester’s shelter" };
 type Kind = keyof typeof buildingNames;
 
-// Denser landscapes have room for outbuildings, from a density of 1.5
-// unless a scene names its own threshold for each.
-export function outbuildingsFor(density: number, kinds: Kind[], from = [1.5, 1.5]): Kind[] {
-  return kinds.filter((_, i) => density >= from[i]);
-}
-
 // Each fits a plinth of 10 by 6 quarter voxels with its front face at z = 3.
 export function buildOutbuilding(box: Box, kind: Kind): void {
   const block = quarterBlocks(box);
@@ -62,8 +56,7 @@ type Outbuildings = {
 export function placeOutbuildings(
   box: Box,
   kinds: Kind[],
-  route: (Cell & { approach?: Cell[] })[],
-  step: number,
+  route: Cell[],
   elevation: Field,
   available: (x: number, z: number) => boolean,
 ): Outbuildings {
@@ -82,14 +75,13 @@ export function placeOutbuildings(
       for (const [dx, dz] of cardinal) {
         const spur: Cell[] = [];
         let previous = elevation(start.x, start.z);
-        for (let distance = step; distance <= 10; distance += step) {
+        for (let distance = 1; distance <= 10; distance++) {
           const x = start.x + dx * distance,
             z = start.z + dz * distance;
           const h = elevation(x, z);
           if (h <= 0 || Math.abs(h - previous) > 0.5 || near(x, z)) break;
           previous = h;
-          const walk = distance + (start.approach?.length ?? 0) * step;
-          if (walk >= score) break;
+          if (distance >= score) break;
           if (!available(x, z)) break;
           if (distance >= 3) {
             let low = h,
@@ -105,7 +97,7 @@ export function placeOutbuildings(
                 if (!available(px, pz)) clear = false;
               }
             }
-            const cost = walk + 10 * (high - low);
+            const cost = distance + 10 * (high - low);
             if (clear && low > 0 && high - low <= 0.5 && cost < score) {
               best = {
                 x,
@@ -113,7 +105,7 @@ export function placeOutbuildings(
                 dx,
                 dz,
                 floor: high,
-                spur: [...(start.approach ?? []), ...spur.filter(p => Math.abs(p.x - x) + Math.abs(p.z - z) >= 1)],
+                spur: spur.filter(p => Math.abs(p.x - x) + Math.abs(p.z - z) >= 1),
               };
               score = cost;
             }

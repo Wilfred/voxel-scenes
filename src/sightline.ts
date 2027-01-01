@@ -28,9 +28,8 @@ export function clearView(
   azimuth: number,
   pitch: number,
   reach: number,
-  density: number,
 ): THREE.Vector3 {
-  const from = focus.clone().add(new THREE.Vector3(0, 3 * density, 0));
+  const from = focus.clone().add(new THREE.Vector3(0, 3.75, 0));
   const camera = new THREE.Vector3();
   for (let rise = pitch; rise <= 60; rise += 4) {
     for (const turn of [0, 20, -20, 40, -40]) {
@@ -40,7 +39,7 @@ export function clearView(
         azimuth + THREE.MathUtils.degToRad(turn),
       );
       camera.copy(focus).addScaledVector(direction, reach);
-      if (clearSight(mesh, from, camera, 6 * density)) return direction;
+      if (clearSight(mesh, from, camera, 7.5)) return direction;
     }
   }
   return new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(30), azimuth);

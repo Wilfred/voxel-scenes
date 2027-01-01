@@ -10,8 +10,6 @@ export type GenerateOptions = {
   seed: number;
   // A rectangular model rather than a vista.
   model: boolean;
-  // How far the land scales up from its layout (see terrainDensity).
-  density: number;
   season?: Season;
   designs?: Designs;
   // The layout and feature to build in place of those the seed names.

@@ -50,14 +50,12 @@ function boundsAround(halfX: number, halfZ: number): Bounds {
 type Extent = { radius: number; radiusX: number; radiusZ: number; bounds: Bounds };
 
 // The cells a scene generates. A vista is a square reaching `reach` cells
-// either side of the origin times the density, growing more slowly
-// on denser landscapes. A rectangular model spans `halfX` by `halfZ` cells
-// either side times the density.
-export function sceneExtent(density: number, model: boolean, reach: number, [halfX, halfZ]: [number, number]): Extent {
-  const radius = Math.ceil(Math.min(reach * density, Math.max(reach, (2 / 3) * reach * density)));
-  const radiusX = model ? Math.round(halfX * density) : radius,
-    radiusZ = model ? Math.round(halfZ * density) : radius;
-  return { radius, radiusX, radiusZ, bounds: boundsAround(radiusX, radiusZ) };
+// either side of the origin. A rectangular model spans `halfX` by `halfZ`
+// cells either side.
+export function sceneExtent(model: boolean, reach: number, [halfX, halfZ]: [number, number]): Extent {
+  const radiusX = model ? halfX : reach,
+    radiusZ = model ? halfZ : reach;
+  return { radius: reach, radiusX, radiusZ, bounds: boundsAround(radiusX, radiusZ) };
 }
 
 // Visit each cell of the extent with two draws from `random`, a chance and a

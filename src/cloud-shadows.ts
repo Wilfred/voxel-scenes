@@ -1,7 +1,7 @@
 import * as THREE from "three";
 
 type CloudShadows = {
-  update: (sun: THREE.Vector3, density: number) => void;
+  update: (sun: THREE.Vector3) => void;
   receive: (material: THREE.Material) => void;
 };
 
@@ -19,12 +19,12 @@ export function cloudShadows(renderer: THREE.WebGLRenderer, scene: THREE.Scene):
   const projection = new THREE.Matrix4();
   const worldToSky = new THREE.Matrix4();
 
-  function update(sun: THREE.Vector3, density: number) {
+  function update(sun: THREE.Vector3) {
     camera.position.copy(sun).multiplyScalar(210);
     camera.lookAt(0, 0, 0);
     camera.updateMatrixWorld();
     // Anchor the distant sky above the terrain, independently of the orbit.
-    worldToSky.makeScale(1.5 / density, 1.5 / density, 1.5 / density).setPosition(0, -54, 0);
+    worldToSky.makeScale(1.2, 1.2, 1.2).setPosition(0, -54, 0);
     projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(worldToSky);
     const previous = renderer.getRenderTarget();
     renderer.setRenderTarget(target);
