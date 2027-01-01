@@ -3,6 +3,11 @@ import type { Cell } from "./cells";
 import { blockBounds, blockStride } from "./surface";
 import type { VoxelMesh } from "./voxels";
 
+// The vista's vertical field of view, and how far it looks down unless a scene
+// says otherwise, in degrees.
+export const vistaFov = 36;
+export const vistaPitch = 13;
+
 // The vista camera stands back from its focus in proportion to the scene's
 // model frame and the density, so a denser landscape shows more land
 // at the same apparent size.
@@ -12,6 +17,27 @@ export const vistaReach = (modelHeight: number, density: number) => 3.1 * modelH
 // facade, an azimuth from +z.
 export function openingOffset(facade: number, rise: number) {
   return new THREE.Vector3(32, rise, 80).applyAxisAngle(new THREE.Vector3(0, 1, 0), facade);
+}
+
+// How far across the frame a vista aims beside its focus, to set the focus on
+// a third, facing into the larger part of the frame. The camera stands off at
+// `azimuth`, and the shift is toward its right.
+export function thirdsShift(azimuth: number, facade: number, reach: number, aspect: number) {
+  const halfWidth = reach * Math.tan(THREE.MathUtils.degToRad(vistaFov / 2)) * aspect;
+  return ((Math.sin(facade - azimuth) < 0 ? -1 : 1) * halfWidth) / 3;
+}
+
+// Where the opening vista's camera stands in a landscape screen, for a scene
+// that sets its focus on a third. The pitch is in degrees.
+export function vistaEye(focus: THREE.Vector3, facade: number, pitch: number, reach: number) {
+  const offset = openingOffset(facade, 0);
+  const azimuth = Math.atan2(offset.x, offset.z);
+  const shift = thirdsShift(azimuth, facade, reach, 16 / 9);
+  offset.y = offset.length() * Math.tan(THREE.MathUtils.degToRad(pitch));
+  offset.setLength(reach).add(focus);
+  offset.x += shift * Math.cos(azimuth);
+  offset.z -= shift * Math.sin(azimuth);
+  return offset;
 }
 
 // The level direction from the focus toward the opening camera.
