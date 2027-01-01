@@ -9,7 +9,7 @@ import type { IslandKind } from "./islands";
 import type { GenerateOptions, Generated } from "./landscape";
 import { buildMillpond } from "./millpond";
 import { palette } from "./palette";
-import { buildWoods } from "./woods";
+import { buildWoods, woodsFraming } from "./woods";
 import { buildYuletide, yuletideFraming } from "./yuletide";
 
 // How the opening view frames a generated landscape.
@@ -100,9 +100,9 @@ export const scenes: Record<string, Scene> = {
     framing: ({ focus, bounds }) => ({
       focus,
       thirds: true,
-      focusRadius: 24,
+      focusRadius: 15,
       modelTarget: new THREE.Vector3(bounds.x, 2, bounds.z),
-      modelHeight: 38,
+      ...woodsFraming,
     }),
     waterPlane: true,
     coastal: false,

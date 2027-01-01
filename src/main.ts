@@ -12,7 +12,7 @@ import { createSmoke } from "./smoke";
 import { showTextures } from "./textures";
 import { createSky } from "./sky";
 import { screenSides, screenSize } from "./screen";
-import { framingPoints, openingOffset, vistaReach, zoomToFit } from "./framing";
+import { framingPoints, openingOffset, thirdsShift, vistaFov, vistaPitch, vistaReach, zoomToFit } from "./framing";
 import { clearView } from "./sightline";
 import { composeCloseup } from "./closeup";
 import type { Generated } from "./landscape";
@@ -24,8 +24,6 @@ const toolbox = document.querySelector<HTMLElement>(".toolbox")!;
 const context = canvas.getContext("webgl2", { antialias: true });
 const params = new URLSearchParams(location.search);
 
-// The vista's vertical field of view, in degrees.
-const vistaFov = 36;
 // The highest the horizon may sit in a vista, in clip space. Distant land
 // reaches a little below it, leaving the sky about a fifth of the frame. A
 // scene with mountains on its skyline can lower it.
@@ -536,7 +534,7 @@ if (!context) {
         composed = composeCloseup(generated, azimuth, closeup.pitch, reach, aspect());
         offset.copy(composed?.direction ?? clearView(generated.mesh, focus, azimuth, closeup.pitch, reach, density));
       } else {
-        const pitch = Math.min(framing.pitch ?? 13, portrait?.maxPitch ?? 90);
+        const pitch = Math.min(framing.pitch ?? vistaPitch, portrait?.maxPitch ?? 90);
         offset.y = Math.hypot(offset.x, offset.z) * Math.tan(THREE.MathUtils.degToRad(pitch));
       }
       const azimuth = Math.atan2(offset.x, offset.z);
@@ -546,9 +544,7 @@ if (!context) {
       if (framing.thirds && !close) {
         // Set the focus on a third, facing into the larger part of the frame.
         const right = new THREE.Vector3(Math.cos(azimuth), 0, -Math.sin(azimuth));
-        const facing = new THREE.Vector3(Math.sin(facade), 0, Math.cos(facade)).dot(right);
-        const halfWidth = reach * Math.tan(THREE.MathUtils.degToRad(vistaFov / 2)) * aspect();
-        target.addScaledVector(right, ((facing < 0 ? -1 : 1) * halfWidth) / 3);
+        target.addScaledVector(right, thirdsShift(azimuth, facade, reach, aspect()));
       }
       vistaCamera.aspect = aspect();
       vistaCamera.near = 0.5;

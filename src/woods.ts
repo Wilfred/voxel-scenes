@@ -13,9 +13,14 @@ import { terrainTrail } from "./trails";
 import { shrubFor, treePlanter } from "./trees";
 import { deer, villageYard } from "./village";
 import { voxelBatch } from "./voxels";
+import { vistaEye, vistaReach } from "./framing";
+import { sightlines } from "./sightline";
 import { weatheredLand } from "./erosion";
 import { ducksOnWater, gatheringSite } from "./wildlife";
 import { riverDepthMap } from "./water";
+
+// How the scene is framed, which sets where the vista's camera stands.
+export const woodsFraming = { modelHeight: 38, pitch: 15 };
 
 export function buildWoods({ seed, model, density, designs = designsFor(seed) }: GenerateOptions): Generated {
   const random = seededRandom(seed);
@@ -47,10 +52,25 @@ export function buildWoods({ seed, model, density, designs = designsFor(seed) }:
 
   const underwater = (x: number, z: number) => elevation(x, z) < 0;
   const banks = (z: number) => riverBanks(z, riverX(z), underwater);
-  const crossing = findSite(0, 0, -7, 0, 1, (_, z) => {
+  // The view from the vista's camera of a bridge at row `z`.
+  const viewOf = (z: number) => {
+    const { west, east } = banks(z);
+    const focus = new THREE.Vector3((west + east) / 2, Math.max(elevation(west, z), elevation(east, z)), z);
+    const reach = vistaReach(woodsFraming.modelHeight, density);
+    return sightlines(elevation, vistaEye(focus, 0, woodsFraming.pitch, reach));
+  };
+  // Cross where the banks are close and easily reached, and where no hill
+  // hides the bridge or the ground its paths climb from the vista.
+  const range = Math.round(16 * density);
+  const crossing = findSite(0, 0, -3 - range, -3 + range, 1, (_, z) => {
     const { west, east } = banks(z);
     if (elevation(east, z + 1) <= 0 && elevation(east, z - 1) <= 0) return Infinity;
-    return east - west + bankApproach(elevation, west, east, z) + Math.abs(z + 3) * 0.22;
+    const view = viewOf(z);
+    let hidden = 0;
+    for (let x = west; x <= east; x++) hidden += 2 * Math.min(2, view.hidden(x, elevation(west, z), z));
+    for (let out = 1; out <= 16; out++)
+      for (const x of [west - out, east + out]) hidden += 0.5 * Math.min(2, view.hidden(x, elevation(x, z), z));
+    return east - west + bankApproach(elevation, west, east, z) + Math.abs(z + 3) * 0.1 + hidden;
   })!;
   const bridgeZ = crossing.z;
   const { west, east } = banks(bridgeZ);
@@ -67,6 +87,9 @@ export function buildWoods({ seed, model, density, designs = designsFor(seed) }:
   const land = landColumns(batch, { model, bounds });
   const plantTree = treePlanter(box, designs, seed);
   const clear = clearings();
+  const view = viewOf(bridgeZ);
+  // The paths near the bridge keep in view of the vista.
+  const nearBridge = (x: number, z: number) => Math.hypot(x - centreX, z - bridgeZ) < 24 * density;
   // Start on each bridge landing. Stay on the bank until the route has
   // climbed out of the channel, then turn towards the forest tracks.
   const signZ = elevation(east, bridgeZ + 1) > 0 ? bridgeZ + 1 : bridgeZ - 1;
@@ -92,7 +115,11 @@ export function buildWoods({ seed, model, density, designs = designsFor(seed) }:
       x = side * Math.min(radius, side * x + 12);
       const line = bridgeZ + side * (6 + 26 * relief(x, 51));
       const pass = findSite(x, x, z - 9, z + 9, 1, (px, pz) =>
-        side * (px - riverX(pz)) < 5 ? Infinity : elevation(px, pz) + 0.45 * Math.abs(pz - line),
+        side * (px - riverX(pz)) < 5
+          ? Infinity
+          : elevation(px, pz) +
+            0.45 * Math.abs(pz - line) +
+            (nearBridge(px, pz) ? 3 * Math.min(4, view.hidden(px, elevation(px, pz), pz)) : 0),
       );
       if (pass) z = pass.z;
       points.push([x, z]);
@@ -123,6 +150,16 @@ export function buildWoods({ seed, model, density, designs = designsFor(seed) }:
     clear.circle(p, 2);
   }
   const awayFromSigns = (x: number, z: number) => signs.every(p => Math.hypot(x - p.x, z - p.z) > 1);
+  // Feet wear the path a second voxel wide on the camera's side, cutting the
+  // ground there down to the tread so that it doesn't hide the path.
+  const wornHeight = (x: number, z: number) => {
+    const tread = trail.height(x, z);
+    if (tread !== undefined) return tread;
+    const beside = trail.height(x, z - 1) ?? trail.height(x - 1, z);
+    const h = elevation(x, z);
+    if (beside === undefined || h < 0 || h > beside + 1 || h < beside - 0.5) return undefined;
+    return awayFromSigns(x, z) ? Math.min(h, beside) : undefined;
+  };
   const waterDepth = (x: number, z: number) => -level(x, z);
   const swimmingDepth = (x: number, z: number) =>
     Math.abs(z - bridgeZ) < 1 || (model && !inside(x, z)) ? 0 : waterDepth(x, z);
@@ -154,6 +191,13 @@ export function buildWoods({ seed, model, density, designs = designsFor(seed) }:
   clear.add((x, z) => yard.near(x, z, 1.5));
   // Keep the bridge approaches open.
   clear.add((x, z) => Math.abs(z - bridgeZ) < 3 && x >= west - 2 && x <= east + 2);
+  // Thin the woods in front of the bridge and the paths near it. Where a hill
+  // hides the path, leave its trees.
+  for (let x = west; x <= east; x++) view.keepOpen(x, elevation(west, bridgeZ), bridgeZ);
+  for (const { x, z } of trail.cells()) {
+    const h = trail.height(x, z)!;
+    if (nearBridge(x, z) && !view.hidden(x, h, z)) view.keepOpen(x, h, z);
+  }
   // Seed stands along each bank independently, with gaps between seed sources.
   const groves: { x: number; z: number; radius: number }[] = [];
   for (const side of [-1, 1]) {
@@ -183,7 +227,7 @@ export function buildWoods({ seed, model, density, designs = designsFor(seed) }:
   for (let z = -radius; z <= radius; z++) {
     const nearbyGroves = groves.filter(grove => Math.abs(z - grove.z) < grove.radius);
     for (let x = -radius; x <= radius; x++) {
-      const pathHeight = trail.height(x, z);
+      const pathHeight = wornHeight(x, z);
       const h = pathHeight ?? elevation(x, z);
       const leafPatch = 2 * relief(x + 93, z - 71);
       if (!model || inside(x, z)) {
@@ -232,9 +276,11 @@ export function buildWoods({ seed, model, density, designs = designsFor(seed) }:
     const sapling = random() < 0.27;
     const pine = leafPatch < 0.45;
     if (model && (!inside(x - 1.25, z - 1.25) || !inside(x + 1.25, z + 1.25))) continue;
+    if (view.headroom(x, z) < (sapling ? 2 : 4)) continue;
     plantTree(x, elevation(x, z), z, pine ? "pine" : "broadleaf", sapling);
   }
-  for (const { x, z, shrub } of shrubs) plantTree(x, elevation(x, z), z, "shrub", false, shrub);
+  for (const { x, z, shrub } of shrubs)
+    if (view.headroom(x, z) >= 1.25) plantTree(x, elevation(x, z), z, "shrub", false, shrub);
 
   const deck = footbridge(box, west, east, bridgeZ, elevation);
 
