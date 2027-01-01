@@ -8,7 +8,7 @@
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <main class="wallpaper">
+    <main class="wallpaper" aria-busy="true">
       <header>
         <h1>Voxel Scenes</h1>
         <div class="scene-controls">
@@ -16,19 +16,21 @@
             <label for="scene">Scene</label>
             <div class="inputs">
               <select id="scene">
-                <option value="island">Lagoon island</option>
-                <option value="crescent">Crescent bay</option>
-                <option value="isles">Island chain</option>
+                <!-- Keep these in alphabetical order. -->
                 <option value="antarctic">Antarctic bay</option>
-                <option value="woods">Woodland stream</option>
-                <option value="millpond">Orchard millpond</option>
-                <option value="hillside">Hillside falls</option>
-                <option value="coast">Coast and valley</option>
-                <option value="cliff">Lighthouse cliffs</option>
                 <option value="christmas">Christmas cottage</option>
+                <option value="coast">Coast and valley</option>
+                <option value="crescent">Crescent bay</option>
                 <option value="desert">Desert oasis</option>
+                <option value="hillside">Hillside falls</option>
+                <option value="isles">Island chain</option>
+                <option value="island" selected>Lagoon island</option>
+                <option value="cliff">Lighthouse cliffs</option>
+                <option value="millpond">Orchard millpond</option>
+                <option value="woods">Woodland stream</option>
               </select>
               <button id="generate" aria-keyshortcuts="N" title="Generate a new scene (N)">New</button>
+              <button id="today" title="Return to today's scene" disabled>Today</button>
             </div>
           </div>
           <div class="field">
@@ -109,6 +111,7 @@
           <path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
         </svg>
       </button>
+      <div class="spinner"></div>
       <p id="status" role="status"></p>
     </main>
     <script type="module" src="/src/main.ts"></script>

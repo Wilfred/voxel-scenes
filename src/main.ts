@@ -20,6 +20,7 @@ import { scenes, type Framing, type Scene } from "./scenes";
 
 const canvas = document.querySelector("canvas")!;
 const status = document.querySelector<HTMLElement>("#status")!;
+const page = document.querySelector<HTMLElement>(".wallpaper")!;
 const toolbox = document.querySelector<HTMLElement>(".toolbox")!;
 const context = canvas.getContext("webgl2", { antialias: true });
 const params = new URLSearchParams(location.search);
@@ -57,7 +58,17 @@ function disposeLandscape({ generated, water, swell }: Landscape): void {
   swell.texture.dispose();
 }
 
+// Wait for the browser to paint pending changes to the page. Give up after a
+// moment, as a hidden page does not paint.
+function painted() {
+  return new Promise<void>(resolve => {
+    requestAnimationFrame(() => setTimeout(resolve));
+    setTimeout(resolve, 250);
+  });
+}
+
 if (!context) {
+  page.ariaBusy = "false";
   canvas.hidden = true;
   canvas.style.display = "none";
   document.querySelector<HTMLElement>(".scene-controls")!.hidden = true;
@@ -143,6 +154,7 @@ if (!context) {
   const season: Season =
     requestedSeason === "blossom" || requestedSeason === "harvest" ? requestedSeason : orchardSeason(today);
   const sceneSelect = document.querySelector<HTMLSelectElement>("#scene")!;
+  const todayButton = document.querySelector<HTMLButtonElement>("#today")!;
   const densityInput = document.querySelector<HTMLInputElement>("#density")!;
   const densityValue = document.querySelector<HTMLOutputElement>("#density-value")!;
   const texturesInput = document.querySelector<HTMLInputElement>("#textures")!;
@@ -607,7 +619,7 @@ if (!context) {
       : new THREE.Vector3(side * 0.5, 0, 0.5).unproject(camera).sub(camera.position);
     sunAzimuth = Math.atan2(toward.x, toward.z);
   }
-  function update() {
+  function renderLandscape() {
     clearRays?.();
     clearRays = undefined;
     if (landscape) disposeLandscape(landscape);
@@ -635,10 +647,31 @@ if (!context) {
     const receivers = new Set([generated.mesh.material, ...(generated.extras ?? []).flatMap(part => part.material)]);
     for (const material of receivers) sky.receiveCloudShadows(material);
     surface.phase.value = (seed % 997) / 53;
+    todayButton.disabled = seed === todaysSeed();
     canvas.setAttribute("aria-label", entry.description);
     // Scripts wait for this before capturing the canvas.
     canvas.dataset.seed = String(seed);
     preview();
+  }
+  // Show the spinner while working. The work blocks the page, so paint the
+  // spinner first.
+  let tasks = 0;
+  async function whileBusy(work: () => void | Promise<void>) {
+    tasks++;
+    page.ariaBusy = "true";
+    try {
+      await painted();
+      await work();
+    } finally {
+      tasks--;
+      page.ariaBusy = String(tasks > 0);
+    }
+  }
+  // Changes made before generation starts share one render.
+  let updating: Promise<void> | undefined;
+  function update() {
+    updating ??= whileBusy(renderLandscape).finally(() => (updating = undefined));
+    return updating;
   }
 
   // Fit the canvas to the chosen size and the way the screen is held.
@@ -689,9 +722,21 @@ if (!context) {
     showsToday = false;
     update();
   }
+  function showToday() {
+    seed = todaysSeed();
+    showsToday = true;
+    update();
+  }
   document.querySelector<HTMLButtonElement>("#generate")!.onclick = regenerate;
-  document.querySelector<HTMLButtonElement>("#save")!.onclick = () => {
-    if (density !== terrainDensity(densityInput.valueAsNumber)) update();
+  todayButton.onclick = showToday;
+  let statusTimer = 0;
+  function showStatus(message: string) {
+    clearTimeout(statusTimer);
+    status.textContent = message;
+    statusTimer = window.setTimeout(() => (status.textContent = ""), 4000);
+  }
+  async function savePng() {
+    if (updating || density !== terrainDensity(densityInput.valueAsNumber)) await update();
     const light = daylight[lightSlider.valueAsNumber].key;
     const variant = `-${framing.value}-${densityInput.value}x-${light}${texturesInput.checked ? "-textured" : ""}`;
     const zoomSuffix = zoomValue.value === "100%" ? "" : `-zoom${parseInt(zoomValue.value, 10)}`;
@@ -699,18 +744,23 @@ if (!context) {
     const { width, height } = exportSize();
     renderer.setSize(width, height, false);
     render();
-    canvas.toBlob(blob => {
-      if (!blob) {
-        status.textContent = "The browser could not export this image.";
-        return;
-      }
-      const link = document.createElement("a");
-      link.download = filename;
-      link.href = URL.createObjectURL(blob);
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 60000);
-    }, "image/png");
+    const exported = new Promise<Blob | null>(resolve => canvas.toBlob(resolve, "image/png"));
     preview();
+    const blob = await exported;
+    if (!blob) {
+      showStatus("The browser could not export this image.");
+      return;
+    }
+    const link = document.createElement("a");
+    link.download = filename;
+    link.href = URL.createObjectURL(blob);
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+    showStatus("Saved PNG");
+  }
+  let saving: Promise<void> | undefined;
+  document.querySelector<HTMLButtonElement>("#save")!.onclick = () => {
+    saving ??= whileBusy(savePng).finally(() => (saving = undefined));
   };
   for (const [select, key] of [
     [sceneSelect, "scene"],
@@ -729,7 +779,7 @@ if (!context) {
   if (requestedDensity >= Number(densityInput.min) && requestedDensity <= Number(densityInput.max))
     densityInput.value = String(requestedDensity);
   texturesInput.checked = showTextures.value = params.get("textures") === "on";
-  update();
+  await update();
   // Restore a turned, zoomed or panned view from the URL.
   function number(key: string) {
     const value = Number(params.get(key) ?? NaN);

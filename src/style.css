@@ -239,8 +239,47 @@ header a,
 }
 .wallpaper #status {
   position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
   margin: 0;
   padding-inline: 1rem;
+}
+/* Animate only transform and opacity, which keep moving while generation
+   blocks the page. Quick renders finish before the spinner appears. */
+.spinner {
+  position: absolute;
+  z-index: 1;
+  top: calc(50% - 2rem);
+  left: calc(50% - 2rem);
+  width: 4rem;
+  height: 4rem;
+  border-radius: 50%;
+  background: rgb(249 249 240 / 94%);
+  box-shadow: 0 2px 12px #142c272a;
+  pointer-events: none;
+  animation: appear 0.15s 0.2s both;
+}
+.spinner::before {
+  content: "";
+  position: absolute;
+  inset: 0.9rem;
+  border: 0.25rem solid #294e4033;
+  border-top-color: #294e40;
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+.wallpaper:not([aria-busy="true"]) .spinner {
+  display: none;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
 }
 
 /* Both panels share one layout: labelled fields in a wrapping row, with
@@ -387,6 +426,10 @@ body.quiet .wallpaper > canvas {
   .field,
   .actions {
     flex-basis: 100%;
+  }
+  .scene-controls,
+  .field {
+    min-width: 0;
   }
   .field > :first-child {
     flex: 0 0 4.75rem;
