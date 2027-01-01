@@ -24,10 +24,10 @@ export function windmill(box: Box) {
   // A stone hood over the door.
   block(-2, 4, 5.5, 4, 0.5, 0.5, p.stone);
   // A boat-shaped cap of tile.
-  block(-4.5, 28, -4, 9, 1, 8, p.terracotta);
-  block(-3.5, 29, -4.5, 7, 1, 9, p.terracotta);
-  block(-2.5, 30, -4, 5, 1, 8, p.terracotta);
-  block(-1.5, 31, -3, 3, 1, 6, p.terracotta);
+  block(-4.5, 28, -4, 9, 1, 8, p.terracotta, "tiles");
+  block(-3.5, 29, -4.5, 7, 1, 9, p.terracotta, "tiles");
+  block(-2.5, 30, -4, 5, 1, 8, p.terracotta, "tiles");
+  block(-1.5, 31, -3, 3, 1, 6, p.terracotta, "tiles");
   // The windshaft carries the hub out in front of the cap.
   block(-1, hub - 1, 4.5, 2, 2, 2, p.wood);
 }

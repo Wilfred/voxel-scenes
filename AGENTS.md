@@ -106,6 +106,8 @@ same game.
   shrinks. Asset colours can be added more freely, raising their cap when
   a model needs one. Name main families for what they colour.
 - Give a colour its texture in `src/textures.ts`, which every `VoxelMesh` applies.
+  Where a colour has several uses, such as tan for paths and thatch, pass the
+  texture's name to `box` instead.
 - Draw per-cell variation that should not disturb the rest of a landscape,
   such as foam, from a positional hash rather than the seeded sequence.
 

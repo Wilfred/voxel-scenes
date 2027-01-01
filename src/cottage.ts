@@ -165,7 +165,7 @@ export function buildCottage(box: Box, design: number) {
   const extraEaveDepth = covering === thatch ? 1 : 0;
   for (const wing of house.wings) {
     const { x, z, walls, tiers } = wing;
-    block(x[0], -3, z[0], x[1] - x[0], 3, z[1] - z[0], stone);
+    block(x[0], -3, z[0], x[1] - x[0], 3, z[1] - z[0], stone, "masonry");
     range(block, x, z, walls, wing.front, wing.east ?? [], walling);
     const roofX0 = x[0] - 1,
       roofX1 = wing.joinRight ? x[1] - 1 : x[1] + 1;
@@ -191,7 +191,7 @@ export function buildCottage(box: Box, design: number) {
   }
   const main = house.wings[0];
   const ridgeTop = main.walls + extraEaveDepth + main.tiers;
-  for (const [x, z] of house.chimneys) block(x, ridgeTop, z, 2, 2, 2, stone);
+  for (const [x, z] of house.chimneys) block(x, ridgeTop, z, 2, 2, 2, stone, "masonry");
   const [x, z] = house.chimneys[0];
   return new Vector3((x + 1) * quarterVoxel, (ridgeTop + 2) * quarterVoxel, (z + 1) * quarterVoxel);
 }

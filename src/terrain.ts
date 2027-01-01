@@ -97,6 +97,9 @@ export function groundColumns({ box, terrainLayer }: ReturnType<typeof voxelBatc
   const rock = terrainLayer(),
     soil = terrainLayer(),
     surface = terrainLayer();
+  // Tan ground is a path.
+  const cover = (x: number, y: number, z: number, height: number, color: number) =>
+    surface(x, y, z, size, height, size, color, 0, color === palette.tan ? "path" : undefined);
   return {
     // A half-voxel surface block over soil, which itself lies over bedrock
     // wherever the rock rises above the floor. The rock rises in whole
@@ -106,11 +109,11 @@ export function groundColumns({ box, terrainLayer }: ReturnType<typeof voxelBatc
         boundary = Math.max(floor, Math.min(top, Math.round(2 * bedrock) / 2));
       if (boundary > floor) rock(x, (boundary + floor) / 2, z, size, boundary - floor, size, palette.stone);
       if (top > boundary) soil(x, (boundary + top) / 2, z, size, top - boundary, size, palette.soil);
-      surface(x, h - 0.25, z, size, 0.5, size, color);
+      cover(x, h - 0.25, z, 0.5, color);
     },
     // A column of one colour from the floor to the surface.
     solid(x: number, z: number, h: number, color: number) {
-      surface(x, (h + floor) / 2, z, size, h - floor, size, color);
+      cover(x, (h + floor) / 2, z, h - floor, color);
     },
     // The water over a cell's bed, where a model's edge cuts through it.
     cutWater(x: number, z: number, bed: number, level: number) {

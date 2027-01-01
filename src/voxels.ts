@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { surfaceGeometries } from "./surface";
-import { textureBlocks } from "./textures";
+import { textureBlocks, textureLayer, type TextureName } from "./textures";
 
 export type Box = (
   x: number,
@@ -11,20 +11,22 @@ export type Box = (
   depth: number,
   color: number,
   yaw?: number,
+  // The texture, where the colour alone does not settle it.
+  texture?: TextureName,
 ) => void;
 
 // Place a model at a point, turned by `turn` quarter turns (or one for true).
 // Each quarter turn takes the model's +x facing to -z.
 export function at(box: Box, x: number, y: number, z: number, turn: boolean | number = false): Box {
   const quarter = turn === true ? 1 : turn === false ? 0 : ((turn % 4) + 4) % 4;
-  return (a, b, c, w, h, d, color, yaw = 0) => {
+  return (a, b, c, w, h, d, color, yaw = 0, texture) => {
     const [px, pz] = [
       [a, c],
       [c, -a],
       [-a, -c],
       [-c, a],
     ][quarter];
-    box(x + px, y + b, z + pz, w, h, d, color, yaw + (quarter * Math.PI) / 2);
+    box(x + px, y + b, z + pz, w, h, d, color, yaw + (quarter * Math.PI) / 2, texture);
   };
 }
 
@@ -33,7 +35,8 @@ export function at(box: Box, x: number, y: number, z: number, turn: boolean | nu
 export function turned(box: Box, x: number, y: number, z: number, heading: number): Box {
   const cos = Math.cos(heading),
     sin = Math.sin(heading);
-  return (a, b, c, w, h, d, color) => box(x + a * cos + c * sin, y + b, z + c * cos - a * sin, w, h, d, color, heading);
+  return (a, b, c, w, h, d, color, _, texture) =>
+    box(x + a * cos + c * sin, y + b, z + c * cos - a * sin, w, h, d, color, heading, texture);
 }
 
 // Place a model whose front faces +z so that it faces along an axis-aligned
@@ -42,7 +45,7 @@ export function turned(box: Box, x: number, y: number, z: number, heading: numbe
 export function facing(box: Box, x: number, y: number, z: number, forwardX: number, forwardZ: number): Box {
   const sideX = forwardZ,
     sideZ = -forwardX;
-  return (a, b, c, w, h, d, color) =>
+  return (a, b, c, w, h, d, color, _, texture) =>
     box(
       x + (a * sideX + c * forwardX),
       y + b,
@@ -51,6 +54,8 @@ export function facing(box: Box, x: number, y: number, z: number, forwardX: numb
       h,
       forwardX ? w : d,
       color,
+      0,
+      texture,
     );
 }
 
@@ -72,7 +77,7 @@ export function lattice(box: Box, size: number) {
 // The visible surface of a list of blocks, drawn in one or more parts, the
 // first of which is the mesh itself. Disposing its geometry disposes them all.
 export class VoxelMesh extends THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial> {
-  // The blocks as drawn, eight numbers each (see surface.ts).
+  // The blocks as drawn, nine numbers each (see surface.ts).
   readonly blocks: readonly number[];
   constructor(blocks: readonly number[], overlap?: number) {
     const [first, ...rest] = surfaceGeometries(blocks, overlap);
@@ -92,15 +97,16 @@ export class VoxelMesh extends THREE.Mesh<THREE.BufferGeometry, THREE.MeshLamber
 }
 
 export function voxelBatch() {
-  // Store eight numbers per box; build the surface only once.
+  // Store nine numbers per box; build the surface only once.
   const blocks: number[] = [];
-  const box: Box = (x, y, z, w, h, d, color, yaw = 0) => {
-    blocks.push(x, y, z, w, h, d, color, yaw);
+  const box: Box = (x, y, z, w, h, d, color, yaw = 0, texture) => {
+    blocks.push(x, y, z, w, h, d, color, yaw, textureLayer(color, w, h, d, texture));
   };
   // A contiguous run of identical columns has the same silhouette and shading.
+  // Each colour keeps one texture within a layer.
   function terrainLayer(): Box {
     let last = -1;
-    return (x, y, z, w, h, d, color) => {
+    return (x, y, z, w, h, d, color, _, texture) => {
       if (
         last >= 0 &&
         blocks[last + 1] === y &&
@@ -114,7 +120,7 @@ export function voxelBatch() {
         blocks[last + 3] += w;
       } else {
         last = blocks.length;
-        box(x, y, z, w, h, d, color);
+        box(x, y, z, w, h, d, color, 0, texture);
       }
     };
   }

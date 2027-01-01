@@ -1,27 +1,33 @@
 import * as THREE from "three";
-import { assetColours, palette } from "./palette";
+import { palette } from "./palette";
 import { seededRandom } from "./random";
+import { quarterVoxel } from "./scale";
 
-// Textures shade the commonest blocks in small squares, an eighth of a voxel
-// across. Each varies a colour's brightness around its own value, so it keeps
-// the palette and fades to the flat colour in the distance.
-const texelsPerVoxel = 8;
-// Each texture repeats after this many texels.
-const size = 128;
+// Every block of a material shows the same texture, a square of 16 texels to
+// the voxel, repeated on every face. A texture varies a colour's brightness
+// around its own value, so it keeps the palette and fades to the flat colour in
+// the distance.
+const size = 16;
 
 type Random = () => number;
 // The brightness of a texel, relative to the others in its texture.
 type Pattern = (x: number, y: number) => number;
 
-// Random values in [-1, 1) for patches of w × h texels, with each row of
-// patches shifted along so their ends don't line up.
+// Patches of w × h texels, each in one of five even steps from -1 to 1.
 function patches(random: Random, w: number, h: number): Pattern {
   const columns = size / w;
-  const values = Array.from({ length: columns * (size / h) }, () => 2 * random() - 1);
-  const shifts = Array.from({ length: size / h }, () => Math.floor(random() * w));
+  const values = Array.from({ length: columns * (size / h) }, () => Math.floor(5 * random()) / 2 - 1);
+  return (x, y) => values[Math.floor(y / h) * columns + Math.floor(x / w)];
+}
+
+// Courses of pieces w × h texels, each course shifted half a piece from the
+// one below. Every piece has a shade of its own and a dark joint along its left
+// and lower edges.
+function courses(random: Random, w: number, h: number, shade: number, joint: number): Pattern {
+  const pieces = patches(random, w, h);
   return (x, y) => {
-    const row = Math.floor(y / h);
-    return values[row * columns + (Math.floor((x + shifts[row]) / w) % columns)];
+    const along = (x + (Math.floor(y / h) % 2) * (w / 2)) % size;
+    return along % w === 0 || y % h === 0 ? -joint : shade * pieces(along, y);
   };
 }
 
@@ -33,47 +39,63 @@ const flecks =
     return Math.abs(value) > 1 - share ? Math.sign(value) : 0;
   };
 
-const turned =
-  (pattern: Pattern): Pattern =>
-  (x, y) =>
-    pattern(y, x);
-
 function mix(...parts: [number, Pattern][]): Pattern {
   return (x, y) => parts.reduce((sum, [strength, pattern]) => sum + strength * pattern(x, y), 0);
 }
 
-const textures: { colours: readonly number[]; pattern: (random: Random) => Pattern }[] = [
-  // Tufts, with scattered blades standing up on the sides of a block.
-  {
+type Texture = {
+  colours?: readonly number[];
+  // Whether its courses follow the slope of a roof.
+  roof?: boolean;
+  pattern: (random: Random) => Pattern;
+};
+
+// Blocks take a texture by their colour, or by name where a colour has several
+// uses: tan is both the earth of a path and thatch.
+const textures = {
+  // Short blades.
+  grass: {
     colours: palette.grass,
-    pattern: r =>
-      mix([0.1, patches(r, 4, 4)], [0.085, patches(r, 1, 1)], [0.17, flecks(turned(patches(r, 2, 1)), 0.12)]),
+    pattern: r => mix([0.09, patches(r, 1, 1)], [0.05, patches(r, 1, 2)]),
   },
-  // Faint wind ripples and a few coarse grains.
-  {
-    colours: [palette.sand],
-    pattern: r => mix([0.051, patches(r, 8, 1)], [0.034, patches(r, 1, 1)], [0.1, flecks(patches(r, 1, 1), 0.05)]),
-  },
-  // Beds of stone, broken into uneven pieces.
-  {
+  // Fine, even grains.
+  sand: { colours: [palette.sand], pattern: r => mix([0.05, patches(r, 1, 1)]) },
+  // Short level streaks.
+  rock: {
     colours: [palette.stone, palette.darkStone, palette.paleStone],
-    pattern: r => mix([0.15, patches(r, 4, 2)], [0.1, patches(r, 8, 1)], [0.068, patches(r, 1, 1)]),
+    pattern: r => mix([0.07, patches(r, 4, 1)], [0.05, patches(r, 2, 1)]),
   },
-  // Snow, almost smooth.
-  {
-    colours: [palette.white, assetColours.snow],
-    pattern: r => mix([0.031, patches(r, 4, 2)], [0.02, patches(r, 1, 1)]),
-  },
-];
+  // Trodden earth, scattered with pebbles.
+  path: { pattern: r => mix([0.07, patches(r, 1, 1)], [0.14, flecks(patches(r, 2, 2), 0.3)]) },
+  // Squared stones in mortar.
+  masonry: { pattern: r => mix([1, courses(r, 8, 4, 0.07, 0.17)], [0.03, patches(r, 1, 1)]) },
+  // Level boards, with the grain running along them.
+  boards: { pattern: r => mix([1, courses(r, 16, 4, 0.05, 0.2)], [0.05, patches(r, 4, 1)]) },
+  // Limewash and render, slightly uneven.
+  plaster: { colours: [palette.adobe], pattern: r => mix([0.025, patches(r, 2, 2)], [0.02, patches(r, 1, 1)]) },
+  // Clay tiles, one to each block of the roof.
+  tiles: { roof: true, pattern: r => courses(r, 4, 4, 0.1, 0.3) },
+  // Slates, wider than they are deep.
+  slates: { roof: true, pattern: r => courses(r, 8, 4, 0.12, 0.3) },
+  // Bundles of straw running down the roof.
+  thatch: { roof: true, pattern: r => mix([0.11, patches(r, 1, 4)], [0.06, patches(r, 1, 1)]) },
+} satisfies Record<string, Texture>;
+export type TextureName = keyof typeof textures;
 
 // Layer 0 is plain, for every other colour.
-const layers = new Map(textures.flatMap(({ colours }, i) => colours.map(colour => [colour, i + 1] as const)));
+const entries: [string, Texture][] = Object.entries(textures);
+const named = new Map(entries.map(([name], i) => [name, i + 1]));
+const coloured = new Map(entries.flatMap(([, { colours = [] }], i) => colours.map(colour => [colour, i + 1] as const)));
 
-// The texture layer for a block. Blocks thinner than two texels, such as the
+// The layers whose courses follow the slope of a roof.
+export const roofLayers = new Set(entries.flatMap(([, { roof }], i) => (roof ? [i + 1] : [])));
+
+// The texture layer for a block. Blocks thinner than a quarter of a voxel, such as the
 // parts of animals and small props, stay plain.
-export function textureLayer(colour: number, width: number, height: number, depth: number) {
+export function textureLayer(colour: number, width: number, height: number, depth: number, name?: TextureName) {
   const [, middle] = [width, height, depth].sort((a, b) => a - b);
-  return middle * texelsPerVoxel < 2 ? 0 : (layers.get(colour) ?? 0);
+  if (middle < quarterVoxel) return 0;
+  return (name ? named.get(name) : coloured.get(colour)) ?? 0;
 }
 
 // The brightness that leaves a colour unchanged.
@@ -83,8 +105,8 @@ let shared: THREE.DataArrayTexture | undefined;
 function textureArray() {
   if (shared) return shared;
   const area = size * size;
-  const data = new Uint8Array(area * (textures.length + 1)).fill(plain);
-  textures.forEach(({ pattern }, i) => {
+  const data = new Uint8Array(area * (entries.length + 1)).fill(plain);
+  entries.forEach(([, { pattern }], i) => {
     const shade = pattern(seededRandom(i + 1));
     const values = Array.from({ length: area }, (_, at) => shade(at % size, Math.floor(at / size)));
     const mean = values.reduce((sum, value) => sum + value, 0) / area;
@@ -93,7 +115,7 @@ function textureArray() {
       area * (i + 1),
     );
   });
-  shared = new THREE.DataArrayTexture(data, size, size, textures.length + 1);
+  shared = new THREE.DataArrayTexture(data, size, size, entries.length + 1);
   shared.format = THREE.RedFormat;
   shared.wrapS = shared.wrapT = THREE.RepeatWrapping;
   shared.magFilter = THREE.LinearFilter;
@@ -126,7 +148,7 @@ export function textureBlocks(material: THREE.Material) {
         `#include <color_fragment>
         if (showTextures) {
           // Keep texels square and crisp, blending across one pixel at their edges.
-          vec2 texel = texturePos.xy * ${texelsPerVoxel.toFixed(1)};
+          vec2 texel = texturePos.xy * ${size.toFixed(1)};
           vec2 texelEdge = floor(texel + 0.5);
           vec2 crisp = texelEdge + clamp((texel - texelEdge) / max(fwidth(texel), 0.0001), -0.5, 0.5);
           float shade = textureGrad(blockTextures, vec3(crisp / ${size.toFixed(1)}, floor(texturePos.z + 0.5)),

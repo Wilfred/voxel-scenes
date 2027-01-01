@@ -223,8 +223,8 @@ export function appleTree(box: Box, blossom = false) {
 }
 export const mill: Model = box => {
   const block = quarterBlocks(box);
-  block(-8, -4, -5, 16, 4, 10, p.stone);
-  block(-8, 0, -5, 16, 8, 9, p.beige);
+  block(-8, -4, -5, 16, 4, 10, p.stone, "masonry");
+  block(-8, 0, -5, 16, 8, 9, p.beige, "plaster");
   // A wide door and a window over a stone footing, and a sack door under
   // the eaves above the door, with the hoist beam that lifts sacks to it.
   const front = [

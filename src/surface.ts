@@ -1,8 +1,9 @@
 import * as THREE from "three";
-import { textureLayer } from "./textures";
+import { roofLayers } from "./textures";
 
-// Blocks are packed as eight numbers each: centre, size, colour and yaw.
-export const blockStride = 8;
+// Blocks are packed as nine numbers each: centre, size, colour, yaw and
+// texture layer.
+export const blockStride = 9;
 
 // The upright box around a block, wherever it is turned.
 export function blockBounds(blocks: ArrayLike<number>, at: number, bounds: THREE.Box3) {
@@ -195,10 +196,12 @@ export function surfaceGeometries(blocks: ArrayLike<number>, overlap = landscape
     normal[axis] = 127 * outward;
     let tint = tints.get(hex);
     if (!tint) tints.set(hex, (tint = new THREE.Color(hex)));
-    const layer = textureLayer(hex, blocks[at + 3], blocks[at + 4], blocks[at + 5]);
-    // Lay textures level across the sides of a block.
-    const across = axis === 0 ? 2 : 0,
-      up = axis === 1 ? 2 : 1;
+    const layer = blocks[at + 8];
+    // Lay textures level across the sides of a block. On the steps of a roof,
+    // whose tops are long strips, lay the courses along the step.
+    const sideways = axis === 1 && roofLayers.has(layer) && u1 - u0 > v1 - v0;
+    const across = axis === 0 || sideways ? 2 : 0,
+      up = axis !== 1 ? 1 : sideways ? 0 : 2;
     let vertex = 4 * quads++;
     // Anticlockwise seen from outside.
     for (const [s, t] of side ? anticlockwise : clockwise) {

@@ -417,7 +417,7 @@ export function buildIsland(
       if (turfOnSand) {
         const cover = path ? palette.tan : grassShade(h / 8 + 0.25 * relief(x - 29, z + 47));
         columns.solid(x, z, top - halfVoxel, palette.sand);
-        overSand(x, top - halfVoxel / 2, z, halfVoxel, halfVoxel, halfVoxel, cover);
+        overSand(x, top - halfVoxel / 2, z, halfVoxel, halfVoxel, halfVoxel, cover, 0, path ? "path" : undefined);
       } else if (h >= 1) {
         columns.layered(
           x,

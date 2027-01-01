@@ -55,10 +55,12 @@ the sky distinct values so their broad shapes read clearly across the wallpaper.
   separate the faces of a block. Reserve an asset colour for a distinctive
   feature that the main palette cannot express.
 - Draw blocks in flat colour by default. The Textures option marks grass, sand,
-  stone and snow with square texels of 0.125 voxels. Vary only the brightness of
-  the block's own colour, so the texture shows up close and fades to that colour
-  in the distance. Keep sand and snow the quietest. Leave trees, soil, wood and
-  small props plain.
+  stone, paths, and the walls and roofs of buildings. Give each material one
+  texture, a square of 16 texels to the voxel that repeats on every block, as in
+  Minecraft. Vary only the brightness of the block's own colour, so the texture
+  shows up close and fades to that colour in the distance. Draw roof tiles and
+  slates one by one, with dark joints. Keep sand and plaster the quietest. Leave
+  snow, trees, soil and small props plain.
 - Use one grass hue across the scenes. Step its value with height, cooler and
   darker in hollows and warmer on crests, so relief reads before shadows do.
 - Keep conifers darker and bluer than broadleaves, so stands read apart, and

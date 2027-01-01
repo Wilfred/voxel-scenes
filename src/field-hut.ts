@@ -15,7 +15,9 @@ export function fieldHut(box: Box, wall: number = palette.red) {
   for (const x of [-6, -0.5, 5]) for (const z of [-4, 3, 5]) block(x, -2, z, 1, 3, 1, wood);
   const floor = 1;
   block(-6, floor, -4, 12, 1, 10, wood);
-  const raise: typeof block = (x, y, z, w, h, d, c) => block(x, y + floor + 1, z, w, h, d, c);
+  // The walls are boarded, whatever their paint.
+  const raise: typeof block = (x, y, z, w, h, d, c, t) =>
+    block(x, y + floor + 1, z, w, h, d, c, c === wall ? "boards" : t);
   range(
     raise,
     [-6, 6],
