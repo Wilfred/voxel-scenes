@@ -4,6 +4,7 @@ import { quarterVoxel } from "./scale";
 import { findSite, footprintRange, type Field, type Search } from "./sites";
 import { cow, horse, sheep, villageYard } from "./village";
 import { seededRandom } from "./random";
+import { herdHeadings } from "./wildlife";
 import type { Box } from "./voxels";
 
 // Each post is shared by the bays that meet there. Step the rails at a post
@@ -99,11 +100,11 @@ function stockedField(
   function graze(target: Box) {
     const herd = villageYard(target, () => floor, inside);
     const random = seededRandom(seed);
+    const heading = herdHeadings(random);
     let placed = 0;
     for (let i = 0; i < stock.count; i++) {
       const dx = (i - (stock.count - 1) / 2) * Math.min(1.5, (2 * half) / stock.count);
-      const turn = stock.draw === sheep ? Math.floor(random() * 4) : random() < 0.5;
-      if (herd.place(stock.draw, centre.x + dx, centre.z + (i % 2), stock.radius, turn, { random })) placed++;
+      if (herd.graze(stock.draw, centre.x + dx, centre.z + (i % 2), stock.radius, heading(), { random })) placed++;
     }
     return placed;
   }

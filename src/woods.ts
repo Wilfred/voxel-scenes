@@ -177,7 +177,13 @@ export function buildWoods({ seed, model, density, designs = designsFor(seed) }:
         : 0,
     wildlife,
   );
-  if (haunt) yard.place(deer, haunt.x, haunt.z, 0.7, true, { random: wildlife, habitat: groveEdge });
+  if (haunt) {
+    // The deer looks out from the nearest grove.
+    const fromEdge = (g: (typeof groves)[number]) => Math.abs(Math.hypot(haunt.x - g.x, haunt.z - g.z) - g.radius);
+    const grove = groves.reduce((a, b) => (fromEdge(b) < fromEdge(a) ? b : a));
+    const outward = Math.atan2(grove.z - haunt.z, haunt.x - grove.x);
+    yard.graze(deer, haunt.x, haunt.z, 0.7, outward, { random: wildlife, habitat: groveEdge });
+  }
   const candidates: { x: number; z: number; leafPatch: number }[] = [];
   const shrubs: { x: number; z: number; shrub: number }[] = [];
   for (let z = -radius; z <= radius; z++) {

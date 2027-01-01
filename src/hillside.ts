@@ -10,7 +10,7 @@ import { outbuildingsFor, placeOutbuildings } from "./outbuildings";
 import { grassShade, palette } from "./palette";
 import { seededRandom, wildlifeRandom } from "./random";
 import { levelGround } from "./sites";
-import { ducksOnWater, gatheringSite } from "./wildlife";
+import { ducksOnWater, gatheringSite, herdHeadings } from "./wildlife";
 import { weatheredLand } from "./erosion";
 import { cachedLattice, eachCell, insideBounds, landColumns, nearestCell, sceneExtent, terrainField } from "./terrain";
 import { gableFirewood } from "./trail-details";
@@ -169,8 +169,9 @@ export function buildHillside({ seed, model, density, designs = designsFor(seed)
   if (pasture) {
     // Graze together on the cottage bank, away from bare rock and
     // the water’s edge.
+    const heading = herdHeadings(grazing);
     for (let i = 0; i < 6; i++)
-      yard.place(sheep, pasture.x, pasture.z, 0.6, Math.floor(4 * grazing()), { random: grazing, habitat, spread: 4 });
+      yard.graze(sheep, pasture.x, pasture.z, 0.6, heading(), { random: grazing, habitat, spread: 4 });
   }
   const poolDepth = (x: number, z: number) => {
     const cx = Math.round(x),

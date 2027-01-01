@@ -123,8 +123,9 @@ same game.
 
 - Keep wildlife sampling on its own seeded random stream. Filter unsuitable
   footprints first, then use `weightedSite` in `src/sites.ts` for habitat
-  preferences. Use the nearest valid site when a fixed prop needs to serve a
-  particular door, path or landing.
+  preferences. Stand animals with `graze` in `src/village.ts`, which turns each
+  one clear of its neighbours and fences. Use the nearest valid site when a
+  fixed prop needs to serve a particular door, path or landing.
 - Keep lighting independent of landscape generation. Set the sun, cloud colours
   and water response together. Compare the same scene URL in Vista and
   Rectangular model, rotate the camera, and check the lighting in the saved PNG.

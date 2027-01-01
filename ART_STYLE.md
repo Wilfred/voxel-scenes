@@ -109,7 +109,8 @@ over land, where they show white against the trees. Penguins stand in a
 loose colony on level snow by the water or out on the sea ice, most turned
 toward the viewer so their white fronts show. Ducks swim out on open
 water, clear of the bank, and deer graze where woodland opens out. Sheep and
-cattle graze in fields beside a track. Moor a
+cattle graze in fields beside a track, each turned its own way but
+drifting roughly together, with room between them and the fence. Moor a
 rowing boat by its bow to a pier, since a lone boat elsewhere looks adrift, and
 sail a dinghy out to sea, clear of the landing. Spread these details across the scene
 rather than gathering them by the cottage. Make suitable sites more likely

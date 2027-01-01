@@ -33,6 +33,17 @@ export function gatheringSite(
   );
 }
 
+// Headings for a herd: the first animal faces any way, and the rest stand
+// within a quarter turn of it, as grazing animals drift along together.
+export function herdHeadings(random: () => number) {
+  let lead: number | undefined;
+  return () => {
+    const draw = random();
+    if (lead === undefined) return (lead = draw * 2 * Math.PI);
+    return lead + (draw - 0.5) * Math.PI;
+  };
+}
+
 // Float `groups` of ducks on open water, each group gathering well apart
 // from the others.
 export function ducksOnWater(

@@ -482,12 +482,10 @@ export function buildCoast({
   const haunt = weightedSite(-radiusX + 4, radiusX - 4, -radiusZ + 4, radiusZ - 4, 1, thicket, wildlife);
   if (haunt) {
     // It faces out of the trees, down the slope of the woodland cover, as
-    // if watching the open ground. Quarter turns face +x, -z, -x and +z.
+    // if watching the open ground.
     const outX = cover(haunt.x - 2, haunt.z) - cover(haunt.x + 2, haunt.z),
       outZ = cover(haunt.x, haunt.z - 2) - cover(haunt.x, haunt.z + 2);
-    const facings = [outX, -outZ, -outX, outZ];
-    const turn = facings.indexOf(Math.max(...facings));
-    yard.place(deer, haunt.x, haunt.z, 0.7, turn, { random: wildlife, habitat: thicket });
+    yard.graze(deer, haunt.x, haunt.z, 0.7, Math.atan2(-outZ, outX), { random: wildlife, habitat: thicket });
   }
 
   // The millpond's surface and the face of the weir sit over the water

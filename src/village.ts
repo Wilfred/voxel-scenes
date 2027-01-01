@@ -2,8 +2,10 @@ import * as THREE from "three";
 import { quarterVoxel } from "./scale";
 import { elevation, quarterBlocks, pitchedRoof } from "./building";
 import { assetColours as a, palette as p } from "./palette";
+import type { Cell } from "./cells";
 import { weightedSite, findSite, type Field } from "./sites";
-import { at, lattice, type Box } from "./voxels";
+import { blocksExtent } from "./surface";
+import { at, lattice, turned, voxelBatch, type Box } from "./voxels";
 
 type Model = (box: Box, glow?: Box) => void;
 
@@ -270,52 +272,85 @@ export const animals = [
   { name: "Bay horse", draw: horse },
 ];
 
+// The room an animal likes between itself and its neighbours, in voxels.
+const elbowRoom = 0.5;
+
 // Reserve a dry, level footprint near the activity the prop belongs to.
 export function villageYard(box: Box, elevation: Field, free: (x: number, z: number) => boolean, glow = box) {
   const occupied: { x: number; z: number; radius: number }[] = [];
+  // Points along the back of each animal, from tail to nose.
+  const spines: Cell[][] = [];
   const near = (x: number, z: number, margin = 0) =>
     occupied.some(p => Math.hypot(x - p.x, z - p.z) < p.radius + margin);
-  function place(
-    draw: Model,
-    tx: number,
-    tz: number,
-    radius: number,
-    turn: boolean | number = false,
-    // Wildlife ranges `spread` cells from its target, five by default.
-    wildlife?: { random: () => number; habitat?: Field; spread?: number },
-  ) {
-    function eligible(x: number, z: number) {
-      if (near(x, z, radius)) return false;
-      const h = elevation(x, z);
-      // A sheep fits within one terrain cell. Leave room between fleeces
-      // without requiring the eight neighbouring cells to be level too.
-      if (draw === sheep) return h > 0 && free(x, z);
-      for (const dx of [-radius, 0, radius])
-        for (const dz of [-radius, 0, radius])
-          if (h <= 0 || !free(x + dx, z + dz) || elevation(x + dx, z + dz) !== h) return false;
-      return true;
-    }
+  function eligible(draw: Model, x: number, z: number, radius: number) {
+    if (near(x, z, radius)) return false;
+    const h = elevation(x, z);
+    // A sheep fits within one terrain cell. Leave room between fleeces
+    // without requiring the eight neighbouring cells to be level too.
+    if (draw === sheep) return h > 0 && free(x, z);
+    for (const dx of [-radius, 0, radius])
+      for (const dz of [-radius, 0, radius])
+        if (h <= 0 || !free(x + dx, z + dz) || elevation(x + dx, z + dz) !== h) return false;
+    return true;
+  }
+  function place(draw: Model, tx: number, tz: number, radius: number, turn: boolean | number = false) {
     const x = Math.round(tx),
       z = Math.round(tz);
-    const site = wildlife
-      ? weightedSite(
-          x - (wildlife.spread ?? 5),
-          x + (wildlife.spread ?? 5),
-          z - (wildlife.spread ?? 5),
-          z + (wildlife.spread ?? 5),
-          1,
-          (cx, cz) =>
-            eligible(cx, cz) ? (wildlife.habitat?.(cx, cz) ?? 1) / (1 + ((cx - tx) ** 2 + (cz - tz) ** 2) / 6) : 0,
-          wildlife.random,
-        )
-      : findSite(x - 3, x + 3, z - 3, z + 3, 1, (cx, cz) =>
-          eligible(cx, cz) ? Math.hypot(cx - tx, cz - tz) : Infinity,
-        );
+    const site = findSite(x - 3, x + 3, z - 3, z + 3, 1, (cx, cz) =>
+      eligible(draw, cx, cz, radius) ? Math.hypot(cx - tx, cz - tz) : Infinity,
+    );
     if (!site) return false;
     const h = elevation(site.x, site.z);
     draw(at(box, site.x, h, site.z, turn), at(glow, site.x, h, site.z, turn));
     occupied.push({ ...site, radius });
     return site;
   }
-  return { place, near };
+  // Stand an animal within `spread` cells of a point, turned as near to
+  // `heading` as leaves it clear of its neighbours, of fences and of steps in
+  // the ground.
+  function graze(
+    draw: Model,
+    tx: number,
+    tz: number,
+    radius: number,
+    heading: number,
+    { random, habitat, spread = 5 }: { random: () => number; habitat?: Field; spread?: number },
+  ) {
+    const x = Math.round(tx),
+      z = Math.round(tz);
+    const site = weightedSite(
+      x - spread,
+      x + spread,
+      z - spread,
+      z + spread,
+      1,
+      (cx, cz) =>
+        eligible(draw, cx, cz, radius) ? (habitat?.(cx, cz) ?? 1) / (1 + ((cx - tx) ** 2 + (cz - tz) ** 2) / 6) : 0,
+      random,
+    );
+    if (!site) return false;
+    const h = elevation(site.x, site.z);
+    const model = voxelBatch();
+    draw(model.box);
+    const { min, max } = blocksExtent(model.blocks);
+    const stance = (angle: number) => {
+      const cos = Math.cos(angle),
+        sin = Math.sin(angle);
+      const point = (a: number, c: number) => ({ x: site.x + a * cos + c * sin, z: site.z + c * cos - a * sin });
+      const spine = [0, 0.25, 0.5, 0.75, 1].map(t => point(THREE.MathUtils.lerp(min.x, max.x, t), 0));
+      const corners = [min.x, max.x].flatMap(a => [min.z, max.z].map(c => point(a, c)));
+      const fits = corners.every(p => free(p.x, p.z) && elevation(p.x, p.z) === h);
+      const gap = Math.min(...spines.flat().flatMap(p => spine.map(q => Math.hypot(p.x - q.x, p.z - q.z))));
+      const room = Math.min(gap, max.z - min.z + elbowRoom);
+      return { angle, spine, score: fits ? room : room - 10 };
+    };
+    // Try ever wider turns either way, and keep the first of the clearest.
+    const turns = Array.from({ length: 24 }, (_, i) => ((i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI) / 12);
+    const best = turns.map(turn => stance(heading + turn)).reduce((a, b) => (b.score > a.score ? b : a));
+    draw(turned(box, site.x, h, site.z, best.angle), turned(glow, site.x, h, site.z, best.angle));
+    occupied.push({ ...site, radius });
+    spines.push(best.spine);
+    return site;
+  }
+  return { place, graze, near };
 }
