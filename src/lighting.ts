@@ -10,7 +10,7 @@ export function sunToward(preset: LightingPreset, azimuth: number): LightingPres
 }
 
 // Light a scene with a sun and a sky, starting at midday.
-export function lightScene(scene: THREE.Scene) {
+export function lightScene(scene: THREE.Scene): { sun: THREE.DirectionalLight; sky: THREE.HemisphereLight } {
   const preset: LightingPreset = lightingPresets.midday;
   const sun = new THREE.DirectionalLight(preset.sunlight, preset.sun);
   sun.position.set(...preset.position);

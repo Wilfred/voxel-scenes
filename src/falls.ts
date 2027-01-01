@@ -1,10 +1,16 @@
 import * as THREE from "three";
 import { palette } from "./palette";
 import { cellNoise } from "./random";
-import { voxelBatch } from "./voxels";
+import { voxelBatch, type VoxelBatch, type VoxelMesh } from "./voxels";
+
+type WaterSheets = {
+  tile: (x: number, z: number) => void;
+  wall: (ax: number, az: number, bx: number, bz: number, bottom: number, top: number) => void;
+  geometry: () => THREE.BufferGeometry;
+};
 
 // Flat and falling water surfaces built cell by cell, as triangle lists.
-function waterSheets() {
+function waterSheets(): WaterSheets {
   const vertices: number[] = [];
   return {
     // The flat surface over one cell, at height zero.
@@ -31,7 +37,7 @@ function waterSheets() {
 }
 
 // Whitewater floats as translucent blocks over the water surfaces.
-function foamMesh(spray: ReturnType<typeof voxelBatch>) {
+function foamMesh(spray: VoxelBatch): VoxelMesh {
   const foam = spray.buildMesh();
   foam.material.transparent = true;
   foam.material.opacity = 0.55;
@@ -47,7 +53,7 @@ function foamMesh(spray: ReturnType<typeof voxelBatch>) {
 // downstream. `noise` gives repeatable per-cell values, and `reach` the
 // shortest strand and its spread as fractions of the drop.
 function fallFoam(
-  spray: ReturnType<typeof voxelBatch>,
+  spray: VoxelBatch,
   x: number,
   faceZ: number,
   top: number,
@@ -55,7 +61,7 @@ function fallFoam(
   noise: (k: number) => number,
   reach: [number, number],
   trail = false,
-) {
+): void {
   for (const side of [-0.25, 0.25]) {
     const width = noise(side + 1) > 0.5 ? 0.5 : 0.25;
     const run = (top - foot) * (reach[0] + reach[1] * noise(side + 2));
@@ -78,12 +84,22 @@ function fallFoam(
   }
 }
 
+type Landing = { reach: [number, number]; crest?: boolean; trail?: boolean };
+
+type WaterLevels = {
+  pool: (x: number, z: number, level: number) => void;
+  fall: (x: number, z: number, dx: number, dz: number, top: number, foot: number, landing?: Landing) => void;
+  surf: (x: number, z: number, level: number) => void;
+  water: () => { height?: number; geometry: THREE.BufferGeometry }[];
+  foam: () => VoxelMesh;
+};
+
 // Still water standing at flat levels, the sheets that fall between them,
 // and the whitewater where they land or meet a shore, built cell by cell.
 // `salt` keeps a scene's foam pattern its own, apart from its seeded
 // sequences.
-export function waterLevels(salt: number) {
-  const levels = new Map<number, ReturnType<typeof waterSheets>>();
+export function waterLevels(salt: number): WaterLevels {
+  const levels = new Map<number, WaterSheets>();
   const falling = waterSheets();
   const spray = voxelBatch();
   return {
@@ -98,20 +114,14 @@ export function waterLevels(salt: number) {
     // `crest` along the lip, broken where water slides over smoothly, and
     // on a fall facing the camera, strands of `reach` and a churned pad,
     // trailing downstream when asked.
-    fall(
-      x: number,
-      z: number,
-      dx: number,
-      dz: number,
-      top: number,
-      foot: number,
-      landing?: { reach: [number, number]; crest?: boolean; trail?: boolean },
-    ) {
+    fall(x: number, z: number, dx: number, dz: number, top: number, foot: number, landing?: Landing) {
       const faceX = x + dx * 0.5,
         faceZ = z + dz * 0.5;
       falling.wall(faceX - dz * 0.5, faceZ + dx * 0.5, faceX + dz * 0.5, faceZ - dx * 0.5, foot, top);
       if (!landing) return;
-      const noise = (k: number) => cellNoise(x, z, k, salt);
+      function noise(k: number) {
+        return cellNoise(x, z, k, salt);
+      }
       if (landing.crest && noise(0) > 0.25) {
         spray.box(
           faceX - dx * 0.125,

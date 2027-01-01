@@ -6,7 +6,7 @@ import { roofLayers } from "./textures";
 export const blockStride = 9;
 
 // The upright box around a block, wherever it is turned.
-export function blockBounds(blocks: ArrayLike<number>, at: number, bounds: THREE.Box3) {
+export function blockBounds(blocks: ArrayLike<number>, at: number, bounds: THREE.Box3): THREE.Box3 {
   const cos = Math.abs(Math.cos(blocks[at + 7])),
     sin = Math.abs(Math.sin(blocks[at + 7]));
   const x = (blocks[at + 3] * cos + blocks[at + 5] * sin) / 2,
@@ -18,7 +18,7 @@ export function blockBounds(blocks: ArrayLike<number>, at: number, bounds: THREE
 }
 
 // The upright box around a list of blocks.
-export function blocksExtent(blocks: ArrayLike<number>) {
+export function blocksExtent(blocks: ArrayLike<number>): THREE.Box3 {
   const extent = new THREE.Box3(),
     block = new THREE.Box3();
   for (let at = 0; at < blocks.length; at += blockStride) extent.union(blockBounds(blocks, at, block));
@@ -35,7 +35,7 @@ type Rect = [u0: number, u1: number, v0: number, v1: number];
 function exposedFaces(
   blocks: ArrayLike<number>,
   emit: (block: number, axis: number, side: number, plane: number, rect: Rect) => void,
-) {
+): void {
   // Compare positions as whole 1024ths of a voxel, far finer than any block.
   const scale = 1024;
   const count = blocks.length / blockStride;
@@ -55,10 +55,10 @@ function exposedFaces(
   // a hash table. Lists can mix cubes, so readers check each block.
   const cube = 2 * scale;
   const heads = new Int32Array(2 ** Math.ceil(Math.log2(4 * count + 1))).fill(-1);
-  const slot = (x: number, y: number, z: number) => {
+  function slot(x: number, y: number, z: number) {
     const h = Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791);
     return (h ^ (h >>> 15)) & (heads.length - 1);
-  };
+  }
   const listed: number[] = [],
     next: number[] = [];
   const [x0, y0, z0] = low,
@@ -153,7 +153,7 @@ const landscapeOverlap = 0.008;
 // a software WebGL driver can draw dense landscapes, and so that they can all
 // share one list of 16-bit indices. WebGL reserves the last index, 65535, to
 // restart a primitive, so a full geometry stops a quad short of it.
-export function surfaceGeometries(blocks: ArrayLike<number>, overlap = landscapeOverlap) {
+export function surfaceGeometries(blocks: ArrayLike<number>, overlap = landscapeOverlap): THREE.BufferGeometry[] {
   const maxQuads = 16383;
   const geometries: THREE.BufferGeometry[] = [];
   const indices = new Uint16Array(6 * maxQuads);
@@ -167,7 +167,7 @@ export function surfaceGeometries(blocks: ArrayLike<number>, overlap = landscape
   const texturing = new Float32Array(12 * maxQuads);
   let quads = 0;
   // Turn the quads so far into a geometry.
-  const flush = () => {
+  function flush() {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute("position", new THREE.BufferAttribute(positions.slice(0, 12 * quads), 3));
     geometry.setAttribute("normal", new THREE.BufferAttribute(normals.slice(0, 16 * quads), 4, true));
@@ -177,7 +177,7 @@ export function surfaceGeometries(blocks: ArrayLike<number>, overlap = landscape
     geometry.setDrawRange(0, 6 * quads);
     geometries.push(geometry);
     quads = 0;
-  };
+  }
 
   const tints = new Map<number, THREE.Color>();
   const corner = [0, 0, 0],

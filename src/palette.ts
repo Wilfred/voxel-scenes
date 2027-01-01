@@ -103,14 +103,14 @@ export const assetColours = {
 } as const;
 
 // Pick a grass shade from 0 (low, sheltered) to 1 (high, exposed).
-export function grassShade(t: number) {
+export function grassShade(t: number): number {
   const shades = palette.grass;
   return shades[Math.max(0, Math.min(shades.length - 1, Math.round(t * (shades.length - 1))))];
 }
 
 // Pick a sea bed shade from 0 (shallow) to 1 (deep), as sand shelves through
 // mud to silt.
-export function seabedShade(t: number) {
+export function seabedShade(t: number): number {
   const { sand, mud, silt } = palette;
   const shades = [sand, mud, silt];
   return shades[Math.max(0, Math.min(shades.length - 1, Math.round(t * (shades.length - 1))))];

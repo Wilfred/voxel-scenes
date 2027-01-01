@@ -41,7 +41,7 @@ type Ellipse = { x: number; z: number; rx: number; rz: number; turn: number };
 
 // The normalised radius of a point in a turned ellipse, and its angle
 // around it.
-function inEllipse(e: Ellipse, x: number, z: number) {
+function inEllipse(e: Ellipse, x: number, z: number): { r: number; angle: number } {
   const c = Math.cos(e.turn),
     s = Math.sin(e.turn);
   const u = (x - e.x) * c + (z - e.z) * s,
@@ -66,7 +66,7 @@ type Bay = { x: number; z: number; rx: number; rz: number };
 type Islet = Ellipse & { top: number };
 
 // The height of an islet at a point, falling away below the sea around it.
-function isletHeight(isle: Islet, x: number, z: number, rough: number, phase: number) {
+function isletHeight(isle: Islet, x: number, z: number, rough: number, phase: number): number {
   const { r, angle } = inEllipse(isle, x, z);
   const edge = 1 + 0.09 * Math.sin(3 * angle + phase + isle.x) + 0.06 * Math.cos(5 * angle - phase);
   // How far a point lies in from the shore. A beach rings each islet
@@ -78,7 +78,9 @@ function isletHeight(isle: Islet, x: number, z: number, rough: number, phase: nu
 }
 
 // The turn that lays an islet along a ring at angle `t`.
-const alongRing = (rx: number, rz: number, t: number) => Math.atan2(rz * Math.cos(t), -rx * Math.sin(t));
+function alongRing(rx: number, rz: number, t: number): number {
+  return Math.atan2(rz * Math.cos(t), -rx * Math.sin(t));
+}
 
 // The numbers that draw a crescent, in outline coordinates, with the bay's
 // opening toward +z.
@@ -110,12 +112,12 @@ type CrescentForm = {
 
 // A crescent bay sheltered by a long western arm, with a wooded ridge
 // behind it and the cottage on the headland across the bay.
-function plainCrescent(random: () => number) {
+function plainCrescent(random: () => number): CrescentForm & Required<Pick<CrescentForm, "land">> {
   const bay = { x: 1 + random() * 2, z: 5 + random() * 1.5, rx: 8 + random() * 2, rz: 10 };
   const ridge = { x: -10 - random() * 2, z: -1, sx: 36, sz: 68, lift: 1.55 };
   return {
     land: { rx: 17, rz: 12, skew: 0.2, bay, ridge },
-    islets: [] as Islet[],
+    islets: [],
     cove: { x: bay.x, z: bay.z },
     headland: bay.x - bay.rx * 0.9,
   };
@@ -123,7 +125,9 @@ function plainCrescent(random: () => number) {
 
 // Distinct layouts, each a curved shore around sheltered water.
 function plannedCrescent(plan: string, random: () => number): CrescentForm {
-  const between = (a: number, b: number) => a + random() * (b - a);
+  function between(a: number, b: number) {
+    return a + random() * (b - a);
+  }
   switch (plan) {
     // The drowned crater of a volcano, as at Molokini: a high wall all
     // round, a narrow mouth and sometimes a young cone in the middle.
@@ -147,15 +151,17 @@ function plannedCrescent(plan: string, random: () => number): CrescentForm {
     // ring, as in the Tuamotus. The largest, at the back, has the cottage.
     case "atoll": {
       const reef = { rx: between(13, 14.5), rz: between(8.8, 9.6) };
-      const at = (t: number, rx: number, rz: number, top: number): Islet => ({
-        x: reef.rx * Math.cos(t),
-        z: reef.rz * Math.sin(t),
-        rx,
-        rz,
-        // Each islet lies along the reef.
-        turn: alongRing(reef.rx, reef.rz, t),
-        top,
-      });
+      function at(t: number, rx: number, rz: number, top: number): Islet {
+        return {
+          x: reef.rx * Math.cos(t),
+          z: reef.rz * Math.sin(t),
+          rx,
+          rz,
+          // Each islet lies along the reef.
+          turn: alongRing(reef.rx, reef.rz, t),
+          top,
+        };
+      }
       const middle = -Math.PI / 2 + between(-0.35, 0.35);
       const main = at(middle, between(6, 7), between(2.8, 3.3), between(1.8, 2.4));
       const islets = [main];
@@ -309,8 +315,14 @@ type Hill = Ellipse & { top: number; spire?: number };
 
 // The hills of a lagoon and the bays the sea has cut into them, about the
 // middle of the reef. The cottage stands on the first hill.
-function lagoonHills(plan: string, reef: { rx: number; rz: number }, random: () => number) {
-  const between = (a: number, b: number) => a + random() * (b - a);
+function lagoonHills(
+  plan: string,
+  reef: { rx: number; rz: number },
+  random: () => number,
+): { hills: Hill[]; bays: Ellipse[] } {
+  function between(a: number, b: number) {
+    return a + random() * (b - a);
+  }
   const hills: Hill[] = [];
   const bays: Ellipse[] = [];
   switch (plan) {
@@ -395,7 +407,9 @@ function tropical(
   cards?: Cards,
 ): IslandShape {
   const plan = cards?.plan ?? "maupiti";
-  const circular = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+  function circular(a: number, b: number) {
+    return Math.atan2(Math.sin(a - b), Math.cos(a - b));
+  }
   const reef = { rx: 14 + random() * 1.5, rz: 9.2 + random() };
   const { hills, bays } = lagoonHills(plan, reef, random);
   const flip = random() < 0.5 ? -1 : 1;
@@ -405,7 +419,9 @@ function tropical(
   const motus: Islet[] = [];
   for (let t = 2.35 + random() * 0.4; t < 5.6;) {
     const rx = 1.7 + random() * 2.2;
-    const step = (length: number) => length / Math.hypot(reef.rx * Math.sin(t), reef.rz * Math.cos(t));
+    function step(length: number) {
+      return length / Math.hypot(reef.rx * Math.sin(t), reef.rz * Math.cos(t));
+    }
     t += step(rx);
     motus.push({
       x: reef.rx * Math.cos(t),
@@ -417,7 +433,9 @@ function tropical(
     });
     t += step(rx + 1 + random() * 5);
   }
-  const ringRadius = (x: number, z: number) => Math.hypot(x / reef.rx, z / reef.rz);
+  function ringRadius(x: number, z: number) {
+    return Math.hypot(x / reef.rx, z / reef.rz);
+  }
   const bay = bays[0] ?? { x: main.x + 1, z: main.z + main.rz };
   const extent = Math.max(main.rx, main.rz);
   return {

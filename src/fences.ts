@@ -7,9 +7,14 @@ import { seededRandom } from "./random";
 import { herdHeadings } from "./wildlife";
 import type { Box } from "./voxels";
 
+type FenceBuilder = {
+  bay: (x: number, z: number, endX: number, endZ: number, gate?: boolean) => void;
+  finish: () => void;
+};
+
 // Each post is shared by the bays that meet there. Step the rails at a post
 // when neighbouring bays sit on different terrain layers.
-export function fenceBuilder(box: Box, elevation: Field) {
+export function fenceBuilder(box: Box, elevation: Field): FenceBuilder {
   const thickness = 1 / 8;
   const posts = new Map<string, { x: number; z: number; bottom: number; top: number }>();
   function bay(x: number, z: number, endX: number, endZ: number, gate = false) {
@@ -49,7 +54,7 @@ export function fenceBuilder(box: Box, elevation: Field) {
 
 // Fence a square field reaching `half` cells either side of its centre in
 // two-cell bays, and hang the gate in the bay nearest the track.
-function fencedField(box: Box, floor: number, elevation: Field, centre: Cell, half: number, track: Cell[]) {
+function fencedField(box: Box, floor: number, elevation: Field, centre: Cell, half: number, track: Cell[]): boolean {
   const { x, z } = centre;
   const corners: [number, number][] = [];
   for (let i = -half; i < half; i += 2) corners.push([i, -half]);
@@ -95,8 +100,10 @@ function stockedField(
   track: Cell[],
   stock: Stock,
   seed: number,
-) {
-  const inside = (x: number, z: number) => Math.abs(x - centre.x) < half - 0.1 && Math.abs(z - centre.z) < half - 0.1;
+): boolean {
+  function inside(x: number, z: number) {
+    return Math.abs(x - centre.x) < half - 0.1 && Math.abs(z - centre.z) < half - 0.1;
+  }
   function graze(target: Box) {
     const herd = villageYard(target, () => floor, inside);
     const random = seededRandom(seed);
@@ -116,6 +123,12 @@ function stockedField(
 
 type Enclosure = { x: number; z: number; half: number; floor: number };
 
+type Farmland = {
+  field: (search: Search, half: number, target: Cell, stock: Stock) => (Cell & { half: number }) | undefined;
+  inField: (x: number, z: number, margin: number) => boolean;
+  height: (x: number, z: number) => number | undefined;
+};
+
 // Lay out fenced fields of stock on gentle ground beside a track. Each field
 // takes the cheapest square site in its search area: its whole enclosure
 // clear of `blocked` ground and of the other fields by `spacing`, rising at
@@ -131,13 +144,15 @@ export function farmland(
   blocked: (x: number, z: number, h: number) => boolean,
   spacing: number,
   weights: { maxRise: number; rise: number; target: number; anchor: number },
-) {
+): Farmland {
   const fields: Enclosure[] = [];
-  const inField = (x: number, z: number, margin: number) =>
-    fields.some(f => Math.abs(x - f.x) <= f.half + margin && Math.abs(z - f.z) <= f.half + margin);
+  function inField(x: number, z: number, margin: number) {
+    return fields.some(f => Math.abs(x - f.x) <= f.half + margin && Math.abs(z - f.z) <= f.half + margin);
+  }
   // The turf, fence posts and livestock all stand on the same terrace.
-  const height = (x: number, z: number) =>
-    fields.find(f => Math.abs(x - f.x) <= f.half && Math.abs(z - f.z) <= f.half)?.floor;
+  function height(x: number, z: number) {
+    return fields.find(f => Math.abs(x - f.x) <= f.half && Math.abs(z - f.z) <= f.half)?.floor;
+  }
   function field(search: Search, half: number, target: Cell, stock: Stock) {
     const rejected: Cell[] = [];
     for (let attempt = 0; attempt < 4; attempt++) {

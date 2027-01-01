@@ -33,7 +33,7 @@ const voxelTrace = `
 // cell no finer than half their density, coarsening further when
 // the landscape would exceed the largest volume the GPU accepts. Thin details
 // smaller than a cell keep their ordinary raster lighting.
-export function contactRays({ blocks, material }: VoxelMesh, density?: number, maxCells = 256) {
+export function contactRays({ blocks, material }: VoxelMesh, density?: number, maxCells = 256): () => void {
   const bounds = blocksExtent(blocks),
     block = new THREE.Box3();
   const extent = bounds.getSize(new THREE.Vector3());
@@ -47,7 +47,9 @@ export function contactRays({ blocks, material }: VoxelMesh, density?: number, m
   const origin = bounds.min.clone().addScalar(-2 * cell);
   const mask = new Uint8Array(width * height * depth);
   // The first cell whose centre lies at or past a coordinate.
-  const cellFrom = (value: number, start: number) => Math.max(0, Math.ceil((value - start) / cell - 0.5));
+  function cellFrom(value: number, start: number) {
+    return Math.max(0, Math.ceil((value - start) / cell - 0.5));
+  }
   for (let at = 0; at < blocks.length; at += blockStride) {
     const { min, max } = blockBounds(blocks, at, block);
     const left = cellFrom(min.x, origin.x),

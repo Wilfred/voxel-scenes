@@ -39,7 +39,7 @@ export function buildMillpond({
 
   // How far a point lies from the pond, the headrace or the outlet: below
   // zero in the water.
-  const bankDistance = (x: number, z: number) => {
+  function bankDistance(x: number, z: number) {
     const shoreline = Math.hypot((x - pondX) / 1.4, z - pondZ) - density * (9 + 1.2 * relief(x, z));
     // The headrace straightens at the wheel. Its tail empties into the pond.
     const bend = Math.max(0, wheelZ - 2 - z);
@@ -48,13 +48,15 @@ export function buildMillpond({
     const outletZ = pondZ + 1.5 * Math.sin((x - pondX) * 0.18 + phase);
     const outlet = Math.max(Math.abs(z - outletZ) - 1.1, pondX - x);
     return Math.min(shoreline, leat, outlet);
-  };
-  const built = (x: number, z: number) => watermillSite.pit(x, z) || watermillSite.footprint(x, z);
-  const landform = (x: number, z: number) => {
+  }
+  function built(x: number, z: number) {
+    return watermillSite.pit(x, z) || watermillSite.footprint(x, z);
+  }
+  function landform(x: number, z: number) {
     const bank = bankDistance(x, z);
     if (bank <= 0) return -0.5 - Math.min(2.5, Math.floor(-bank * 2) / 2);
     return (7 + 7 * relief(x, z)) * (1 - Math.exp(-Math.max(0, bank - 3) / 16));
-  };
+  }
   const weathered = weatheredLand(seed, radius + 1, landform, (x, z) => built(x, z) || bankDistance(x, z) <= 0);
   const elevation = cachedLattice((x, z) => {
     if (watermillSite.pit(x, z)) return watermillSite.pitBed;
@@ -111,7 +113,9 @@ export function buildMillpond({
     stall(facing(box, market.x, market.floor, market.z, market.dx, market.dz));
     clear.circle(market, 3);
   }
-  const onMarket = (x: number, z: number) => !!market && Math.abs(x - market.x) <= 1 && Math.abs(z - market.z) <= 1;
+  function onMarket(x: number, z: number) {
+    return !!market && Math.abs(x - market.x) <= 1 && Math.abs(z - market.z) <= 1;
+  }
   const level = nearestCell((x, z) => (market && onMarket(x, z) ? market.floor : elevation(x, z)));
   const yard = villageYard(
     box,

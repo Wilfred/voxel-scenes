@@ -15,7 +15,7 @@ const browser = await chromium.launch({
   args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
 });
 
-async function openScene(page: Page, scene: string) {
+async function openScene(page: Page, scene: string): Promise<string[]> {
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(String(error)));
   page.on("console", message => {
@@ -53,7 +53,7 @@ async function openScene(page: Page, scene: string) {
 const minimumColours = 500;
 
 // Count the distinct colours in a screenshot by decoding it in the page.
-function countColours(page: Page, png: Buffer) {
+function countColours(page: Page, png: Buffer): Promise<number> {
   return page.evaluate(async base64 => {
     const image = new Image();
     image.src = `data:image/png;base64,${base64}`;
@@ -69,7 +69,7 @@ function countColours(page: Page, png: Buffer) {
 
 // Run the page's animation loop for a single frame. Each software-rendered
 // frame takes seconds, and the screenshot would wait behind them.
-function singleFrame() {
+function singleFrame(): void {
   const request = window.requestAnimationFrame.bind(window);
   let frames = 0;
   window.requestAnimationFrame = callback => (frames++ < 1 ? request(callback) : 0);

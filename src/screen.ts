@@ -4,10 +4,12 @@
 // 1080 × 2424 panel reports 412 × 924 CSS pixels, or 1081.5 × 2425.5. Panels
 // are nearly always a multiple of eight pixels a side, so take the side within
 // a CSS pixel of the estimate with the most factors of two, up to eight.
-function devicePixels(cssPixels: number, ratio: number) {
+function devicePixels(cssPixels: number, ratio: number): number {
   const estimate = cssPixels * ratio;
   if (Number.isInteger(ratio)) return Math.round(estimate);
-  const twos = (side: number) => Math.min(3, 31 - Math.clz32(side & -side));
+  function twos(side: number) {
+    return Math.min(3, 31 - Math.clz32(side & -side));
+  }
   let best = Math.round(estimate);
   for (let side = Math.ceil(estimate - ratio); side <= estimate + ratio; side++) {
     const closer = Math.abs(side - estimate) < Math.abs(best - estimate);
@@ -19,7 +21,7 @@ function devicePixels(cssPixels: number, ratio: number) {
 // The screen's width and height in CSS pixels, the way it is held. An iPhone
 // reports its upright size even on its side, so order the sides by the
 // orientation. Safari before 16.4 has no orientation to read.
-export function screenSides() {
+export function screenSides(): number[] {
   const sides = [screen.width, screen.height];
   const orientation = (screen as Partial<Screen>).orientation?.type;
   if (!orientation) return sides;
@@ -28,6 +30,6 @@ export function screenSides() {
 }
 
 // The screen's size in device pixels.
-export function screenSize() {
+export function screenSize(): number[] {
   return screenSides().map(side => devicePixels(side, devicePixelRatio));
 }

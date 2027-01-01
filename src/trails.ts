@@ -1,5 +1,5 @@
 import TinyQueue from "tinyqueue";
-import { cardinal, cellKey, parseCell } from "./cells";
+import { cardinal, cellKey, parseCell, type Cell } from "./cells";
 import type { Route } from "./landscape";
 import type { Field } from "./sites";
 
@@ -17,10 +17,14 @@ function connect(
   dry: (x: number, z: number) => boolean,
   tiles: Map<string, number>,
   ends: Set<string>,
-) {
+): Point[] | undefined {
   const layer = 0.5;
-  const height = (x: number, z: number) => tiles.get(cellKey(x, z)) ?? elevation(x, z);
-  const fixed = (key: string) => tiles.has(key) || ends.has(key);
+  function height(x: number, z: number) {
+    return tiles.get(cellKey(x, z)) ?? elevation(x, z);
+  }
+  function fixed(key: string) {
+    return tiles.has(key) || ends.has(key);
+  }
   // Among equal costs, the most recently queued step leaves first.
   let order = 0;
   const queue = new TinyQueue<Step>(
@@ -59,9 +63,19 @@ function connect(
   return undefined;
 }
 
+type Trail = {
+  routes: Route[];
+  tryRoute: (waypoints: Point[]) => boolean;
+  route: (waypoints: Point[]) => void;
+  has: (x: number, z: number) => boolean;
+  height: (x: number, z: number) => number | undefined;
+  cells: () => Cell[];
+  near: (x: number, z: number) => boolean;
+};
+
 // Trails are laid on whole terrain cells. Each tread keeps its surface height,
 // which may be cut below the natural ground to smooth the route.
-export function terrainTrail(elevation: Field, dry: (x: number, z: number) => boolean) {
+export function terrainTrail(elevation: Field, dry: (x: number, z: number) => boolean): Trail {
   const verge = new Set<string>();
   const tiles = new Map<string, number>();
   const routes: Route[] = [];

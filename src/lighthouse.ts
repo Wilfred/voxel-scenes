@@ -7,7 +7,7 @@ import type { Box } from "./voxels";
 // band, a railed gallery, and a lantern whose lamp is drawn to `glow` so
 // that it shines unlit behind dark glazing bars. The recessed door and the
 // windows above it face +z.
-export function lighthouse(box: Box, glow: Box) {
+export function lighthouse(box: Box, glow: Box): void {
   const block = quarterBlocks(box);
   const { red: band, iron } = assetColours.mark;
   const { lamp } = assetColours.lights;

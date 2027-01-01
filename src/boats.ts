@@ -1,19 +1,19 @@
 import type { Cell } from "./cells";
 import { weightedSite, type Field, type Search } from "./sites";
 import { assetColours, palette } from "./palette";
-import { lattice, turned, type Box } from "./voxels";
+import { lattice, turned, type Box, type Lattice } from "./voxels";
 
 // Boats are built on eighth-voxel cells, so a hull
 // has planked sides and a seat. Each block gives opposite corners in cells,
 // with the bow toward +x; `heading` turns the whole boat about its centre.
-function hullLattice(box: Box, x: number, y: number, z: number, heading: number) {
+function hullLattice(box: Box, x: number, y: number, z: number, heading: number): Lattice {
   return lattice(turned(box, x, y, z, heading), 1 / 8);
 }
 
 // An open hull, built in runs of columns from the transom to the stem. Each
 // entry in `beam` is the half-width of a column; the sides close in toward a
 // pointed bow and rise there by one strake.
-function hull(cell: ReturnType<typeof hullLattice>, beam: number[], colours: { hull: number; trim: number }) {
+function hull(cell: Lattice, beam: number[], colours: { hull: number; trim: number }): void {
   const start = -beam.length / 2;
   for (let i = 0; i < beam.length;) {
     let j = i;
@@ -44,7 +44,7 @@ const { wood, tan, white, red, darkGreen, sand, terracotta } = palette;
 
 // A clinker rowing boat about three and a half metres long, with two
 // thwarts.
-function rowingBoat(box: Box, x: number, y: number, z: number, heading: number, paint: Paint) {
+function rowingBoat(box: Box, x: number, y: number, z: number, heading: number, paint: Paint): void {
   const cell = hullLattice(box, x, y, z, heading);
   hull(cell, [2, 3, 3, 3, 3, 3, 3, 3, 3, 2, 2, 1], paint);
   cell(0, 1, -2, 2, 2, 2, tan);
@@ -76,7 +76,7 @@ const dinghies: Dinghy[] = [
 ];
 
 // A small sailing dinghy, its sail sheeted along the boom.
-function sailingDinghy(box: Box, x: number, y: number, z: number, heading: number, design: Dinghy) {
+function sailingDinghy(box: Box, x: number, y: number, z: number, heading: number, design: Dinghy): void {
   const cell = hullLattice(box, x, y, z, heading);
   const beam = design.slim
     ? [2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 2, 2, 2, 1, 1, 1]
@@ -88,10 +88,10 @@ function sailingDinghy(box: Box, x: number, y: number, z: number, heading: numbe
   cell(-8, 4, -0.5, 3, 5, 0.5, wood);
   // Sails step in two-cell rows up from the boom, with a coloured band
   // across the middle of some.
-  const cloth = (row: number, from: number, to: number) => {
+  function cloth(row: number, from: number, to: number) {
     const colour = row === 3 || row === 4 ? (design.band ?? design.sail) : design.sail;
     cell(from, 5 + row * 2, -0.5, to, 7 + row * 2, 0.5, colour);
-  };
+  }
   if (design.rig === "gaff") {
     for (let row = 0; row < 6; row++) cloth(row, Math.round(-7 + row / 2), 3);
     // The gaff rises aft from the mast, and the sail's head follows it.
@@ -119,7 +119,9 @@ export const boats = [
 
 // The design of each boat in a landscape's fleet. The stride visits every
 // design before any repeats, so boats that sail together all differ.
-const fleetDesign = (seed: number, boat: number) => dinghies[(seed + 3 * boat) % dinghies.length];
+function fleetDesign(seed: number, boat: number): Dinghy {
+  return dinghies[(seed + 3 * boat) % dinghies.length];
+}
 
 // Light open boats ride high, with only the bottom half-cell of the hull
 // below the waterline.
@@ -131,7 +133,13 @@ const draught = -0.0625;
 // lying out across the water. It takes the first berth with open water under
 // the whole hull and a margin round it. `landing` is the middle of the deck
 // and `along` its direction, out from the shore.
-export function mooredBoat(box: Box, landing: Cell, along: [number, number], depth: Field, seed: number) {
+export function mooredBoat(
+  box: Box,
+  landing: Cell,
+  along: [number, number],
+  depth: Field,
+  seed: number,
+): Cell | undefined {
   const [dx, dz] = along;
   // The deck reaches 0.75 either side of its middle and 0.5 to each side.
   // The bow reaches 0.75 ahead of the hull's centre, with a hand's breadth
@@ -174,23 +182,23 @@ export function dinghyOffshore(
   clearance: number,
   seed: number,
   boat = 0,
-) {
+): Cell | undefined {
   // The dinghy only sails where open water runs well ahead of its bow, a
   // lane two boat-widths across and as long as its clearance, so it never
   // heads for land or ice.
-  const clearAhead = (x: number, z: number, heading: number) => {
+  function clearAhead(x: number, z: number, heading: number) {
     const dx = Math.cos(heading),
       dz = -Math.sin(heading);
     for (let s = 0; s <= clearance; s += 0.5)
       for (const side of [-1, 0, 1]) if (depth(x + dx * s - dz * side, z + dz * s + dx * side) < 0.6) return false;
     return true;
-  };
+  }
   // Headings near the outward bearing, nearest first.
-  const turns = (x: number, z: number) => {
+  function turns(x: number, z: number) {
     const [dx, dz] = outward(x, z);
     const bearing = Math.atan2(-dz, dx);
     return [0, 0.25, -0.25, 0.5, -0.5, 0.8, -0.8].map(turn => bearing + turn);
-  };
+  }
   const site = weightedSite(
     bounds.left,
     bounds.right,

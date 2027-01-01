@@ -32,12 +32,12 @@ function courses(random: Random, w: number, h: number, shade: number, joint: num
 }
 
 // Keep only the strongest values, as scattered flecks.
-const flecks =
-  (pattern: Pattern, share: number): Pattern =>
-  (x, y) => {
+function flecks(pattern: Pattern, share: number): Pattern {
+  return (x, y) => {
     const value = pattern(x, y);
     return Math.abs(value) > 1 - share ? Math.sign(value) : 0;
   };
+}
 
 function mix(...parts: [number, Pattern][]): Pattern {
   return (x, y) => parts.reduce((sum, [strength, pattern]) => sum + strength * pattern(x, y), 0);
@@ -92,7 +92,7 @@ export const roofLayers = new Set(entries.flatMap(([, { roof }], i) => (roof ? [
 
 // The texture layer for a block. Blocks thinner than a quarter of a voxel, such as the
 // parts of animals and small props, stay plain.
-export function textureLayer(colour: number, width: number, height: number, depth: number, name?: TextureName) {
+export function textureLayer(colour: number, width: number, height: number, depth: number, name?: TextureName): number {
   const [, middle] = [width, height, depth].sort((a, b) => a - b);
   if (middle < quarterVoxel) return 0;
   return (name ? named.get(name) : coloured.get(colour)) ?? 0;
@@ -102,7 +102,7 @@ export function textureLayer(colour: number, width: number, height: number, dept
 const plain = 128;
 
 let shared: THREE.DataArrayTexture | undefined;
-function textureArray() {
+function textureArray(): THREE.DataArrayTexture {
   if (shared) return shared;
   const area = size * size;
   const data = new Uint8Array(area * (entries.length + 1)).fill(plain);
@@ -131,7 +131,7 @@ export const showTextures = { value: false };
 
 // Shade a material by the `blockTexture` attribute of its geometry: a position
 // on the face in voxels, then a layer.
-export function textureBlocks(material: THREE.Material) {
+export function textureBlocks(material: THREE.Material): void {
   material.onBeforeCompile = shader => {
     shader.uniforms.blockTextures = { value: textureArray() };
     shader.uniforms.showTextures = showTextures;

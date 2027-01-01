@@ -34,28 +34,46 @@ export type IceCoast = {
 };
 
 export function plannedIceCoast(plan: string, random: () => number): IceCoast {
-  const between = (a: number, b: number) => a + random() * (b - a);
+  function between(a: number, b: number) {
+    return a + random() * (b - a);
+  }
   const wander = random() * Math.PI * 2;
-  const wave = (u: number, length: number) => Math.sin(u / length + wander);
-  const peak = (x: number, z: number, r: number, top: number): Peak => ({ x, z, r, top, phase: random() * 7 });
-  const skyline = (from: number, to: number) => {
+  function wave(u: number, length: number) {
+    return Math.sin(u / length + wander);
+  }
+  function peak(x: number, z: number, r: number, top: number): Peak {
+    return { x, z, r, top, phase: random() * 7 };
+  }
+  function skyline(from: number, to: number) {
     const peaks: Peak[] = [];
     for (let u = from; u <= to; u += 32)
       peaks.push(peak(u + between(-9, 9), between(-98, -78), between(26, 34), between(16, 25)));
     return peaks;
-  };
+  }
   // Land on the right falls away to open sea.
-  const openSea = (u: number, from: number, to: number) => 110 * smoothstep(u, from, to);
+  function openSea(u: number, from: number, to: number) {
+    return 110 * smoothstep(u, from, to);
+  }
 
   if (plan === "fjord") {
     // The sea runs back between two low ranges, along the line of the opening
     // view, to a glacier in the haze at its head.
     const head = between(-66, -58);
-    const middle = (v: number) => -19 + 0.42 * (v + 20) + 3 * wave(v, 13);
-    const half = (v: number) => 8 + 14 * smoothstep(v, -42, -15);
-    const beside = (u: number, v: number) => Math.abs(u - middle(v)) - half(v);
-    const upstream = (v: number) => Math.max(0, head - v);
-    const mouth = (u: number) => -20 + 2 * wave(u, 9) - openSea(u, 12, 46);
+    function middle(v: number) {
+      return -19 + 0.42 * (v + 20) + 3 * wave(v, 13);
+    }
+    function half(v: number) {
+      return 8 + 14 * smoothstep(v, -42, -15);
+    }
+    function beside(u: number, v: number) {
+      return Math.abs(u - middle(v)) - half(v);
+    }
+    function upstream(v: number) {
+      return Math.max(0, head - v);
+    }
+    function mouth(u: number) {
+      return -20 + 2 * wave(u, 9) - openSea(u, 12, 46);
+    }
     return {
       coast: (u, v) => Math.max(Math.min(mouth(u) - v, beside(u, v)), head - v - openSea(u, 0, 40)),
       ice: {
@@ -84,7 +102,9 @@ export function plannedIceCoast(plan: string, random: () => number): IceCoast {
 
   if (plan === "shelf") {
     // An ice shelf ends in a long, level cliff under an open sky.
-    const edge = (u: number) => -29 + 3 * wave(u, 17) + 1.5 * wave(-u, 7);
+    function edge(u: number) {
+      return -29 + 3 * wave(u, 17) + 1.5 * wave(-u, 7);
+    }
     return {
       coast: (u, v) => edge(u) - v,
       ice: {
@@ -107,7 +127,9 @@ export function plannedIceCoast(plan: string, random: () => number): IceCoast {
 
   if (plan === "bergs") {
     // Open sea to the horizon, where great bergs stand one behind another.
-    const giant = (area: Area, size = between(9, 12), top = between(6.5, 9.5)) => ({ size, top, area });
+    function giant(area: Area, size = between(9, 12), top = between(6.5, 9.5)) {
+      return { size, top, area };
+    }
     return {
       coast: () => -200,
       peaks: [],
@@ -157,12 +179,16 @@ export function plannedIceCoast(plan: string, random: () => number): IceCoast {
   const bay = { left: between(-46, -41), right: between(-9, -6), head: between(-31, -27) };
   const middle = (bay.left + bay.right) / 2;
   const bend = between(3, 6) * (random() < 0.5 ? -1 : 1);
-  const upstream = (v: number) => Math.max(0, bay.head - v);
-  const flowline = (v: number) => middle - 0.3 * upstream(v) + bend * Math.sin(upstream(v) / 17);
-  const halfWidth = (v: number) => {
+  function upstream(v: number) {
+    return Math.max(0, bay.head - v);
+  }
+  function flowline(v: number) {
+    return middle - 0.3 * upstream(v) + bend * Math.sin(upstream(v) / 17);
+  }
+  function halfWidth(v: number) {
     const t = upstream(v);
     return (bay.right - bay.left) / 2 + 2 - 9 * smoothstep(t, 2, 26) + 14 * smoothstep(t, 55, 90);
-  };
+  }
   return {
     // The coast juts out a little either side of the glacier.
     coast: (u, v) => {

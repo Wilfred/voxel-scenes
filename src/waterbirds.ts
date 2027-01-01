@@ -10,7 +10,7 @@ export function addBird(
   heading: number,
   species: "gull" | "drake" | "hen" | "flying gull",
   altitude = 0,
-) {
+): void {
   // The body sits partly below the waterline.
   const bird = turned(box, x, altitude, z, heading);
   const scale = 0.5;
@@ -58,7 +58,7 @@ export function waterfowl(
   gulls?: { avoid: Cell[] },
   // The height of the water surface the birds float on.
   level = 0,
-) {
+): Cell[] {
   const placed: Cell[] = [];
   for (let i = 0; i < (gulls ? 6 : 3); i++) {
     // Pick the first bird by habitat, then keep companions within swimming
@@ -106,7 +106,7 @@ export function waterfowl(
 
 // A straight neck and a single raised tail step. Only the bill and
 // its dark knob need sixteenth-voxel detail.
-export const swan = (box: Box) => {
+export function swan(box: Box): void {
   const cell = lattice(box, 1 / 16);
   cell(-6, -1, -3, 4, 3, 3, palette.white);
   cell(-8, 3, -2, -4, 5, 2, palette.white);
@@ -114,7 +114,7 @@ export const swan = (box: Box) => {
   cell(2, 9, -1, 6, 11, 1, palette.white);
   cell(6, 9, -1, 8, 10, 1, assetColours.mark.orange);
   cell(6, 10, -1, 7, 11, 1, assetColours.mark.dark);
-};
+}
 
 // A pair of swans on open water within `radius` of a point, side
 // by side and facing the same way, clear of the `avoid` points (the ducks).
@@ -126,7 +126,7 @@ export function swanPair(
   random: () => number,
   radius: number,
   avoid: Cell[],
-) {
+): void {
   const site = weightedSite(
     x - radius,
     x + radius,
@@ -166,7 +166,7 @@ export function gullsInFlight(
   habitat: Field,
   random: () => number,
   count: number,
-) {
+): void {
   const placed: Cell[] = [];
   for (let i = 0; i < count; i++) {
     const site = weightedSite(

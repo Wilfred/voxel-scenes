@@ -7,11 +7,11 @@ import type { Box } from "./voxels";
 // sixteenth-voxel cells. It is drawn about half as tall again as life, at
 // 1.75 metres, so the black back, white front and golden ear patches read
 // from the wallpaper camera.
-export function addPenguin(box: Box, x: number, y: number, z: number, heading = 0) {
+export function addPenguin(box: Box, x: number, y: number, z: number, heading = 0): void {
   const size = 1 / 16;
   const cos = Math.cos(heading),
     sin = Math.sin(heading);
-  const cell = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, color: number) => {
+  function cell(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, color: number) {
     const cx = ((x0 + x1) / 2) * size,
       cz = ((z0 + z1) / 2) * size;
     box(
@@ -25,7 +25,7 @@ export function addPenguin(box: Box, x: number, y: number, z: number, heading = 
       color,
       heading,
     );
-  };
+  }
   const { dark: back, white: front, orange: bill } = assetColours.mark;
   const { bib, ear } = assetColours.penguin;
   for (const side of [-1, 1]) cell(0, 0, side < 0 ? -2 : 1, 2, 1, side < 0 ? -1 : 2, back);
@@ -60,7 +60,7 @@ export function penguinColony(
   count: number,
   // The colony's general facing, turned a little for each bird.
   facing: number,
-) {
+): Cell[] {
   const placed: Cell[] = [];
   const heading = facing + (random() - 0.5) * 1.2;
   for (let i = 0; i < count; i++) {

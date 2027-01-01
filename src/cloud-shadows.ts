@@ -1,8 +1,13 @@
 import * as THREE from "three";
 
+type CloudShadows = {
+  update: (sun: THREE.Vector3, density: number) => void;
+  receive: (material: THREE.Material) => void;
+};
+
 // Look at the cloud tiers along the sunlight direction. One depth comparison
 // covers the whole silhouette, including where several tiers overlap.
-export function cloudShadows(renderer: THREE.WebGLRenderer, scene: THREE.Scene) {
+export function cloudShadows(renderer: THREE.WebGLRenderer, scene: THREE.Scene): CloudShadows {
   const size = 512;
   const depth = new THREE.DepthTexture(size, size);
   depth.compareFunction = THREE.LessEqualCompare;

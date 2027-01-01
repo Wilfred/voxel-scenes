@@ -44,7 +44,9 @@ if (mainHexes.size > mainColourLimit)
   failures.push(`palette has ${mainHexes.size} colours, more than the limit of ${mainColourLimit}`);
 const assetOnly = new Set<number>();
 const difference = differenceCiede2000();
-const hex = (colour: number) => "#" + colour.toString(16).padStart(6, "0");
+function hex(colour: number): string {
+  return "#" + colour.toString(16).padStart(6, "0");
+}
 for (const [name, colour] of named(assetColours, "assetColours")) {
   if (mainHexes.has(colour)) continue;
   assetOnly.add(colour);
@@ -60,11 +62,12 @@ if (assetOnly.size > assetColourLimit)
   failures.push(`asset colours number ${assetOnly.size}, more than the limit of ${assetColourLimit}`);
 
 // The first measure of a block that is not a whole number of `smallest`.
-const offSize = (blocks: readonly number[], at: number, smallest: number) =>
-  blocks.slice(at + 3, at + 6).find(extent => {
+function offSize(blocks: readonly number[], at: number, smallest: number): number | undefined {
+  return blocks.slice(at + 3, at + 6).find(extent => {
     const size = extent / smallest;
     return Math.abs(size - Math.round(size)) > 1e-3;
   });
+}
 
 for (const { name, draw, vehicle = draw } of vehicles) {
   const { box, blocks } = voxelBatch();

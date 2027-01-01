@@ -10,16 +10,16 @@ const lights = assetColours.lights.string;
 // lights round every tier and a gold star on top. The cone is nearly twice
 // as tall as it is wide, like a cut Nordmann fir. Lights and the star go to
 // `glow`, drawn unlit so they shine at dusk. About six metres tall.
-export function christmasTree(box: Box, glow: Box) {
+export function christmasTree(box: Box, glow: Box): void {
   const v = quarterVoxel;
   box(0, v / 2, 0, v, v, v, palette.wood);
   let base = v;
-  const layer = (y: number, width: number, height: number, colour: number) => {
+  function layer(y: number, width: number, height: number, colour: number) {
     // Round the corners of wide tiers by a quarter voxel.
     if (width < 5) return box(0, y, 0, width * v, height, width * v, colour);
     box(0, y, 0, width * v, height, (width - 2) * v, colour);
     for (const side of [-1, 1]) box(0, y, (side * (width - 1) * v) / 2, (width - 2) * v, height, v, colour);
-  };
+  }
   [6, 5, 4, 3, 2].forEach((width, tier) => {
     // Each tier stands on the snow lying on the one below.
     layer(base + 0.75 * v, width, 1.5 * v, palette.darkGreen);
@@ -63,7 +63,7 @@ export function christmasTree(box: Box, glow: Box) {
 
 // A snowman of three stacked blocks in a scarf and hat, facing +x, about
 // two metres tall on sixteenth-voxel cells so its face reads from afar.
-export function snowman(box: Box) {
+export function snowman(box: Box): void {
   const cell = lattice(box, 1 / 16);
   const { white: snow } = palette;
   const { dark: coal, orange: carrot } = assetColours.mark;

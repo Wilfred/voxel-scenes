@@ -14,7 +14,7 @@ export const daylight = [
   { key: "sunset", label: "Sunset", before: 24 },
 ] as const;
 
-export function daylightIndex(light: string | null, hour: number) {
+export function daylightIndex(light: string | null, hour: number): number {
   const index = daylight.findIndex(stop => (light === "auto" ? hour < stop.before : light === stop.key));
   return index >= 0 ? index : daylight.findIndex(stop => stop.key === "midday");
 }

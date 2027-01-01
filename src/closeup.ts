@@ -7,8 +7,11 @@ import { blockBounds, blockStride } from "./surface";
 type Seen = { left: number; right: number; bottom: number; top: number; depth: number };
 
 // How much of the span from `a` to `b` lies between `low` and `high`.
-const share = (a: number, b: number, low: number, high: number) =>
-  Math.max(0, Math.min(b, high) - Math.max(a, low)) / (b - a);
+function share(a: number, b: number, low: number, high: number): number {
+  return Math.max(0, Math.min(b, high) - Math.max(a, low)) / (b - a);
+}
+
+type Shot = { direction: THREE.Vector3; x: number; y: number; halfWidth: number; cost: number };
 
 // Compose a close-up of a landscape's subjects: the centrepiece beside one or
 // two whole buildings, seen from the side that best keeps the others from
@@ -21,7 +24,7 @@ export function composeCloseup(
   pitch: number,
   reach: number,
   aspect: number,
-) {
+): Shot | undefined {
   if (!subjects || subjects.length < 2) return;
   // The hills and woods, higher than the ground round the focus, that could stand between the camera and the subjects.
   const obstacles: THREE.Box3[] = [];
@@ -33,7 +36,7 @@ export function composeCloseup(
 
   const camera = new THREE.PerspectiveCamera();
   const corner = new THREE.Vector3();
-  const see = (box: THREE.Box3): Seen => {
+  function see(box: THREE.Box3): Seen {
     const seen = { left: Infinity, right: -Infinity, bottom: Infinity, top: -Infinity, depth: 0 };
     for (let i = 0; i < 8; i++) {
       corner.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z);
@@ -46,9 +49,8 @@ export function composeCloseup(
       seen.depth += depth / 8;
     }
     return seen;
-  };
+  }
 
-  type Shot = { direction: THREE.Vector3; x: number; y: number; halfWidth: number; cost: number };
   const shots: Shot[] = [];
   for (let rise = pitch; rise <= pitch + 16; rise += 4)
     for (let turn = -50; turn <= 50; turn += 10) {
@@ -105,7 +107,7 @@ export function composeCloseup(
   // a tree blocks short of the subjects.
   const ray = new THREE.Ray();
   const hit = new THREE.Vector3();
-  const blocked = ({ direction, x, y, halfWidth }: Shot) => {
+  function blocked({ direction, x, y, halfWidth }: Shot) {
     camera.position.copy(focus).addScaledVector(direction, reach);
     camera.lookAt(focus);
     camera.updateMatrixWorld();
@@ -121,7 +123,7 @@ export function composeCloseup(
       if (obstacles.some(box => ray.intersectBox(box, hit) && hit.distanceTo(ray.origin) < reach * 0.75)) count++;
     }
     return count / (across.length * down.length);
-  };
+  }
   shots.sort((a, b) => a.cost - b.cost);
   let best: Shot | undefined;
   for (const shot of shots) {

@@ -9,12 +9,12 @@ type Kind = keyof typeof buildingNames;
 
 // Denser landscapes have room for outbuildings, from a density of 1.5
 // unless a scene names its own threshold for each.
-export function outbuildingsFor(density: number, kinds: Kind[], from = [1.5, 1.5]) {
+export function outbuildingsFor(density: number, kinds: Kind[], from = [1.5, 1.5]): Kind[] {
   return kinds.filter((_, i) => density >= from[i]);
 }
 
 // Each fits a plinth of 10 by 6 quarter voxels with its front face at z = 3.
-export function buildOutbuilding(box: Box, kind: Kind) {
+export function buildOutbuilding(box: Box, kind: Kind): void {
   const block = quarterBlocks(box);
   const { wood, tan: sawnWood, stone, slate, terracotta } = palette;
   if (kind === "nets") {
@@ -52,6 +52,11 @@ export function buildOutbuilding(box: Box, kind: Kind) {
   }
 }
 
+type Outbuildings = {
+  near: (x: number, z: number) => boolean;
+  onPath: (x: number, z: number) => boolean;
+};
+
 // Survey short spurs from the existing route. The front faces the approach,
 // and the foundation can bridge at most one terrain layer across its footprint.
 export function placeOutbuildings(
@@ -61,11 +66,15 @@ export function placeOutbuildings(
   step: number,
   elevation: Field,
   available: (x: number, z: number) => boolean,
-) {
+): Outbuildings {
   const buildings: Cell[] = [];
   const paths = new Set<string>();
-  const onPath = (x: number, z: number) => paths.has(cellKey(x, z));
-  const near = (x: number, z: number) => buildings.some(p => Math.hypot(x - p.x, z - p.z) < 3.5);
+  function onPath(x: number, z: number) {
+    return paths.has(cellKey(x, z));
+  }
+  function near(x: number, z: number) {
+    return buildings.some(p => Math.hypot(x - p.x, z - p.z) < 3.5);
+  }
   for (const kind of kinds) {
     let best: { x: number; z: number; dx: number; dz: number; floor: number; spur: Cell[] } | undefined;
     let score = Infinity;

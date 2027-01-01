@@ -4,7 +4,14 @@ export type Field = (x: number, z: number) => number;
 export type Search = { left: number; right: number; back: number; front: number };
 
 // Infinite cost excludes a site (water, an occupied footprint, or an unsafe slope).
-export function findSite(left: number, right: number, back: number, front: number, step: number, cost: Field) {
+export function findSite(
+  left: number,
+  right: number,
+  back: number,
+  front: number,
+  step: number,
+  cost: Field,
+): Cell | undefined {
   let best = Infinity;
   let site: Cell | undefined;
   for (let z = back; z <= front; z += step) {
@@ -19,10 +26,15 @@ export function findSite(left: number, right: number, back: number, front: numbe
   return site;
 }
 
+type Reservoir<T> = {
+  offer: (item: T, weight: number) => void;
+  readonly chosen: T | undefined;
+};
+
 // Weighted reservoir sampling keeps one offered item, with probability
 // proportional to its weight, without allocating a list of candidates.
 // Items with no weight draw nothing from the random stream.
-export function reservoir<T>(random: () => number) {
+export function reservoir<T>(random: () => number): Reservoir<T> {
   let total = 0;
   let chosen: T | undefined;
   return {
@@ -47,7 +59,7 @@ export function weightedSite(
   step: number,
   weight: Field,
   random: () => number,
-) {
+): Cell | undefined {
   const pick = reservoir<Cell>(random);
   for (let z = back; z <= front; z += step)
     for (let x = left; x <= right; x += step) pick.offer({ x, z }, weight(x, z));
@@ -63,7 +75,7 @@ export function footprintRange(
   [left, right]: [number, number],
   [back, front]: [number, number],
   reject?: (x: number, z: number, h: number) => boolean,
-) {
+): { low: number; high: number } | undefined {
   let low = Infinity,
     high = -Infinity;
   for (let dz = back; dz <= front; dz++)
@@ -78,7 +90,7 @@ export function footprintRange(
 
 // Whether the ground is level across the cells round a site, where an
 // animal can stand.
-export function levelGround(elevation: Field, x: number, z: number) {
+export function levelGround(elevation: Field, x: number, z: number): boolean {
   const range = footprintRange(elevation, x, z, [-1, 1], [-1, 1]);
   return !!range && range.high === range.low;
 }
@@ -86,7 +98,7 @@ export function levelGround(elevation: Field, x: number, z: number) {
 // The cost of a cottage terrace: level across the house, with the ground
 // falling away in front of the door so the house overlooks its approach.
 // The house faces `forward`, along +z unless a scene turns it.
-export function terraceCost(elevation: Field, x: number, z: number, frontRow: number, [fx, fz] = [0, 1]) {
+export function terraceCost(elevation: Field, x: number, z: number, frontRow: number, [fx, fz] = [0, 1]): number {
   const { low, high } = fx
     ? footprintRange(elevation, x, z, [-1, 1], [-2, 2])!
     : footprintRange(elevation, x, z, [-2, 2], [-1, 1])!;
@@ -95,7 +107,12 @@ export function terraceCost(elevation: Field, x: number, z: number, frontRow: nu
 
 // The dry cells either side of a river at row `z`, walking out from `centre`
 // while `wet` holds, no further than `limit` from the origin.
-export function riverBanks(z: number, centre: number, wet: (x: number, z: number) => boolean, limit = Infinity) {
+export function riverBanks(
+  z: number,
+  centre: number,
+  wet: (x: number, z: number) => boolean,
+  limit = Infinity,
+): { west: number; east: number } {
   let west = Math.round(centre),
     east = west;
   while (wet(west, z) && west > -limit) west--;
@@ -105,5 +122,6 @@ export function riverBanks(z: number, centre: number, wet: (x: number, z: number
 
 // How far the ground climbs or drops over two cells beyond each bank, for
 // ranking bridge sites by how easily both landings are reached.
-export const bankApproach = (elevation: Field, west: number, east: number, z: number) =>
-  Math.abs(elevation(west - 2, z) - elevation(west, z)) + Math.abs(elevation(east + 2, z) - elevation(east, z));
+export function bankApproach(elevation: Field, west: number, east: number, z: number): number {
+  return Math.abs(elevation(west - 2, z) - elevation(west, z)) + Math.abs(elevation(east + 2, z) - elevation(east, z));
+}
