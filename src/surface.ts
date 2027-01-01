@@ -150,9 +150,10 @@ const landscapeOverlap = 0.008;
 
 // Build the visible surface of a list of blocks. Limit each geometry so even
 // a software WebGL driver can draw dense landscapes, and so that they can all
-// share one list of 16-bit indices.
+// share one list of 16-bit indices. WebGL reserves the last index, 65535, to
+// restart a primitive, so a full geometry stops a quad short of it.
 export function surfaceGeometries(blocks: ArrayLike<number>, overlap = landscapeOverlap) {
-  const maxQuads = 16384;
+  const maxQuads = 16383;
   const geometries: THREE.BufferGeometry[] = [];
   const indices = new Uint16Array(6 * maxQuads);
   for (let i = 0; i < maxQuads; i++) {
