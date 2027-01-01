@@ -18,7 +18,9 @@ export type Designs = Record<Exclude<keyof typeof designNames, "tropical" | "shr
 // design appears across the days. A separate stream leaves the terrain alone.
 export function designsFor(seed: number): Designs {
   const random = seededRandom(seed ^ 0x5bd1e995);
-  const pick = (names: readonly string[]) => Math.floor(random() * names.length);
+  function pick(names: readonly string[]) {
+    return Math.floor(random() * names.length);
+  }
   return {
     pine: pick(designNames.pine),
     broadleaf: pick(designNames.broadleaf),

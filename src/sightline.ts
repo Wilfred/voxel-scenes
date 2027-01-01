@@ -7,7 +7,7 @@ import type { VoxelMesh } from "./voxels";
 // Whether the segment between two points passes through none of a mesh's
 // blocks, ignoring a stretch at its start such as the building being
 // looked at.
-function clearSight({ blocks }: VoxelMesh, from: THREE.Vector3, to: THREE.Vector3, skip: number) {
+function clearSight({ blocks }: VoxelMesh, from: THREE.Vector3, to: THREE.Vector3, skip: number): boolean {
   const direction = to.clone().sub(from).normalize();
   const ray = new THREE.Ray(from.clone().addScaledVector(direction, skip), direction);
   const reach = ray.origin.distanceTo(to);
@@ -29,7 +29,7 @@ export function clearView(
   pitch: number,
   reach: number,
   density: number,
-) {
+): THREE.Vector3 {
   const from = focus.clone().add(new THREE.Vector3(0, 3 * density, 0));
   const camera = new THREE.Vector3();
   for (let rise = pitch; rise <= 60; rise += 4) {
@@ -46,10 +46,16 @@ export function clearView(
   return new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(30), azimuth);
 }
 
+type Sightlines = {
+  hidden: (x: number, y: number, z: number) => number;
+  keepOpen: (x: number, y: number, z: number) => void;
+  headroom: Field;
+};
+
 // The lines of sight from a camera at `eye` down to points on the `ground`,
 // for siting features where the land leaves them in view and keeping the
 // woodland below the lines to them.
-export function sightlines(ground: Field, eye: THREE.Vector3) {
+export function sightlines(ground: Field, eye: THREE.Vector3): Sightlines {
   // Higher than any land or tree could reach above its surroundings.
   const clearance = 30;
   const limits = new Map<string, number>();

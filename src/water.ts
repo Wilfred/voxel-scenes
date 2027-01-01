@@ -5,7 +5,7 @@ import { Reflector } from "three/addons/objects/Reflector.js";
 // Water depth sampled on a square of side `extent` centred at the origin.
 export type DepthMap = { texture: THREE.DataTexture; extent: number };
 
-export function depthTexture(samples: Uint8Array, size: number) {
+export function depthTexture(samples: Uint8Array, size: number): THREE.DataTexture {
   const texture = new THREE.DataTexture(samples, size, size, THREE.RedFormat);
   texture.magFilter = texture.minFilter = THREE.LinearFilter;
   texture.needsUpdate = true;
@@ -43,7 +43,9 @@ export function swellMap({ texture, extent: depthExtent }: DepthMap, direction: 
   const size = THREE.MathUtils.clamp(Math.ceil(extent / 2), 96, 320);
   const count = size * size;
   const cell = extent / size;
-  const position = (i: number) => ((i + 0.5) / size - 0.5) * extent;
+  function position(i: number) {
+    return ((i + 0.5) / size - 0.5) * extent;
+  }
   const dry = new Uint8Array(count);
   for (let j = 0; j < size; j++) {
     const v = Math.floor(THREE.MathUtils.clamp(position(j) / depthExtent + 0.5, 0, 0.999) * depthSize);
@@ -60,10 +62,14 @@ export function swellMap({ texture, extent: depthExtent }: DepthMap, direction: 
 
   direction = direction.clone().normalize();
   const across = new THREE.Vector2(-direction.y, direction.x);
-  const along = (k: number) => position(k % size) * direction.x + position(Math.floor(k / size)) * direction.y;
-  const side = (k: number) => position(k % size) * across.x + position(Math.floor(k / size)) * across.y;
+  function along(k: number) {
+    return position(k % size) * direction.x + position(Math.floor(k / size)) * direction.y;
+  }
+  function side(k: number) {
+    return position(k % size) * across.x + position(Math.floor(k / size)) * across.y;
+  }
   // A straight front enters across the upwind edges.
-  const entering = (k: number) => {
+  function entering(k: number) {
     const i = k % size;
     const j = Math.floor(k / size);
     const inward =
@@ -72,7 +78,7 @@ export function swellMap({ texture, extent: depthExtent }: DepthMap, direction: 
       (j === 0 ? direction.y : 0) -
       (j === size - 1 ? direction.y : 0);
     return inward > 0.01;
-  };
+  }
   const arrival = travelTimes(size, cell, slowness, k => (entering(k) ? along(k) : undefined));
 
   // Carry each ray's place across the front downstream in order of arrival.
@@ -108,7 +114,7 @@ export function swellMap({ texture, extent: depthExtent }: DepthMap, direction: 
 }
 
 // Average over a square of cells, counting only those with weight.
-function blur(size: number, values: Float32Array, radius: number, weight: Float32Array) {
+function blur(size: number, values: Float32Array, radius: number, weight: Float32Array): void {
   const sums = Float32Array.from(values, (v, k) => v * weight[k]);
   const weights = Float32Array.from(weight);
   const line = new Float32Array(size);
@@ -131,17 +137,17 @@ function blur(size: number, values: Float32Array, radius: number, weight: Float3
   for (let k = 0; k < values.length; k++) if (weight[k] > 0) values[k] = sums[k] / weights[k];
 }
 
-function upwind(arrival: Float64Array, k: number, a: number, b: number) {
+function upwind(arrival: Float64Array, k: number, a: number, b: number): { from: number; weight: number } {
   const from = arrival[a] < arrival[b] ? a : b;
   return { from, weight: Math.max(arrival[k] - arrival[from], 0) };
 }
 
 // Approximate distances in cells from the nearest marked cell, in two passes.
-function chamferDistance(size: number, marked: Uint8Array) {
+function chamferDistance(size: number, marked: Uint8Array): Float32Array {
   const distance = Float32Array.from(marked, m => (m ? 0 : Infinity));
-  const reach = (k: number, n: number, step: number) => {
+  function reach(k: number, n: number, step: number) {
     if (distance[n] + step < distance[k]) distance[k] = distance[n] + step;
-  };
+  }
   for (let j = 0; j < size; j++) {
     for (let i = 0; i < size; i++) {
       const k = j * size + i;
@@ -169,7 +175,12 @@ function chamferDistance(size: number, marked: Uint8Array) {
 
 // First arrival times of a front from its sources, solving the eikonal
 // equation by fast sweeping.
-function travelTimes(size: number, cell: number, slowness: Float32Array, source: (k: number) => number | undefined) {
+function travelTimes(
+  size: number,
+  cell: number,
+  slowness: Float32Array,
+  source: (k: number) => number | undefined,
+): Float64Array {
   const times = new Float64Array(size * size).fill(Infinity);
   const fixed = new Uint8Array(size * size);
   for (let k = 0; k < size * size; k++) {
@@ -210,23 +221,52 @@ function travelTimes(size: number, cell: number, slowness: Float32Array, source:
   return times;
 }
 
+type WaterSurface = {
+  depth: { value: THREE.Texture | null };
+  depthExtent: { value: number };
+  deep: { value: THREE.Color };
+  sun: { value: THREE.Vector3 };
+  eye: { value: THREE.Vector3 };
+  ripple: { value: number };
+  // A sun on the horizon lays a path of glints across the water toward it.
+  glitter: { value: number };
+  // How far the sea reaches before it dissolves into the haze at the skyline.
+  reach: { value: number };
+  coastal: { value: boolean };
+  drift: { value: number };
+  phase: { value: number };
+  swell: { value: THREE.Texture | null };
+  swellSize: { value: number };
+  swellExtent: { value: number };
+  swellDirection: { value: THREE.Vector2 };
+};
+
+type Water = {
+  sea: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshLambertMaterial>;
+  surface: WaterSurface;
+  createSurface: <Geometry extends THREE.BufferGeometry>(
+    geometry: Geometry,
+    height?: number,
+  ) => THREE.Mesh<Geometry, THREE.MeshLambertMaterial>;
+  renderReflections: (renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera) => void;
+  showSwell: (swell: Swell) => void;
+};
+
 // Retain Three's lighting and island shadows underneath the reflected sky.
-export function createWater(skyMap: THREE.CubeTexture, receiveCloudShadows: (material: THREE.Material) => void) {
-  const surface = {
-    depth: { value: null as THREE.Texture | null },
+export function createWater(skyMap: THREE.CubeTexture, receiveCloudShadows: (material: THREE.Material) => void): Water {
+  const surface: WaterSurface = {
+    depth: { value: null },
     depthExtent: { value: 64 },
     deep: { value: new THREE.Color() },
     sun: { value: new THREE.Vector3() },
     eye: { value: new THREE.Vector3() },
     ripple: { value: 1 },
-    // A sun on the horizon lays a path of glints across the water toward it.
     glitter: { value: 0 },
-    // How far the sea reaches before it dissolves into the haze at the skyline.
     reach: { value: Infinity },
     coastal: { value: false },
     drift: { value: 0 },
     phase: { value: 0 },
-    swell: { value: null as THREE.Texture | null },
+    swell: { value: null },
     swellSize: { value: 1 },
     swellExtent: { value: 1 },
     swellDirection: { value: new THREE.Vector2(1, 0) },

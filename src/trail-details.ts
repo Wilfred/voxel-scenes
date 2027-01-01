@@ -7,7 +7,7 @@ import type { Box } from "./voxels";
 
 // Stagger successive rows so each log rests between the two below it.
 // Wrap the pale core in bark of the same length for flush cuts at both ends.
-export function firewood(box: Box, x: number, h: number, z: number) {
+export function firewood(box: Box, x: number, h: number, z: number): void {
   const bark = 1 / 16;
   const length = 2 * quarterVoxel;
   for (let tier = 0; tier < 3; tier++) {
@@ -29,7 +29,12 @@ export function firewood(box: Box, x: number, h: number, z: number) {
 // Stack firewood against the west gable of the cottage centred at
 // `cottage`, across two level cells that `free` allows, nearest the middle
 // of the wall. Returns the stack's centre, if any site fits.
-export function gableFirewood(box: Box, elevation: Field, cottage: Cell, free: (x: number, z: number) => boolean) {
+export function gableFirewood(
+  box: Box,
+  elevation: Field,
+  cottage: Cell,
+  free: (x: number, z: number) => boolean,
+): Cell | undefined {
   const site = findSite(cottage.x - 3.5, cottage.x - 2.5, cottage.z - 1, cottage.z + 1, 1, (x, z) =>
     elevation(x - 0.5, z) === elevation(x + 0.5, z) && free(x - 0.5, z) && free(x + 0.5, z)
       ? Math.hypot(x - cottage.x + 2.5, z - cottage.z)
@@ -40,7 +45,7 @@ export function gableFirewood(box: Box, elevation: Field, cottage: Cell, free: (
 }
 
 // A post as thick as a fence post carrying an eighth-voxel signboard on its face.
-export function waypost(box: Box, x: number, h: number, z: number, acrossBridge = false) {
+export function waypost(box: Box, x: number, h: number, z: number, acrossBridge = false): void {
   box(x, h + 3.5 * (1 / 8), z, quarterVoxel, 7 * (1 / 8), quarterVoxel, palette.wood);
   const face = 1 / 16;
   box(
@@ -54,7 +59,7 @@ export function waypost(box: Box, x: number, h: number, z: number, acrossBridge 
   );
 }
 
-export function footbridge(box: Box, west: number, east: number, bridgeZ: number, elevation: Field) {
+export function footbridge(box: Box, west: number, east: number, bridgeZ: number, elevation: Field): number {
   // All timber faces sit on the quarter-voxel grid, including the submerged
   // posts. The deck meets the higher bank with one step on the lower side.
   const deck = Math.max(elevation(east, bridgeZ), elevation(west, bridgeZ));
@@ -79,7 +84,7 @@ export function footbridge(box: Box, west: number, east: number, bridgeZ: number
 // under a timber tread. A cell that drops a layer carries a timber step a
 // quarter voxel high and deep on the side nearer the previous cell, so the
 // flight keeps the shared block size.
-export function shoreStairs(box: Box, route: Route) {
+export function shoreStairs(box: Box, route: Route): void {
   const halfVoxel = 0.5;
   route.forEach((p, i) => {
     const top = p.y;
@@ -115,15 +120,17 @@ export function stairTreads(route: Cell[], foundationTop: number, risers: number
   return route.map((p, i) => ({ ...p, y: foundationTop - 0.5 * Math.floor((i * risers) / (route.length - 1)) }));
 }
 
-export function pier(box: Box, end: Cell, pierX: number, pierZ: number, naturalHeight: Field) {
+export function pier(box: Box, end: Cell, pierX: number, pierZ: number, naturalHeight: Field): void {
   const dockTop = 0.5,
     length = 6 * quarterVoxel,
     width = 4 * quarterVoxel;
   // The final stair ends half a terrain cell beyond its centre.
-  const along = (forward: number, side: number) => ({
-    x: end.x + pierX * forward + pierZ * side,
-    z: end.z + pierZ * forward - pierX * side,
-  });
+  function along(forward: number, side: number) {
+    return {
+      x: end.x + pierX * forward + pierZ * side,
+      z: end.z + pierZ * forward - pierX * side,
+    };
+  }
   const middle = along(quarterVoxel + length / 2, 0);
   box(middle.x, dockTop - 1 / 8, middle.z, pierX ? length : width, quarterVoxel, pierX ? width : length, palette.wood);
   for (const forward of [1.5 * quarterVoxel, length + 1 / 8]) {

@@ -31,7 +31,7 @@ const fanPalm = designNames.palm.indexOf("Fan palm");
 // a beehive oven in the yard and water jars by the walls.
 // Its front keeps a half-voxel rhythm: the upper window stands over the
 // door, and a beam stands over each opening and pier.
-export function adobe(box: Box) {
+export function adobe(box: Box): void {
   const block = quarterBlocks(box);
   const { adobe: wall, sandstone } = palette;
   const { wood, tan: sawnWood } = palette;
@@ -86,7 +86,7 @@ export function adobe(box: Box) {
 }
 
 // A clay water jar on quarter-voxel cells, three quarters of a metre tall.
-function olla(box: Box) {
+function olla(box: Box): void {
   const cell = lattice(box, 1 / 16);
   const clay = palette.rust;
   cell(-1, 0, -1, 1, 1, 1, clay);
@@ -102,8 +102,12 @@ const rockTiers = [0.1, 0.16, 0.22, 0.3];
 type Rock = { ground: (x: number, z: number) => number; dunes: number };
 
 function rockForm(plan: string, relief: (x: number, z: number) => number, random: () => number): Rock {
-  const between = (a: number, b: number) => a + random() * (b - a);
-  const rough = (x: number, z: number) => relief(x / 1.6 + 50, z / 1.6 - 20);
+  function between(a: number, b: number) {
+    return a + random() * (b - a);
+  }
+  function rough(x: number, z: number) {
+    return relief(x / 1.6 + 50, z / 1.6 - 20);
+  }
   switch (plan) {
     // Lone buttes and spires stand far apart on an open plain, as in
     // Monument Valley.
@@ -132,7 +136,9 @@ function rockForm(plan: string, relief: (x: number, z: number) => number, random
     // mouth.
     case "canyon": {
       const phase = random() * Math.PI * 2;
-      const bend = (z: number) => 5 * Math.sin(z / 14 + phase) - 5 * Math.sin(phase) + 0.6 * z;
+      function bend(z: number) {
+        return 5 * Math.sin(z / 14 + phase) - 5 * Math.sin(phase) + 0.6 * z;
+      }
       return {
         dunes: 0.6,
         ground: (x, z) => {
@@ -183,41 +189,46 @@ export function buildDesert({
     rz: 2.5 + random(),
   };
   const phase = random() * Math.PI * 2;
-  const poolEdge = (x: number, z: number) => {
+  function poolEdge(x: number, z: number) {
     const angle = Math.atan2((z - pool.z) / pool.rz, (x - pool.x) / pool.rx);
     const edge = 1 + 0.15 * Math.sin(3 * angle + phase);
     return Math.hypot((x - pool.x) / pool.rx, (z - pool.z) / pool.rz) - edge;
-  };
-  const fromPool = (x: number, z: number) => Math.hypot((x - pool.x) / 1.4, z - pool.z);
+  }
+  function fromPool(x: number, z: number) {
+    return Math.hypot((x - pool.x) / 1.4, z - pool.z);
+  }
   const form = rockForm(plan, relief, random);
   // The rock keeps back from the pool, whatever its form.
-  const mesa = (x: number, z: number) => form.ground(x, z) - 0.6 * (1 - smooth(fromPool(x, z), 9, 20));
+  function mesa(x: number, z: number) {
+    return form.ground(x, z) - 0.6 * (1 - smooth(fromPool(x, z), 9, 20));
+  }
   // The mesas are bedded rock, which weathers. Erosion roughens the cliff
   // lines between tiers.
-  const tiers = (x: number, z: number) => {
+  function tiers(x: number, z: number) {
     const m = mesa(x, z) + 0.05 * relief(4 * x - 31, 4 * z + 17);
     return rockTiers.filter(t => m > t).length;
-  };
-  const bedrock = (x: number, z: number) => {
+  }
+  function bedrock(x: number, z: number) {
     const count = tiers(x, z);
     return count ? count * 2 * stratum + Math.max(0, relief(x * 1.7, z * 1.7)) : 0;
-  };
+  }
   const weathered = weatheredLand(seed, radius + 2, bedrock, (x, z) => poolEdge(x, z) < 0);
   // A grove follows the damp bed of a wash that wanders away from the pool.
   // The distance from its middle, counted beyond its ends.
-  const fromWash = (x: number, z: number) => {
+  function fromWash(x: number, z: number) {
     if (feature !== "grove") return Infinity;
     const out = x - pool.x;
     const middle = pool.z + 2.5 * Math.sin(out / 5 + phase) - 2.5 * Math.sin(phase) - 0.18 * Math.abs(out);
     return Math.hypot(Math.max(0, Math.abs(out) - 26), z - middle);
-  };
-  const wash = (x: number, z: number) =>
-    fromWash(x, z) < 1.9 - 0.03 * Math.abs(x - pool.x) + 0.6 * relief(x * 3, z * 3);
+  }
+  function wash(x: number, z: number) {
+    return fromWash(x, z) < 1.9 - 0.03 * Math.abs(x - pool.x) + 0.6 * relief(x * 3, z * 3);
+  }
   // Rolling dunes lie across the open floor in broad swells along the zero
   // contours of noise stretched across the wind. Each rises gently on its
   // windward side and drops more steeply in its lee, and grows taller where
   // a slower field of noise gathers the sand.
-  const dune = (x: number, z: number) => {
+  function dune(x: number, z: number) {
     if (tiers(x, z)) return 0;
     // Tall dunes keep further back from the pool.
     const open = smooth(fromPool(x, z), 6 * form.dunes, 12 * form.dunes) * smooth(fromWash(x, z), 2, 8);
@@ -226,20 +237,23 @@ export function buildDesert({
     const n = relief(0.8 * across + 9, 0.3 * along - 3);
     const crest = THREE.MathUtils.clamp(n < 0 ? 1 + n / 0.6 : 1 - n / 0.15, 0, 1);
     return form.dunes * (1 + 3 * smooth(relief(x / 2 + 40, z / 2 + 13), -0.3, 0.3)) * crest * open;
-  };
+  }
   const natural = cachedLattice((x, z) => {
     const edge = poolEdge(x, z);
     if (edge < 0) return edge < -0.35 ? -1 : -0.5;
     return 0.5 + Math.round(2 * Math.max(0, weathered.height(x, z) + dune(x, z))) / 2;
   }, radius + 2);
-  const wet = (x: number, z: number) => natural(x, z) < 0;
-  const greenery = (x: number, z: number) =>
-    poolEdge(x, z) < 1.1 + 0.4 * relief(x * 2, z * 2) || (wash(x, z) && weathered.height(x, z) < 0.5);
+  function wet(x: number, z: number) {
+    return natural(x, z) < 0;
+  }
+  function greenery(x: number, z: number) {
+    return poolEdge(x, z) < 1.1 + 0.4 * relief(x * 2, z * 2) || (wash(x, z) && weathered.height(x, z) < 0.5);
+  }
 
   // The house stands on level ground a few cells from the pool.
   // Widen the search until firm ground turns up.
-  const houseSite = (reach: number) =>
-    findSite(pool.x - reach - 8, pool.x + reach, pool.z - reach - 2, pool.z + reach, 1, (x, z) => {
+  function houseSite(reach: number) {
+    return findSite(pool.x - reach - 8, pool.x + reach, pool.z - reach - 2, pool.z + reach, 1, (x, z) => {
       const range = footprintRange(
         natural,
         x,
@@ -251,6 +265,7 @@ export function buildDesert({
       if (!range) return Infinity;
       return (range.high - range.low) * 8 + Math.abs(fromPool(x, z) - 7);
     });
+  }
   const house = houseSite(6) ?? houseSite(12) ?? houseSite(20) ?? houseSite(32)!;
   const floor = natural(house.x, house.z + 2);
   // A pueblo gathers more houses about the first.
@@ -272,8 +287,9 @@ export function buildDesert({
       });
       if (next) houses.push({ ...next, floor: natural(next.x, next.z + 2) });
     }
-  const elevation = (x: number, z: number) =>
-    houses.find(h => Math.abs(x - h.x) <= 3 && Math.abs(z - h.z) <= 2)?.floor ?? natural(x, z);
+  function elevation(x: number, z: number) {
+    return houses.find(h => Math.abs(x - h.x) <= 3 && Math.abs(z - h.z) <= 2)?.floor ?? natural(x, z);
+  }
   const cell = nearestCell(elevation);
 
   const batch = voxelBatch();

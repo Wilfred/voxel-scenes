@@ -1,5 +1,5 @@
 import { Vector3 } from "three";
-import { pitchedRoof, quarterBlocks, range } from "./building";
+import { pitchedRoof, quarterBlocks, range, type Blocks } from "./building";
 import { assetColours, palette } from "./palette";
 import { quarterVoxel } from "./scale";
 import type { Box } from "./voxels";
@@ -7,7 +7,7 @@ import type { Box } from "./voxels";
 // A timber hut for an Antarctic field party, red by default and six metres by
 // four, raised on stilts so that drifting snow blows underneath. Its door opens
 // on a deck at +z. Returns the top of its flue, for smoke.
-export function fieldHut(box: Box, wall: number = palette.red) {
+export function fieldHut(box: Box, wall: number = palette.red): Vector3 {
   const block = quarterBlocks(box);
   const { slate, wood } = palette;
   const { iron } = assetColours.mark;
@@ -16,8 +16,9 @@ export function fieldHut(box: Box, wall: number = palette.red) {
   const floor = 1;
   block(-6, floor, -4, 12, 1, 10, wood);
   // The walls are boarded, whatever their paint.
-  const raise: typeof block = (x, y, z, w, h, d, c, t) =>
+  function raise(...[x, y, z, w, h, d, c, t]: Parameters<Blocks>) {
     block(x, y + floor + 1, z, w, h, d, c, c === wall ? "boards" : t);
+  }
   range(
     raise,
     [-6, 6],
@@ -36,7 +37,7 @@ export function fieldHut(box: Box, wall: number = palette.red) {
 
 // An orange pyramid tent, three metres square and as tall, with a dark door at
 // +z and snow banked round its skirts to hold it down.
-export function pyramidTent(box: Box) {
+export function pyramidTent(box: Box): void {
   const block = quarterBlocks(box);
   const { orange } = assetColours.mark;
   block(-4, 0, -4, 8, 1, 8, assetColours.snow);
@@ -45,7 +46,7 @@ export function pyramidTent(box: Box) {
 }
 
 // A sledge four metres long, loaded with crates and a rolled tent.
-export function sledge(box: Box) {
+export function sledge(box: Box): void {
   const block = quarterBlocks(box);
   const { wood, tan, red } = palette;
   for (const z of [-2, 1]) block(-4, 0, z, 8, 0.5, 1, wood);

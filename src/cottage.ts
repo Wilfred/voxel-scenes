@@ -3,7 +3,7 @@ import { pitchedRoof, quarterBlocks, range, shifted, swapped, type Roof, type Ro
 import { quarterVoxel } from "./scale";
 import { palette } from "./palette";
 import type { Cell } from "./cells";
-import type { clearings } from "./clearings";
+import type { Clearings } from "./clearings";
 import { findSite, terraceCost, type Field, type Search } from "./sites";
 import { facing, type Box } from "./voxels";
 
@@ -150,7 +150,7 @@ const houses: House[] = [
   },
 ];
 
-export function cottageDoor(design: number) {
+export function cottageDoor(design: number): number {
   for (const wing of houses[design].wings) {
     const door = wing.front[0].pattern.indexOf("DD");
     if (door >= 0) return (wing.x[0] + door + 1) * quarterVoxel;
@@ -158,7 +158,7 @@ export function cottageDoor(design: number) {
   return 0;
 }
 
-export function buildCottage(box: Box, design: number) {
+export function buildCottage(box: Box, design: number): Vector3 {
   const house = houses[design];
   const { walling, covering } = house;
   const block = quarterBlocks(box);
@@ -195,8 +195,6 @@ export function buildCottage(box: Box, design: number) {
   const [x, z] = house.chimneys[0];
   return new Vector3((x + 1) * quarterVoxel, (ridgeTop + 2) * quarterVoxel, (z + 1) * quarterVoxel);
 }
-
-type Clearings = ReturnType<typeof clearings>;
 
 type Cottage = Cell & {
   // The cell in front of the door, where paths start, and the floor height there.
@@ -240,7 +238,9 @@ export function placeCottage(
   const chimney = buildCottage(facing(box, x, floor, z, fx, fz), design);
   chimney.set(x + chimney.x * fz + chimney.z * fx, floor + chimney.y, z - chimney.x * fx + chimney.z * fz);
   const [halfX, halfZ] = fx ? [1.5, 2.5] : [2.5, 1.5];
-  const footprint = (px: number, pz: number) => Math.abs(px - x) <= halfX && Math.abs(pz - z) <= halfZ;
+  function footprint(px: number, pz: number) {
+    return Math.abs(px - x) <= halfX && Math.abs(pz - z) <= halfZ;
+  }
   clear.circle(site, 3.5);
   return {
     x,

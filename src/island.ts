@@ -71,7 +71,9 @@ export function buildIsland(
     (i, j) => Math.floor(weathered.height(i, j)) * halfVoxel,
     (depthExtent / 2 + 4) / halfVoxel,
   );
-  const naturalHeight = (x: number, z: number) => lattice(x / halfVoxel, z / halfVoxel);
+  function naturalHeight(x: number, z: number) {
+    return lattice(x / halfVoxel, z / halfVoxel);
+  }
 
   // Survey water cells touching dry land. Ranking the nearest one for each
   // shelf lets the house face a short, visible route into the sheltered cove.
@@ -86,8 +88,9 @@ export function buildIsland(
   // flood inward from the edge of the survey through water a voxel deep.
   const surveyX = Math.ceil(40 * density),
     surveyZ = Math.ceil(30 * density);
-  const navigable = (x: number, z: number) =>
-    Math.abs(x) <= surveyX && Math.abs(z) <= surveyZ && naturalHeight(x, z) <= -2 * halfVoxel;
+  function navigable(x: number, z: number) {
+    return Math.abs(x) <= surveyX && Math.abs(z) <= surveyZ && naturalHeight(x, z) <= -2 * halfVoxel;
+  }
   const seaward = new Set<string>();
   const flood: Cell[] = [];
   for (let x = -surveyX; x <= surveyX; x += halfVoxel) for (const z of [-surveyZ, surveyZ]) flood.push({ x, z });
@@ -139,8 +142,8 @@ export function buildIsland(
   }
   const { search, cove } = shape;
   // `away` is the cost of facing other than toward the camera.
-  const cottageSite = (area: typeof search, lowest: number, away = shape.facesFront ? Infinity : 30) =>
-    findSite(
+  function cottageSite(area: typeof search, lowest: number, away = shape.facesFront ? Infinity : 30) {
+    return findSite(
       Math.round(area.left / halfVoxel) * halfVoxel,
       Math.round(area.right / halfVoxel) * halfVoxel,
       Math.round(area.back / halfVoxel) * halfVoxel,
@@ -172,6 +175,7 @@ export function buildIsland(
         );
       },
     );
+  }
   // A low island may offer no high terrace, or none on its headland.
   const anywhere = { left: -34 * density, right: 34 * density, back: -24 * density, front: 24 * density };
   const cottage =
@@ -201,9 +205,12 @@ export function buildIsland(
   }
   const treads = stairTreads(route, foundationTop, risers);
   const stairs = new Set(route.map(p => cellKey(p.x, p.z)));
-  const onStairs = (x: number, z: number) => stairs.has(cellKey(x, z));
-  const nearSteps = (x: number, z: number, margin: number) =>
-    route.some(p => Math.abs(x - p.x) <= margin && Math.abs(z - p.z) <= margin);
+  function onStairs(x: number, z: number) {
+    return stairs.has(cellKey(x, z));
+  }
+  function nearSteps(x: number, z: number, margin: number) {
+    return route.some(p => Math.abs(x - p.x) <= margin && Math.abs(z - p.z) <= margin);
+  }
   const facadeAngle = Math.atan2(forwardX, forwardZ);
   const doorOffset = cottageDoor(cottageDesign);
   const centreX = cottageX - sideX * doorOffset;
@@ -232,12 +239,20 @@ export function buildIsland(
   const silt = new THREE.Color(palette.silt);
   const bedColor = new THREE.Color();
   // Silt gathers in irregular patches across the bed.
-  const patches = (x: number, z: number) => relief(3 * x - 53, 3 * z + 37);
-  const bedDepth = (x: number, z: number, y: number) => THREE.MathUtils.clamp(-y / 7 + patches(x, z) * 0.25, 0, 1);
+  function patches(x: number, z: number) {
+    return relief(3 * x - 53, 3 * z + 37);
+  }
+  function bedDepth(x: number, z: number, y: number) {
+    return THREE.MathUtils.clamp(-y / 7 + patches(x, z) * 0.25, 0, 1);
+  }
   // The smooth deep floor grades between the shallow and deep colours.
-  const floorTint = (x: number, z: number, y: number) => bedColor.copy(wetSand).lerp(silt, bedDepth(x, z, y));
+  function floorTint(x: number, z: number, y: number) {
+    return bedColor.copy(wetSand).lerp(silt, bedDepth(x, z, y));
+  }
   const planter = treePlanter(box, designs, seed);
-  const atSea = (x: number, z: number) => naturalHeight(x, z) < 0;
+  function atSea(x: number, z: number) {
+    return naturalHeight(x, z) < 0;
+  }
   function plantTree(x: number, top: number, z: number, species: Species, young: boolean, design?: number) {
     planter(x, top, z, species, young, design, false, species === "palm" ? seawardLean(x, z, atSea) : undefined);
   }
@@ -327,14 +342,14 @@ export function buildIsland(
     // How far wooded land between a site and the opening camera rises above the
     // line of sight to it.
     const toward = towardCamera(facadeAngle);
-    const hidden = (x: number, z: number, h: number) => {
+    function hidden(x: number, z: number, h: number) {
       let most = 0;
       for (let k = 4; k < 50 * density; k++) {
         const [px, pz] = [x + k * toward.x, z + k * toward.z].map(v => Math.round(v / halfVoxel) * halfVoxel);
         if (!atSea(px, pz)) most = Math.max(most, naturalHeight(px, pz) + 3 - (h + 1 + 0.23 * k));
       }
       return most;
-    };
+    }
     // Cliffs can cut a landing off, and then the houses stand along the shore
     // without a way between them.
     let cutOff = small;
@@ -342,7 +357,7 @@ export function buildIsland(
     for (const design of small ? neighbours : [1 + 3 * (seed % 2), ...neighbours]) {
       const reached = new Set(walks(140).map(p => cellKey(p.x, p.z)));
       const doorX = Math.round(cottageDoor(design) / halfVoxel) * halfVoxel;
-      const cost = (x: number, z: number, h: number) => {
+      function cost(x: number, z: number, h: number) {
         if (taken.some(island => island.has(cellKey(x, z)))) return Infinity;
         const front = naturalHeight(x + doorX, z + 2);
         if ((!cutOff && !reached.has(cellKey(x + doorX, z + 2))) || Math.abs(front - h) > halfVoxel) return Infinity;
@@ -352,7 +367,7 @@ export function buildIsland(
           Math.hypot(x - centreX, z - centreZ) * 0.2 +
           (small ? 10 * hidden(x, z, h) : 0)
         );
-      };
+      }
       let house = buildSite(2, 1.5, 7, cost);
       if (!house && !extraChimneys.length) {
         cutOff = true;
@@ -367,11 +382,12 @@ export function buildIsland(
       for (const p of way?.approach ?? []) lanes.add(cellKey(p.x, p.z));
     }
   }
-  const built = (x: number, z: number) =>
-    pads.some(
+  function built(x: number, z: number) {
+    return pads.some(
       // Palms leave the front of each house open to the view.
       pad => Math.abs(x - pad.x) <= pad.halfX + 1.5 && z >= pad.z - pad.halfZ - 1.5 && z <= pad.z + pad.halfZ + 6,
     );
+  }
 
   // The selected approach to a loft site becomes the path to its door.
   const approaches = walks(density >= 1.5 ? 28 : 0);
@@ -384,9 +400,12 @@ export function buildIsland(
     (x, z) => height(x, z) + halfVoxel,
     (x, z) => Math.hypot(x - centreX, z - centreZ) > 2.5 && !onStairs(x, z) && !built(x, z),
   );
-  const snap = (v: number) => Math.round(v * 2) / 2;
-  const rocky = (x: number, z: number) =>
-    weathered.rocky(x / halfVoxel, z / halfVoxel, (i, j) => height(i * halfVoxel, j * halfVoxel) / halfVoxel);
+  function snap(v: number) {
+    return Math.round(v * 2) / 2;
+  }
+  function rocky(x: number, z: number) {
+    return weathered.rocky(x / halfVoxel, z / halfVoxel, (i, j) => height(i * halfVoxel, j * halfVoxel) / halfVoxel);
+  }
   const landX = Math.ceil(42 * density),
     landZ = Math.ceil(28 * density);
   // Survey the shallow shelf across the depth map so its steps
@@ -534,14 +553,19 @@ export function buildIsland(
     // grid.
     const size = Math.max(1, Math.round((0.22 + random() * 0.52) / quarterVoxel));
     const [w, h, d] = [size, Math.max(1, Math.round(size * 0.7)), Math.max(1, Math.round(size * 0.8))];
-    const snap = (v: number, n: number) => (Math.round(v / quarterVoxel - n / 2) + n / 2) * quarterVoxel;
+    function snap(v: number, n: number) {
+      return (Math.round(v / quarterVoxel - n / 2) + n / 2) * quarterVoxel;
+    }
     box(snap(x, w), snap(y, h), snap(z, d), w * quarterVoxel, h * quarterVoxel, d * quarterVoxel, palette.stone);
   }
   const landing = { x: end.x + pierX, z: end.z + pierZ };
   const home = { x: centreX, z: centreZ };
-  const awayFromHome = (x: number, z: number, distance: number) => Math.hypot(x - home.x, z - home.z) > distance;
-  const inFrame = (x: number, z: number, margin: number) =>
-    Math.abs(x) + margin < bounds.width / 2 && Math.abs(z) + margin < bounds.depth / 2;
+  function awayFromHome(x: number, z: number, distance: number) {
+    return Math.hypot(x - home.x, z - home.z) > distance;
+  }
+  function inFrame(x: number, z: number, margin: number) {
+    return Math.abs(x) + margin < bounds.width / 2 && Math.abs(z) + margin < bounds.depth / 2;
+  }
   // Favour the side of the island the camera sees.
   const facingCamera = cameraSide(facadeAngle, { x: 0, z: 0 }, 0.2);
   // Gulls float in the shallows along a stretch of shore away from the
@@ -569,15 +593,17 @@ export function buildIsland(
   // Boats and gulls in flight draw from their own stream so they leave
   // the landscape and the other wildlife in place.
   const harbour = harbourRandom(seed);
-  const sounding = (x: number, z: number) => (model && !inFrame(x, z, 1) ? 0 : -naturalHeight(snap(x), snap(z)));
+  function sounding(x: number, z: number) {
+    return model && !inFrame(x, z, 1) ? 0 : -naturalHeight(snap(x), snap(z));
+  }
   const moored = mooredBoat(box, landing, [pierX, pierZ], sounding, seed);
   const halfWidth = bounds.width / 2 - 2,
     halfDepth = bounds.depth / 2 - 2;
   const frame = { left: -halfWidth, right: halfWidth, back: -halfDepth, front: halfDepth };
   // The dinghy sails clear of the cottage and landing, heading out to sea.
   const fleet: { x: number; z: number; radius: number }[] = [];
-  const sail = () =>
-    dinghyOffshore(
+  function sail() {
+    return dinghyOffshore(
       box,
       frame,
       sounding,
@@ -599,6 +625,7 @@ export function buildIsland(
       seed,
       fleet.length,
     );
+  }
   for (let i = 0; i < (dealt?.feature === "regatta" ? 5 : 1); i++) {
     const boat = sail();
     if (boat) fleet.push({ ...boat, radius: 5 });
@@ -606,15 +633,17 @@ export function buildIsland(
   // Gulls in flight keep over the mainland rather than a narrow spit or
   // sand bar, prefer the far side from the cottage, and leave the floating
   // flock to itself.
-  const land = (x: number, z: number) => naturalHeight(snap(x), snap(z)) >= 1;
-  const mainland = (x: number, z: number) => {
+  function land(x: number, z: number) {
+    return naturalHeight(snap(x), snap(z)) >= 1;
+  }
+  function mainland(x: number, z: number) {
     let around = 0;
     for (let k = 0; k < 8; k++) {
       const angle = (k / 8) * Math.PI * 2;
       if (land(x + 4 * density * Math.cos(angle), z + 4 * density * Math.sin(angle))) around++;
     }
     return around >= 7;
-  };
+  }
   gullsInFlight(
     box,
     frame,

@@ -47,7 +47,7 @@ type Landscape = {
   flight?: THREE.Vector3;
 };
 
-function disposeLandscape({ generated, water, swell }: Landscape) {
+function disposeLandscape({ generated, water, swell }: Landscape): void {
   for (const part of [generated.mesh, ...(generated.extras ?? []), ...water]) {
     part.removeFromParent();
     part.geometry.dispose();
@@ -134,7 +134,9 @@ if (!context) {
   sun.castShadow = true;
   const today = new Date();
   // The scene's seed for today, until another is asked for.
-  const todaysSeed = () => dealtSeed(sceneSelect.value, today, dailySeed(today));
+  function todaysSeed() {
+    return dealtSeed(sceneSelect.value, today, dailySeed(today));
+  }
   let seed = 0;
   let showsToday = true;
   const requestedSeason = params.get("season");
@@ -490,8 +492,9 @@ if (!context) {
   // hills can reach the top, so they may pass above it.
   function keepInFrame(parts: THREE.Mesh[], flight: THREE.Vector3, close: boolean) {
     const place = flight.clone().project(camera);
-    const inFrame = (value: number, centre: number, low: number, high: number) =>
-      centre + THREE.MathUtils.clamp((value - centre) * fit.zoom, low, high) / fit.zoom;
+    function inFrame(value: number, centre: number, low: number, high: number) {
+      return centre + THREE.MathUtils.clamp((value - centre) * fit.zoom, low, high) / fit.zoom;
+    }
     place.x = inFrame(place.x, fit.centerX, -0.6, close ? 0.1 : 0.5);
     if (aspect() < 1) place.y = inFrame(place.y, fit.centerY, close ? 0.35 : -1, close ? 0.5 : 0.8);
     place.unproject(camera);
@@ -728,10 +731,10 @@ if (!context) {
   texturesInput.checked = showTextures.value = params.get("textures") === "on";
   update();
   // Restore a turned, zoomed or panned view from the URL.
-  const number = (key: string) => {
+  function number(key: string) {
     const value = Number(params.get(key) ?? NaN);
     return Number.isFinite(value) ? value : 0;
-  };
+  }
   const yaw = THREE.MathUtils.degToRad(number("yaw"));
   const tilt = THREE.MathUtils.degToRad(number("tilt"));
   if (yaw || tilt) {

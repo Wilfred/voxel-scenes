@@ -56,7 +56,7 @@ function trees(species: Species): Asset[] {
   }));
 }
 
-function groundGrid(bounds: THREE.Box3, reach: number) {
+function groundGrid(bounds: THREE.Box3, reach: number): THREE.GridHelper {
   const cell = 1 / metresPerVoxel;
   const cells = 2 * Math.ceil(reach / cell);
   const grid = new THREE.GridHelper(cells * cell, cells, 0x8f9c86, 0x8f9c86);
@@ -69,7 +69,7 @@ function groundGrid(bounds: THREE.Box3, reach: number) {
 }
 
 // Look at a point from an angle, `distance` away.
-function aim(camera: THREE.Camera, target: THREE.Vector3, yaw: number, pitch: number, distance: number) {
+function aim(camera: THREE.Camera, target: THREE.Vector3, yaw: number, pitch: number, distance: number): void {
   const horizontal = Math.cos(pitch);
   camera.position
     .set(Math.sin(yaw) * horizontal, Math.sin(pitch), Math.cos(yaw) * horizontal)
@@ -80,7 +80,9 @@ function aim(camera: THREE.Camera, target: THREE.Vector3, yaw: number, pitch: nu
 
 // One model filling the screen, to rotate, pan and zoom. Browsers without
 // element fullscreen, such as Safari on iPhone, show it over the whole page.
-function fullScreenViewer(draw: (canvas: HTMLCanvasElement, camera: THREE.Camera, study: Study) => void) {
+function fullScreenViewer(
+  draw: (canvas: HTMLCanvasElement, camera: THREE.Camera, study: Study) => void,
+): (next: Study) => void {
   const dialog = document.createElement("dialog");
   dialog.className = "viewer";
   const screen = document.createElement("div");
@@ -163,7 +165,7 @@ function fullScreenViewer(draw: (canvas: HTMLCanvasElement, camera: THREE.Camera
   };
 }
 
-function library(renderer: THREE.WebGLRenderer) {
+function library(renderer: THREE.WebGLRenderer): void {
   const collection = document.querySelector<HTMLElement>("#collection")!;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(skyColours.forestSky);
@@ -377,17 +379,17 @@ function library(renderer: THREE.WebGLRenderer) {
 }
 
 // "darkGreen" becomes "Dark green".
-function label(key: string) {
+function label(key: string): string {
   const words = key.replace(/[A-Z]/g, c => " " + c.toLowerCase());
   return words[0].toUpperCase() + words.slice(1);
 }
 
-function hex(colour: number) {
+function hex(colour: number): string {
   return "#" + new THREE.Color(colour).getHexString();
 }
 
 // Swatches for each family of main colours. Asset colours are left out.
-function paletteSection() {
+function paletteSection(): void {
   const section = document.createElement("section");
   section.id = "palette";
   const heading = document.createElement("h2");

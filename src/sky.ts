@@ -24,9 +24,17 @@ const skyShader = `
   }
 `;
 
+type Sky = {
+  texture: THREE.CubeTexture;
+  update: (seed: number, preset: LightingPreset, horizon: number, haze: number, density: number) => void;
+  drift: (seconds: number) => boolean;
+  renderVista: (view: THREE.PerspectiveCamera) => void;
+  receiveCloudShadows: (material: THREE.Material) => void;
+};
+
 // Draw the vista sky at screen resolution and bake its reflection for the water.
 // Translation and zoom never bring the cloud layer down into the landscape.
-export function createSky(renderer: THREE.WebGLRenderer) {
+export function createSky(renderer: THREE.WebGLRenderer): Sky {
   const scene = new THREE.Scene();
   const uniforms = {
     horizon: { value: new THREE.Color() },

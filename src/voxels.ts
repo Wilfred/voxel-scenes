@@ -59,10 +59,12 @@ export function facing(box: Box, x: number, y: number, z: number, forwardX: numb
     );
 }
 
+export type Lattice = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, color: number) => void;
+
 // Lay out a small model on its own lattice of `size`-sized cells, giving the
 // opposite corners of each block in cells. One lattice keeps one detail scale.
-export function lattice(box: Box, size: number) {
-  return (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, color: number) =>
+export function lattice(box: Box, size: number): Lattice {
+  return (x0, y0, z0, x1, y1, z1, color) =>
     box(
       ((x0 + x1) / 2) * size,
       ((y0 + y1) / 2) * size,
@@ -96,12 +98,19 @@ export class VoxelMesh extends THREE.Mesh<THREE.BufferGeometry, THREE.MeshLamber
   }
 }
 
-export function voxelBatch() {
+export type VoxelBatch = {
+  box: Box;
+  terrainLayer: () => Box;
+  buildMesh: (overlap?: number) => VoxelMesh;
+  blocks: number[];
+};
+
+export function voxelBatch(): VoxelBatch {
   // Store nine numbers per box; build the surface only once.
   const blocks: number[] = [];
-  const box: Box = (x, y, z, w, h, d, color, yaw = 0, texture) => {
+  function box(...[x, y, z, w, h, d, color, yaw = 0, texture]: Parameters<Box>) {
     blocks.push(x, y, z, w, h, d, color, yaw, textureLayer(color, w, h, d, texture));
-  };
+  }
   // A contiguous run of identical columns has the same silhouette and shading.
   // Each colour keeps one texture within a layer.
   function terrainLayer(): Box {
@@ -124,13 +133,15 @@ export function voxelBatch() {
       }
     };
   }
-  const buildMesh = (overlap?: number) => new VoxelMesh(blocks, overlap);
+  function buildMesh(overlap?: number) {
+    return new VoxelMesh(blocks, overlap);
+  }
   return { box, terrainLayer, buildMesh, blocks };
 }
 
 // Boxes drawn unlit and casting no shadow, so lamps and fairy lights shine
 // at dusk whatever the lighting.
-export function glowBatch() {
+export function glowBatch(): { box: Box; buildMesh: () => VoxelMesh } {
   const { box, buildMesh } = voxelBatch();
   return {
     box,

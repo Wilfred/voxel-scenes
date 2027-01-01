@@ -31,7 +31,7 @@ const refreshSeconds = 300;
 
 type Config = { size?: string; light?: string };
 
-function dataDirectory() {
+function dataDirectory(): string {
   if (process.platform === "darwin") return join(homedir(), "Library", "Application Support", "Voxel Scenes");
   if (process.platform === "win32") return join(process.env.LOCALAPPDATA ?? homedir(), "Voxel Scenes");
   return join(process.env.XDG_DATA_HOME || join(homedir(), ".local", "share"), "voxel-scenes");
@@ -45,7 +45,7 @@ async function readConfig(directory: string): Promise<Config> {
   }
 }
 
-function checkConfig({ size, light }: Config) {
+function checkConfig({ size, light }: Config): void {
   if (size && !wallpaperSizes.includes(size)) throw new Error(`--size must be one of ${wallpaperSizes.join(", ")}.`);
   if (light && !daylight.some(stop => stop.key === light)) {
     throw new Error(`--light must be one of ${daylight.map(stop => stop.key).join(", ")}.`);
@@ -53,7 +53,7 @@ function checkConfig({ size, light }: Config) {
 }
 
 // Download `url` to `path`, replacing it only once the whole image has arrived.
-async function download(url: URL, path: string) {
+async function download(url: URL, path: string): Promise<void> {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`Could not download ${url.href} (HTTP ${response.status}).`);
   const temporary = `${path}.download`;
@@ -61,7 +61,7 @@ async function download(url: URL, path: string) {
   await rename(temporary, path);
 }
 
-function powershell(script: string, env: Record<string, string> = {}) {
+function powershell(script: string, env: Record<string, string> = {}): void {
   execFileSync(
     "powershell.exe",
     ["-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64")],
@@ -69,7 +69,7 @@ function powershell(script: string, env: Record<string, string> = {}) {
   );
 }
 
-function setWallpaper(path: string) {
+function setWallpaper(path: string): void {
   if (process.platform === "darwin") {
     execFileSync(
       "/usr/bin/osascript",
@@ -110,8 +110,9 @@ function setWallpaper(path: string) {
     );
   } else {
     const uri = pathToFileURL(path).href;
-    const gsettings = (key: string, value: string) =>
-      execFileSync("gsettings", ["set", "org.gnome.desktop.background", key, value], { stdio: "inherit" });
+    function gsettings(key: string, value: string) {
+      return execFileSync("gsettings", ["set", "org.gnome.desktop.background", key, value], { stdio: "inherit" });
+    }
     gsettings("picture-options", "zoom");
     gsettings("picture-uri", uri);
     try {
@@ -122,7 +123,7 @@ function setWallpaper(path: string) {
   }
 }
 
-async function update(options: Config, onlyIfStale = false) {
+async function update(options: Config, onlyIfStale = false): Promise<void> {
   const config = { ...(await readConfig(dirname(import.meta.filename))), ...options };
   checkConfig(config);
   const now = new Date();
@@ -145,13 +146,13 @@ async function update(options: Config, onlyIfStale = false) {
   console.log(`Wallpaper set to ${path}`);
 }
 
-function schedulePaths() {
+function schedulePaths(): string[] {
   if (process.platform === "darwin") return [join(homedir(), "Library", "LaunchAgents", `${label}.plist`)];
   const units = join(process.env.XDG_CONFIG_HOME || join(homedir(), ".config"), "systemd", "user");
   return [join(units, "voxel-scenes-wallpaper.service"), join(units, "voxel-scenes-wallpaper.timer")];
 }
 
-async function schedule(script: string, directory: string) {
+async function schedule(script: string, directory: string): Promise<void> {
   if (process.platform === "win32") {
     powershell(
       `
@@ -171,8 +172,9 @@ async function schedule(script: string, directory: string) {
   const [unit, timer] = schedulePaths();
   await mkdir(dirname(unit), { recursive: true });
   if (process.platform === "darwin") {
-    const string = (value: string) =>
-      `<string>${value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")}</string>`;
+    function string(value: string) {
+      return `<string>${value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")}</string>`;
+    }
     const log = join(directory, "wallpaper.log");
     await writeFile(
       unit,
@@ -205,7 +207,9 @@ ${hours.map(hour => `    <dict><key>Hour</key><integer>${hour}</integer><key>Min
     return;
   }
 
-  const quote = (value: string) => `"${value.replaceAll("\\", "\\\\").replaceAll('"', '\\"').replaceAll("%", "%%")}"`;
+  function quote(value: string) {
+    return `"${value.replaceAll("\\", "\\\\").replaceAll('"', '\\"').replaceAll("%", "%%")}"`;
+  }
   await writeFile(
     unit,
     `[Unit]
@@ -236,7 +240,7 @@ WantedBy=timers.target
   execFileSync("systemctl", ["--user", "enable", "--now", basename(timer)], { stdio: "inherit" });
 }
 
-async function install(options: Config) {
+async function install(options: Config): Promise<void> {
   checkConfig(options);
   const source = import.meta.filename;
   if (!source.endsWith(".mjs")) throw new Error("Install from wallpaper.mjs, which `npm run build` writes to dist/.");
@@ -256,7 +260,7 @@ async function install(options: Config) {
   console.log(`Installed in ${directory}. The wallpaper updates at ${times}, catching up at login.`);
 }
 
-async function uninstall() {
+async function uninstall(): Promise<void> {
   if (process.platform === "win32") {
     powershell(`Unregister-ScheduledTask -TaskName '${taskName}' -Confirm:$false -ErrorAction SilentlyContinue`);
   } else if (process.platform === "darwin") {

@@ -23,7 +23,7 @@ const browser = await chromium.launch({
 
 // Save the PNG the page exports for `url`, with the page's clock fixed at
 // `date` so it picks that day's seed and season.
-async function savePng(url: URL, path: string, date: Date) {
+async function savePng(url: URL, path: string, date: Date): Promise<void> {
   const page = await browser.newPage({ viewport: { width: 960, height: 540 }, timezoneId: "UTC" });
   try {
     page.setDefaultTimeout(300_000);

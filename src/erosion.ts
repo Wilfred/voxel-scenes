@@ -58,7 +58,7 @@ function weather(
   // proportion to the slope, and slides faster wherever the slope exceeds
   // its angle of repose. A cell sheds at most a fifth of its cover to each
   // neighbour.
-  const exchange = (a: number, b: number) => {
+  function exchange(a: number, b: number) {
     const fallA = rock[a] - surface[b] - (0.6 + 3.4 * hard[a]);
     if (fallA > 0) {
       dRock[a] -= 0.2 * fallA;
@@ -76,7 +76,7 @@ function weather(
     const moved = Math.min(0.2 * cover[from], 0.15 * slope + 0.45 * Math.max(0, slope - 0.5));
     dCover[from] -= moved;
     dCover[to] += moved;
-  };
+  }
 
   for (let step = 0; step < iterations; step++) {
     for (let k = 0; k < cells; k++) surface[k] = rock[k] + cover[k];
@@ -136,11 +136,13 @@ function weather(
     }
   }
 
-  const sample = (grid: Float64Array) => (x: number, z: number) => {
-    const i = Math.min(span - 1, Math.max(0, Math.round(x) + half)),
-      j = Math.min(span - 1, Math.max(0, Math.round(z) + half));
-    return grid[i + j * span];
-  };
+  function sample(grid: Float64Array) {
+    return (x: number, z: number) => {
+      const i = Math.min(span - 1, Math.max(0, Math.round(x) + half)),
+        j = Math.min(span - 1, Math.max(0, Math.round(z) + half));
+      return grid[i + j * span];
+    };
+  }
   for (let k = 0; k < cells; k++) surface[k] = rock[k] + cover[k];
   return { surface: sample(surface), cover: sample(cover) };
 }
@@ -159,6 +161,11 @@ export function beddedRock(seed: number): Hardness {
   };
 }
 
+type WeatheredLand = {
+  height: Field;
+  rocky: (x: number, z: number, ground: Field) => boolean;
+};
+
 // Weather the land of a scene within `radius` cells of the origin, from its
 // unweathered `landform`, leaving the `fixed` cells, such as water, as they
 // are. Off the grid the land keeps its landform. The harder the rock, the
@@ -169,10 +176,12 @@ export function weatheredLand(
   landform: Field,
   fixed: (x: number, z: number) => boolean,
   hardness = beddedRock(seed),
-) {
+): WeatheredLand {
   const half = Math.ceil(radius);
   const { surface, cover } = weather(landform, hardness, half, fixed);
-  const onGrid = (x: number, z: number) => Math.abs(Math.round(x)) < half && Math.abs(Math.round(z)) < half;
+  function onGrid(x: number, z: number) {
+    return Math.abs(Math.round(x)) < half && Math.abs(Math.round(z)) < half;
+  }
   return {
     // The weathered height, before a scene rounds it to its layers. Land
     // standing above the water, at zero, wears down no lower than it.

@@ -12,7 +12,7 @@ export const windmillHub = new THREE.Vector3(0, hub * quarterVoxel, 6.5 * quarte
 // woods, with a timber reefing stage above the door. It faces +z, with the
 // door and the sails on that side. The sails are drawn apart by
 // windmillSails, so they can turn.
-export function windmill(box: Box) {
+export function windmill(box: Box): void {
   const block = quarterBlocks(box);
   block(-6, -4, -6, 12, 4, 12, p.stone);
   const wall = p.white;
@@ -36,7 +36,7 @@ export function windmill(box: Box) {
 // hub. Each sail is a timber stock with a canvas panel on its trailing side,
 // edged in timber, as the sails turn clockwise seen from the front. They
 // sweep about eighteen metres, clear of the stage.
-export function windmillSails(box: Box) {
+export function windmillSails(box: Box): void {
   const block = quarterBlocks(box);
   const length = 17,
     width = 4;
@@ -60,7 +60,7 @@ export function windmillSails(box: Box) {
 }
 
 // The mill with its sails at rest in a cross.
-export function windmillAtRest(box: Box) {
+export function windmillAtRest(box: Box): void {
   windmill(box);
   windmillSails(at(box, windmillHub.x, windmillHub.y, windmillHub.z));
 }

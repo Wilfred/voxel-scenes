@@ -8,13 +8,16 @@ import pMap from "p-map";
 import { createServer } from "vite";
 import { terrainDensity } from "../src/density.ts";
 import type { Generated } from "../src/landscape.ts";
+import type { Cards } from "../src/variety.ts";
 
 const server = await createServer({
   server: { middlewareMode: true, hmr: false, ws: false },
   appType: "custom",
   logLevel: "error",
 });
-export const load = (path: string) => server.ssrLoadModule(path);
+export function load(path: string): Promise<unknown> {
+  return server.ssrLoadModule(path);
+}
 const { scenes } = (await load("/src/scenes.ts")) as typeof import("../src/scenes.ts");
 const { dailySeed } = (await load("/src/random.ts")) as typeof import("../src/random.ts");
 const { decks } = (await load("/src/variety.ts")) as typeof import("../src/variety.ts");
@@ -30,7 +33,7 @@ const sweeps: { density: number; seeds: number[]; dealt?: boolean }[] = [
 ];
 
 // Every layout with every feature a scene can be dealt, each on its own seed.
-function combinations(scene: string) {
+function combinations(scene: string): Cards[] {
   const { plans, features } = decks[scene] ?? { plans: [], features: [] };
   return plans.flatMap(plan => features.map(feature => ({ plan, feature })));
 }
@@ -40,7 +43,7 @@ const only = process.env.SCENE?.split(",");
 const checked = Object.entries(scenes).filter(([name]) => !only || only.includes(name));
 
 // Run this script again for one scene, adding what it reports to `failures`.
-async function checkApart(name: string, failures: string[]) {
+async function checkApart(name: string, failures: string[]): Promise<void> {
   const child = fork(process.argv[1], process.argv.slice(2), { env: { ...process.env, SCENE: name } });
   child.on("message", (found: string[]) => {
     // Every process finds the same faults in the palettes and vehicles.
@@ -52,7 +55,10 @@ async function checkApart(name: string, failures: string[]) {
 
 // Generate each landscape and pass it to `inspect`, adding any that fail to
 // generate to `failures`.
-export async function sweep(failures: string[], inspect: (landscape: Generated, label: string, name: string) => void) {
+export async function sweep(
+  failures: string[],
+  inspect: (landscape: Generated, label: string, name: string) => void,
+): Promise<void> {
   if (checked.length > 1) {
     await server.close();
     await pMap(checked, ([name]) => checkApart(name, failures), { concurrency: availableParallelism() });
@@ -84,7 +90,7 @@ export async function sweep(failures: string[], inspect: (landscape: Generated, 
 
 // Print the failures and exit, or say what was checked. A process checking one
 // scene of several hands its failures back instead.
-export function report(failures: string[], passed: string) {
+export function report(failures: string[], passed: string): void {
   if (process.send) {
     process.send(failures);
     return;

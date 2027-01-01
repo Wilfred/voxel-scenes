@@ -2,10 +2,10 @@ import { SimplexNoise } from "three/addons/math/SimplexNoise.js";
 import { palette } from "./palette";
 import { seededRandom } from "./random";
 import type { Field } from "./sites";
-import type { Box, voxelBatch } from "./voxels";
+import type { Box, VoxelBatch } from "./voxels";
 
 // Sample in world coordinates so revealing more terrain also reveals new hills.
-export function terrainField(seed: number) {
+export function terrainField(seed: number): (x: number, z: number) => number {
   const field = new SimplexNoise({ random: seededRandom(seed) });
   return (x: number, z: number) =>
     0.57 * field.noise(x / 86, z / 86) +
@@ -14,10 +14,9 @@ export function terrainField(seed: number) {
 }
 
 // Sample a field on whole terrain cells at the cell nearest a point.
-export const nearestCell =
-  (field: Field): Field =>
-  (x, z) =>
-    field(Math.round(x), Math.round(z));
+export function nearestCell(field: Field): Field {
+  return (x, z) => field(Math.round(x), Math.round(z));
+}
 
 // Elevation is sampled many times per cell while a scene places its
 // features, so remember each whole cell within `radius` of the origin.
@@ -39,24 +38,27 @@ export function cachedLattice(field: Field, radius: number): Field {
 export type Bounds = { x: number; z: number; width: number; depth: number };
 
 // The cells from -halfX to halfX and -halfZ to halfZ.
-const boundsAround = (halfX: number, halfZ: number): Bounds => ({
-  x: 0,
-  z: 0,
-  width: 2 * halfX + 1,
-  depth: 2 * halfZ + 1,
-});
+function boundsAround(halfX: number, halfZ: number): Bounds {
+  return {
+    x: 0,
+    z: 0,
+    width: 2 * halfX + 1,
+    depth: 2 * halfZ + 1,
+  };
+}
+
+type Extent = { radius: number; radiusX: number; radiusZ: number; bounds: Bounds };
 
 // The cells a scene generates. A vista is a square reaching `reach` cells
 // either side of the origin times the density, growing more slowly
 // on denser landscapes. A rectangular model spans `halfX` by `halfZ` cells
 // either side times the density.
-export function sceneExtent(density: number, model: boolean, reach: number, [halfX, halfZ]: [number, number]) {
+export function sceneExtent(density: number, model: boolean, reach: number, [halfX, halfZ]: [number, number]): Extent {
   const radius = Math.ceil(Math.min(reach * density, Math.max(reach, (2 / 3) * reach * density)));
   const radiusX = model ? Math.round(halfX * density) : radius,
     radiusZ = model ? Math.round(halfZ * density) : radius;
   return { radius, radiusX, radiusZ, bounds: boundsAround(radiusX, radiusZ) };
 }
-type Extent = ReturnType<typeof sceneExtent>;
 
 // Visit each cell of the extent with two draws from `random`, a chance and a
 // sapling draw. Every cell of the vista takes its draws, inside a model or
@@ -65,7 +67,7 @@ export function eachCell(
   { radius, radiusX, radiusZ }: Extent,
   random: () => number,
   visit: (x: number, z: number, chance: number, sapling: number) => void,
-) {
+): void {
   for (let z = -radius; z <= radius; z++)
     for (let x = -radius; x <= radius; x++) {
       const chance = random(),
@@ -75,7 +77,7 @@ export function eachCell(
 }
 
 // Whether a point lies inside the bounds, at least `margin` from each side.
-export function insideBounds({ x, z, width, depth }: Bounds, px: number, pz: number, margin = 0) {
+export function insideBounds({ x, z, width, depth }: Bounds, px: number, pz: number, margin = 0): boolean {
   const left = x - width / 2 + margin,
     back = z - depth / 2 + margin,
     span = width - 2 * margin,
@@ -85,21 +87,28 @@ export function insideBounds({ x, z, width, depth }: Bounds, px: number, pz: num
 
 // Whether a cell lies on the outer ring of the bounds, where a rectangular
 // model shows its cut faces.
-function onBoundsRim({ x, z, width, depth }: Bounds, px: number, pz: number) {
+function onBoundsRim({ x, z, width, depth }: Bounds, px: number, pz: number): boolean {
   const left = x - width / 2,
     back = z - depth / 2;
   return px - 0.5 === left || px + 0.5 === left + width || pz - 0.5 === back || pz + 0.5 === back + depth;
 }
 
+type GroundColumns = {
+  layered: (x: number, z: number, h: number, color: number, bedrock?: number) => void;
+  solid: (x: number, z: number, h: number, color: number) => void;
+  cutWater: (x: number, z: number, bed: number, level: number) => void;
+};
+
 // Draw terrain as one column per cell of `size`, standing on a common floor.
 // Each material keeps its own run-merging layer.
-export function groundColumns({ box, terrainLayer }: ReturnType<typeof voxelBatch>, floor = -4, size = 1) {
+export function groundColumns({ box, terrainLayer }: VoxelBatch, floor = -4, size = 1): GroundColumns {
   const rock = terrainLayer(),
     soil = terrainLayer(),
     surface = terrainLayer();
   // Tan ground is a path.
-  const cover = (x: number, y: number, z: number, height: number, color: number) =>
+  function cover(x: number, y: number, z: number, height: number, color: number) {
     surface(x, y, z, size, height, size, color, 0, color === palette.tan ? "path" : undefined);
+  }
   return {
     // A half-voxel surface block over soil, which itself lies over bedrock
     // wherever the rock rises above the floor. The rock rises in whole
@@ -127,12 +136,12 @@ export function groundColumns({ box, terrainLayer }: ReturnType<typeof voxelBatc
 // layer, one cycle of colours by default. A column runs from `from` to
 // `to`, and its topmost band takes `crown` when one is given.
 export function strata(
-  { terrainLayer }: ReturnType<typeof voxelBatch>,
+  { terrainLayer }: VoxelBatch,
   colours: number[],
   depth: number,
   base: number,
   period = colours.length,
-) {
+): (x: number, z: number, from: number, to: number, crown?: number) => void {
   const layers: Box[] = [];
   return (x: number, z: number, from: number, to: number, crown?: number) => {
     for (let y = from; y < to;) {
@@ -145,12 +154,19 @@ export function strata(
   };
 }
 
+type LandColumns = GroundColumns & {
+  cell: (
+    x: number,
+    z: number,
+    h: number,
+    color: number,
+    options?: { water?: number; bedrock?: number; solid?: boolean },
+  ) => void;
+};
+
 // Draw land one cell at a time: its ground column and the water a
 // rectangular model's edge cuts through.
-export function landColumns(
-  batch: ReturnType<typeof voxelBatch>,
-  { model, bounds }: { model: boolean; bounds: Bounds },
-) {
+export function landColumns(batch: VoxelBatch, { model, bounds }: { model: boolean; bounds: Bounds }): LandColumns {
   const columns = groundColumns(batch);
   return {
     ...columns,

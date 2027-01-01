@@ -1,14 +1,23 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["eslint", "typescript", "unicorn", "oxc"],
+  "jsPlugins": [{ "name": "eslint-js", "specifier": "oxlint-plugin-eslint" }],
   "categories": {
     "correctness": "error"
   },
   "rules": {
+    "eslint/func-style": ["error", "declaration"],
     "eslint/no-unused-vars": ["error", { "args": "all", "argsIgnorePattern": "^_$" }],
     "eslint/no-useless-assignment": "error",
     "eslint/no-useless-return": "error",
-    "eslint/no-unreachable-loop": "error"
+    "eslint/no-unreachable-loop": "error",
+    "eslint-js/no-restricted-syntax": [
+      "error",
+      {
+        "selector": ":matches(Program, ExportNamedDeclaration, ExportDefaultDeclaration) > FunctionDeclaration:not([returnType])",
+        "message": "Give top-level functions an explicit return type."
+      }
+    ]
   },
   "ignorePatterns": ["dist"]
 }

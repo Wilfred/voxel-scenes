@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { cardinal, diagonal } from "./cells";
+import { cardinal, diagonal, type Cell } from "./cells";
 import { clearings } from "./clearings";
 import { designsFor } from "./designs";
 import type { GenerateOptions, Generated } from "./landscape";
@@ -38,27 +38,33 @@ export function buildWoods({ seed, model, density, designs = designsFor(seed) }:
     }
     return x;
   }
-  const bankDistance = (x: number, z: number) => Math.abs(x - riverX(z)) - 3 - 0.8 * Math.cos(z * 0.19);
-  const landform = (x: number, z: number) => {
+  function bankDistance(x: number, z: number) {
+    return Math.abs(x - riverX(z)) - 3 - 0.8 * Math.cos(z * 0.19);
+  }
+  function landform(x: number, z: number) {
     const bank = bankDistance(x, z);
     const shoulder = 1 - Math.exp(-Math.max(0, bank) / 17);
     return bank < 0 ? bank * 0.75 : shoulder * (16 + 14 * relief(x, z));
-  };
+  }
   const weathered = weatheredLand(seed, radius + 2, landform, (x, z) => bankDistance(x, z) < 0);
   const elevation = cachedLattice((x, z) => Math.floor(weathered.height(x, z) * 2) / 2 + 0.25, radius + 20);
   const level = nearestCell(elevation);
   const batch = voxelBatch();
   const { box, buildMesh } = batch;
 
-  const underwater = (x: number, z: number) => elevation(x, z) < 0;
-  const banks = (z: number) => riverBanks(z, riverX(z), underwater);
+  function underwater(x: number, z: number) {
+    return elevation(x, z) < 0;
+  }
+  function banks(z: number) {
+    return riverBanks(z, riverX(z), underwater);
+  }
   // The view from the vista's camera of a bridge at row `z`.
-  const viewOf = (z: number) => {
+  function viewOf(z: number) {
     const { west, east } = banks(z);
     const focus = new THREE.Vector3((west + east) / 2, Math.max(elevation(west, z), elevation(east, z)), z);
     const reach = vistaReach(woodsFraming.modelHeight, density);
     return sightlines(elevation, vistaEye(focus, 0, woodsFraming.pitch, reach));
-  };
+  }
   // Cross where the banks are close and easily reached, and where no hill
   // hides the bridge or the ground its paths climb from the vista.
   const range = Math.round(16 * density);
@@ -83,13 +89,17 @@ export function buildWoods({ seed, model, density, designs = designsFor(seed) }:
   const left = Math.floor(centreX) - width / 2;
   const back = centreZ - depth / 2;
   const bounds = { x: left + width / 2, z: back + depth / 2, width, depth };
-  const inside = (x: number, z: number) => insideBounds(bounds, x, z);
+  function inside(x: number, z: number) {
+    return insideBounds(bounds, x, z);
+  }
   const land = landColumns(batch, { model, bounds });
   const plantTree = treePlanter(box, designs, seed);
   const clear = clearings();
   const view = viewOf(bridgeZ);
   // The paths near the bridge keep in view of the vista.
-  const nearBridge = (x: number, z: number) => Math.hypot(x - centreX, z - bridgeZ) < 24 * density;
+  function nearBridge(x: number, z: number) {
+    return Math.hypot(x - centreX, z - bridgeZ) < 24 * density;
+  }
   // Start on each bridge landing. Stay on the bank until the route has
   // climbed out of the channel, then turn towards the forest tracks.
   const signZ = elevation(east, bridgeZ + 1) > 0 ? bridgeZ + 1 : bridgeZ - 1;
@@ -149,20 +159,25 @@ export function buildWoods({ seed, model, density, designs = designsFor(seed) }:
     waypost(box, p.x, elevation(p.x, p.z), p.z, true);
     clear.circle(p, 2);
   }
-  const awayFromSigns = (x: number, z: number) => signs.every(p => Math.hypot(x - p.x, z - p.z) > 1);
+  function awayFromSigns(x: number, z: number) {
+    return signs.every(p => Math.hypot(x - p.x, z - p.z) > 1);
+  }
   // Feet wear the path a second voxel wide on the camera's side, cutting the
   // ground there down to the tread so that it doesn't hide the path.
-  const wornHeight = (x: number, z: number) => {
+  function wornHeight(x: number, z: number) {
     const tread = trail.height(x, z);
     if (tread !== undefined) return tread;
     const beside = trail.height(x, z - 1) ?? trail.height(x - 1, z);
     const h = elevation(x, z);
     if (beside === undefined || h < 0 || h > beside + 1 || h < beside - 0.5) return undefined;
     return awayFromSigns(x, z) ? Math.min(h, beside) : undefined;
-  };
-  const waterDepth = (x: number, z: number) => -level(x, z);
-  const swimmingDepth = (x: number, z: number) =>
-    Math.abs(z - bridgeZ) < 1 || (model && !inside(x, z)) ? 0 : waterDepth(x, z);
+  }
+  function waterDepth(x: number, z: number) {
+    return -level(x, z);
+  }
+  function swimmingDepth(x: number, z: number) {
+    return Math.abs(z - bridgeZ) < 1 || (model && !inside(x, z)) ? 0 : waterDepth(x, z);
+  }
   // Wildlife keeps within the frame of a rectangular model, about the bridge.
   const area = { left, right: left + width, back, front: back + depth };
   const bridge = { x: centreX, z: bridgeZ };
@@ -206,10 +221,10 @@ export function buildWoods({ seed, model, density, designs = designsFor(seed) }:
       groves.push({ x: riverX(z) + side * (19 + random() * 22), z: z + 5, radius: 5 + random() * 6 });
     }
   }
-  const groveEdge = (x: number, z: number) => {
+  function groveEdge(x: number, z: number) {
     const distance = Math.min(...groves.map(g => Math.abs(Math.hypot(x - g.x, z - g.z) - g.radius)));
     return 0.05 + 1 / (1 + distance * distance);
-  };
+  }
   const haunt = gatheringSite(
     area,
     bridge,
@@ -223,8 +238,10 @@ export function buildWoods({ seed, model, density, designs = designsFor(seed) }:
   );
   if (haunt) {
     // The deer looks out from the nearest grove.
-    const fromEdge = (g: (typeof groves)[number]) => Math.abs(Math.hypot(haunt.x - g.x, haunt.z - g.z) - g.radius);
-    const grove = groves.reduce((a, b) => (fromEdge(b) < fromEdge(a) ? b : a));
+    function fromEdge({ x, z }: Cell, g: (typeof groves)[number]) {
+      return Math.abs(Math.hypot(x - g.x, z - g.z) - g.radius);
+    }
+    const grove = groves.reduce((a, b) => (fromEdge(haunt, b) < fromEdge(haunt, a) ? b : a));
     const outward = Math.atan2(grove.z - haunt.z, haunt.x - grove.x);
     yard.graze(deer, haunt.x, haunt.z, 0.7, outward, { random: wildlife, habitat: groveEdge });
   }

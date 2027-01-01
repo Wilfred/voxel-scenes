@@ -3,10 +3,19 @@ import { quarterVoxel } from "./scale";
 import type { TextureName } from "./textures";
 import type { Box } from "./voxels";
 
-export type Blocks = ReturnType<typeof quarterBlocks>;
+export type Blocks = (
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  h: number,
+  d: number,
+  color: number,
+  texture?: TextureName,
+) => void;
 
-export function quarterBlocks(box: Box) {
-  return (x: number, y: number, z: number, w: number, h: number, d: number, color: number, texture?: TextureName) => {
+export function quarterBlocks(box: Box): Blocks {
+  return (x, y, z, w, h, d, color, texture) => {
     box(
       (x + w / 2) * quarterVoxel,
       (y + h / 2) * quarterVoxel,
@@ -54,7 +63,7 @@ const wallTextures = new Map<number, TextureName>([
 // An octagonal drum `half` quarter voxels from its centre to each face, its
 // corners cut back by at least one of them by `cut`. Openings in `front`
 // cut its +z face, read across that face from the left.
-export function drum(block: Blocks, y: number, h: number, half: number, color: number, cut = 1, front?: Row[]) {
+export function drum(block: Blocks, y: number, h: number, half: number, color: number, cut = 1, front?: Row[]): void {
   const texture = wallTextures.get(color);
   block(-half, y, -half + cut, 2 * half, h, 2 * half - 2 * cut, color, texture);
   if (!front) {
@@ -78,7 +87,7 @@ function casement(
   height: number,
   surround: number,
   broad = false,
-) {
+): void {
   const trim = 0.5;
   block(x, y, z, width, trim, broad ? 1.5 : 1, surround);
   block(x, y + height - trim, z, width, trim, 1, surround);
@@ -111,17 +120,24 @@ export type Walling = {
 
 // One wall course, a quarter voxel thick, from x0 along +x with its outer face at
 // `front`, cut by the openings in `rows`.
-export function elevation(block: Blocks, x0: number, front: number, wallHeight: number, rows: Row[], walling: Walling) {
+export function elevation(
+  block: Blocks,
+  x0: number,
+  front: number,
+  wallHeight: number,
+  rows: Row[],
+  walling: Walling,
+): void {
   const { wall, base } = walling;
   const doorHeight = walling.door?.height ?? 4;
   const doorColor = walling.door?.color ?? palette.wood;
   const z = front - 1;
   const length = Math.max(...rows.map(r => r.pattern.length), 0);
-  const fill = (x: number, from: number, to: number, w: number) => {
+  function fill(x: number, from: number, to: number, w: number) {
     const split = base ? Math.min(Math.max(base.height, from), to) : from;
     if (split > from) block(x, from, z, w, split - from, 1, base!.color, wallTextures.get(base!.color));
     if (to > split) block(x, split, z, w, to - split, 1, wall, wallTextures.get(wall));
-  };
+  }
   const gaps: [number, number][][] = Array.from({ length }, () => []);
   for (const { pattern, y, height = 3, broad } of rows) {
     for (let i = 0; i < pattern.length; i++) {
@@ -169,9 +185,10 @@ export function range(
   front: Row[],
   east: Row[],
   walling: Walling,
-) {
-  const core = (y: number, h: number, color: number) =>
+): void {
+  function core(y: number, h: number, color: number) {
     block(x0, y, z0, x1 - x0 - 1, h, z1 - z0 - 1, color, wallTextures.get(color));
+  }
   const baseHeight = walling.base?.height ?? 0;
   if (baseHeight) core(0, baseHeight, walling.base!.color);
   core(baseHeight, wallHeight - baseHeight, walling.wall);
@@ -200,7 +217,7 @@ export function pitchedRoof(
   endWall: number,
   covering: number = palette.terracotta,
   options: { joinRight?: boolean; loftWindow?: boolean; extraEaveDepth?: number } = {},
-) {
+): void {
   const tiling = roofCoverings.get(covering),
     finish = wallTextures.get(endWall);
   // A saltbox starts two courses lower at the back. Continue the front

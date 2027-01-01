@@ -59,7 +59,7 @@ type Part = {
 
 // Palm fronds spring from the crown and droop toward their tips. Each step
 // is a quarter voxel out from the crown; `fall` lists the drop at each step.
-function frond(parts: Part[], top: [number, number], y: number, dx: number, dz: number, fall: number[]) {
+function frond(parts: Part[], top: [number, number], y: number, dx: number, dz: number, fall: number[]): void {
   fall.forEach((drop, i) => {
     const step = i + 2;
     // Extend each block down to the next one's top, so the leaf stays joined
@@ -91,7 +91,7 @@ function palmTrunk(parts: Part[], height: number, lean: number[]): [number, numb
 
 // A rosette of fronds round a heart leaf: `long` fronds point along the
 // axes and `short` ones along the diagonals, each listing its drop per step.
-function palmCrown(parts: Part[], top: [number, number], y: number, long: number[], short: number[]) {
+function palmCrown(parts: Part[], top: [number, number], y: number, long: number[], short: number[]): void {
   parts.push({ x: top[0], y: y + 0.5, z: top[1], width: 3, height: 1, depth: 3, part: "leaf" });
   parts.push({ x: top[0], y: y + 1.5, z: top[1], width: 1, height: 1, depth: 1, part: "leaf" });
   for (const [dx, dz] of cardinal) frond(parts, top, y, dx, dz, long);
@@ -101,7 +101,7 @@ function palmCrown(parts: Part[], top: [number, number], y: number, long: number
 // Coconuts hang in heavy bunches round the top of the trunk, below the
 // frond bases: a block of nuts half a voxel deep with a smaller cluster
 // hanging below.
-function coconuts(parts: Part[], top: [number, number], y: number) {
+function coconuts(parts: Part[], top: [number, number], y: number): void {
   parts.push({ x: top[0], y: y - 1, z: top[1], width: 3, height: 2, depth: 3, part: "fruit" });
   for (const [w, d] of [
     [3, 1],
@@ -112,7 +112,7 @@ function coconuts(parts: Part[], top: [number, number], y: number) {
 
 // A fan palm's leaf is a stiff, round fan on a bare stalk: a frond whose
 // last step spreads three blocks across.
-function fan(parts: Part[], y: number, dx: number, dz: number, fall: number[]) {
+function fan(parts: Part[], y: number, dx: number, dz: number, fall: number[]): void {
   frond(parts, [0, 0], y, dx, dz, fall);
   const step = fall.length + 1;
   const drop = fall[fall.length - 1];
@@ -129,7 +129,7 @@ function fan(parts: Part[], y: number, dx: number, dz: number, fall: number[]) {
 }
 
 // Banana leaves are long paddles half a voxel wide that arch out and down.
-function bananaLeaves(parts: Part[], y: number, length: number) {
+function bananaLeaves(parts: Part[], y: number, length: number): void {
   for (const [dx, dz] of cardinal) {
     for (let i = 1; i <= length; i++) {
       const drop = i <= 1 ? -1 : i - 2;
@@ -269,7 +269,7 @@ const [hazel, gorse, bramble] = [0, 1, 2];
 // bramble along their edges, and gorse scattered on open ground. `cover` is
 // the smooth woodland field that standDensity reads, and `chance` a draw
 // from the scene's sequence. Returns the design to plant, if any.
-export function shrubFor(cover: number, chance: number) {
+export function shrubFor(cover: number, chance: number): number | undefined {
   if (cover > 0.3) return chance < 0.04 ? hazel : undefined;
   if (cover > -0.05) return chance < 0.05 ? bramble : undefined;
   return chance < 0.004 ? gorse : undefined;
@@ -285,8 +285,10 @@ const [seaAlmond, banana, breadfruit] = [0, 1, 2];
 // in patches behind the beach and breadfruit on higher ground, all among
 // palms. Coconut palms line the beach whatever the seed; the seed's palm
 // design grows inland. `home` is the distance to the cottage.
-export function tropicalGrove(relief: (x: number, z: number) => number) {
-  return (x: number, z: number, h: number, home: number): { species: Species; design?: number } => {
+export function tropicalGrove(
+  relief: (x: number, z: number) => number,
+): (x: number, z: number, h: number, home: number) => { species: Species; design?: number } {
+  return (x, z, h, home) => {
     if (home < 7 && h >= 1) return { species: "tropical", design: banana };
     const patch = relief(x + 61, z - 13);
     if (h < 1 || (h < 2.5 && patch < 0.2)) return { species: "palm", design: coconutPalm };
@@ -298,7 +300,7 @@ export function tropicalGrove(relief: (x: number, z: number) => number) {
 // Woodland grows in stands separated by open meadows, with the odd lone
 // tree between them. `cover` is a smooth field, roughly -1 to 1, and the
 // result is the chance of planting in one terrain cell.
-export function standDensity(cover: number) {
+export function standDensity(cover: number): number {
   const edge = 0.08;
   return cover < edge ? 0.003 : Math.min(0.5, 0.05 + 0.9 * (cover - edge));
 }
@@ -312,7 +314,7 @@ export function coverShare(
   radius: number,
   land: (x: number, z: number) => boolean,
   share: number,
-) {
+): (x: number, z: number) => number {
   const samples: number[] = [];
   for (let z = -radius; z <= radius; z += 3)
     for (let x = -radius; x <= radius; x += 3) if (land(x, z)) samples.push(cover(x, z));
@@ -331,14 +333,14 @@ const pineCover = 0.4;
 // density, pine in the densest cover and broadleaf elsewhere, and otherwise
 // a shrub decided by the same draw. `sapling` is asked only for a tree.
 export function plantStand(
-  plant: ReturnType<typeof treePlanter>,
+  plant: TreePlanter,
   x: number,
   h: number,
   z: number,
   cover: number,
   chance: number,
   sapling: () => boolean,
-) {
+): void {
   const density = standDensity(cover);
   if (chance < density) plant(x, h, z, cover > pineCover ? "pine" : "broadleaf", sapling());
   else {
@@ -365,10 +367,23 @@ export function seawardLean(x: number, z: number, water: (x: number, z: number) 
 }
 
 // The quarter turns that bring a model leaning along +x nearest to `lean`.
-const turnToward = ({ x, z }: Cell) => (Math.abs(x) >= Math.abs(z) ? (x < 0 ? 2 : 0) : z < 0 ? 1 : 3);
+function turnToward({ x, z }: Cell): number {
+  return Math.abs(x) >= Math.abs(z) ? (x < 0 ? 2 : 0) : z < 0 ? 1 : 3;
+}
+
+type TreePlanter = (
+  x: number,
+  ground: number,
+  z: number,
+  species: Species,
+  sapling: boolean,
+  design?: number,
+  laden?: boolean,
+  lean?: Cell,
+) => void;
 
 // With `snow`, fresh snow lies on every tier of each crown.
-export function treePlanter(box: Box, designs: Designs, seed = 0, snow = false) {
+export function treePlanter(box: Box, designs: Designs, seed = 0, snow = false): TreePlanter {
   type CrownBox = { x: number; y: number; z: number; width: number; height: number; depth: number };
   const stands = new Map<string, CrownBox[]>();
   const adultRoots = new Set<string>();
@@ -557,7 +572,7 @@ function tier(
   y: number,
   z: number,
   part: { width: number; height: number; depth: number; color: number },
-) {
+): void {
   const { width, height, depth, color } = part;
   const steps = Math.min(width, depth) >= 9 ? 2 : Math.min(width, depth) >= 5 ? 1 : 0;
   const core = depth - 2 * steps;
@@ -578,7 +593,7 @@ function tier(
   }
 }
 
-export function treeStudy(box: Box, species: Species, index: number) {
+export function treeStudy(box: Box, species: Species, index: number): void {
   const plant = treePlanter(box, designsFor(0));
   plant(-0.75, 0, 0, species, false, index);
   plant(species === "palm" ? 2.75 : 1.5, 0, 0, species, true, index);

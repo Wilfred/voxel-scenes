@@ -95,8 +95,9 @@ export function buildHillside({ seed, model, density, designs = designsFor(seed)
   clear.add(trail.near);
   const stack = gableFirewood(box, elevation, cottage, (x, z) => !trail.has(x, z) && bankDistance(x, z) >= 0);
   if (stack) clear.circle(stack, 2);
-  const clearOfStack = (x: number, z: number, distance: number) =>
-    !stack || Math.hypot(x - stack.x, z - stack.z) > distance;
+  function clearOfStack(x: number, z: number, distance: number) {
+    return !stack || Math.hypot(x - stack.x, z - stack.z) > distance;
+  }
   const approaches = trail.cells();
   const barrier = fenceBuilder(box, (x, z) => trail.height(Math.round(x), Math.round(z)) ?? level(x, z));
   for (const { x, z } of approaches) {
@@ -150,10 +151,11 @@ export function buildHillside({ seed, model, density, designs = designsFor(seed)
     0.2,
   );
   // Sheep graze open grass near the cottage.
-  const habitat = (x: number, z: number) =>
-    x < channel(z) && bankDistance(x, z) > 2 && bedrockHeight(x, z) < elevation(x, z) && !yards.onPath(x, z)
+  function habitat(x: number, z: number) {
+    return x < channel(z) && bankDistance(x, z) > 2 && bedrockHeight(x, z) < elevation(x, z) && !yards.onPath(x, z)
       ? Math.max(0, 0.3 - cover(x, z))
       : 0;
+  }
   const grazing = wildlifeRandom(seed ^ 0x1b873593);
   const pasture = gatheringSite(
     { left: -radiusX + 2, right: radiusX - 2, back: -radiusZ + 2, front: radiusZ - 2 },
@@ -173,11 +175,11 @@ export function buildHillside({ seed, model, density, designs = designsFor(seed)
     for (let i = 0; i < 6; i++)
       yard.graze(sheep, pasture.x, pasture.z, 0.6, heading(), { random: grazing, habitat, spread: 4 });
   }
-  const poolDepth = (x: number, z: number) => {
+  function poolDepth(x: number, z: number) {
     const cx = Math.round(x),
       cz = Math.round(z);
     return Math.abs(cx) <= radiusX && Math.abs(cz) <= radiusZ && shelf(cx, cz) === 0 ? -elevation(cx, cz) : 0;
-  };
+  }
   ducksOnWater(
     box,
     2,

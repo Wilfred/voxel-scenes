@@ -11,25 +11,27 @@ export const vistaPitch = 13;
 // The vista camera stands back from its focus in proportion to the scene's
 // model frame and the density, so a denser landscape shows more land
 // at the same apparent size.
-export const vistaReach = (modelHeight: number, density: number) => 3.1 * modelHeight * density;
+export function vistaReach(modelHeight: number, density: number): number {
+  return 3.1 * modelHeight * density;
+}
 
 // The opening camera stands off the focus to the front and side of the
 // facade, an azimuth from +z.
-export function openingOffset(facade: number, rise: number) {
+export function openingOffset(facade: number, rise: number): THREE.Vector3 {
   return new THREE.Vector3(32, rise, 80).applyAxisAngle(new THREE.Vector3(0, 1, 0), facade);
 }
 
 // How far across the frame a vista aims beside its focus, to set the focus on
 // a third, facing into the larger part of the frame. The camera stands off at
 // `azimuth`, and the shift is toward its right.
-export function thirdsShift(azimuth: number, facade: number, reach: number, aspect: number) {
+export function thirdsShift(azimuth: number, facade: number, reach: number, aspect: number): number {
   const halfWidth = reach * Math.tan(THREE.MathUtils.degToRad(vistaFov / 2)) * aspect;
   return ((Math.sin(facade - azimuth) < 0 ? -1 : 1) * halfWidth) / 3;
 }
 
 // Where the opening vista's camera stands in a landscape screen, for a scene
 // that sets its focus on a third. The pitch is in degrees.
-export function vistaEye(focus: THREE.Vector3, facade: number, pitch: number, reach: number) {
+export function vistaEye(focus: THREE.Vector3, facade: number, pitch: number, reach: number): THREE.Vector3 {
   const offset = openingOffset(facade, 0);
   const azimuth = Math.atan2(offset.x, offset.z);
   const shift = thirdsShift(azimuth, facade, reach, 16 / 9);
@@ -41,7 +43,7 @@ export function vistaEye(focus: THREE.Vector3, facade: number, pitch: number, re
 }
 
 // The level direction from the focus toward the opening camera.
-export function towardCamera(facade: number) {
+export function towardCamera(facade: number): Cell {
   const { x, z } = openingOffset(facade, 0).normalize();
   return { x, z };
 }
@@ -49,7 +51,7 @@ export function towardCamera(facade: number) {
 // How far a point lies on the opening camera's side of `centre`: zero on the
 // far side, rising to 1 + `bias` straight toward the camera. A positive bias
 // widens the favoured side past square-on.
-export function cameraSide(facade: number, centre: Cell, bias: number) {
+export function cameraSide(facade: number, centre: Cell, bias: number): (x: number, z: number) => number {
   const toward = towardCamera(facade);
   return (x: number, z: number) =>
     Math.max(
@@ -65,7 +67,7 @@ export function framingPoints(
   { blocks }: VoxelMesh,
   density: number,
   vista?: { focus: THREE.Vector3; radius: number },
-) {
+): THREE.Vector3[] {
   const tiles = new Map<string, THREE.Box3>();
   const bounds = new THREE.Box3();
   const tileSize = 4 * density;
@@ -104,7 +106,11 @@ export function framingPoints(
 
 // Centring moves the points' bounds to the middle of the image, rather than
 // keeping the camera's target there.
-export function zoomToFit(camera: THREE.Camera, points: readonly THREE.Vector3[], center: boolean) {
+export function zoomToFit(
+  camera: THREE.Camera,
+  points: readonly THREE.Vector3[],
+  center: boolean,
+): { zoom: number; centerX: number; centerY: number } {
   camera.updateMatrixWorld();
   const viewProjection = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
   const projected = new THREE.Vector3();

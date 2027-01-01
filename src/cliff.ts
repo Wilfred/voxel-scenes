@@ -41,9 +41,15 @@ type CoastForm = {
 };
 
 function coastForm(plan: string, random: () => number): CoastForm {
-  const between = (a: number, b: number) => a + random() * (b - a);
-  const bump = (x: number, at: number, width: number) => Math.exp(-(((x - at) / width) ** 2));
-  const level = () => 0;
+  function between(a: number, b: number) {
+    return a + random() * (b - a);
+  }
+  function bump(x: number, at: number, width: number) {
+    return Math.exp(-(((x - at) / width) ** 2));
+  }
+  function level() {
+    return 0;
+  }
   switch (plan) {
     // A round bay behind a narrow mouth, worn into softer rock, with a
     // beach at its head, as at Lulworth.
@@ -139,33 +145,38 @@ export function buildCliff({
   const pointX = Math.round((random() - 0.5) * 12 * density);
   const form = coastForm(plan, random);
   // Distance along the coast from the point, as the form measures it.
-  const alongCoast = (x: number) => (x - pointX) / density;
-  const coastZ = (x: number) => density * form.shore(alongCoast(x)) + 2 * relief(x * 2, 17);
+  function alongCoast(x: number) {
+    return (x - pointX) / density;
+  }
+  function coastZ(x: number) {
+    return density * form.shore(alongCoast(x)) + 2 * relief(x * 2, 17);
+  }
   const { bay } = form;
   const bayX = bay ? pointX + bay.x * density : 0,
     bayZ = bay ? bay.z * density : 0;
-  const fromBay = (x: number, z: number) =>
-    bay ? Math.hypot(x - bayX, z - bayZ) - bay.r * density + relief(x * 3, z * 3) : Infinity;
+  function fromBay(x: number, z: number) {
+    return bay ? Math.hypot(x - bayX, z - bayZ) - bay.r * density + relief(x * 3, z * 3) : Infinity;
+  }
   const { arch } = form;
   const pointZ = coastZ(pointX);
   // Distance into the wall of rock that carries an arch, negative outside it.
-  const inWall = (x: number, z: number) => {
+  function inWall(x: number, z: number) {
     if (!arch) return -Infinity;
     const out = (z - pointZ) / density;
     const d = alongCoast(x);
     return density * Math.min(d - arch.left, 1 - d, out - arch.back, arch.front - out) + 0.6 * relief(x * 4, z * 4);
-  };
+  }
   // Distance to the sea, negative in it. In a vista the land also ends in
   // cliffs a little inside the edge, so the sea surrounds it.
-  const seaward = (x: number, z: number) => {
+  function seaward(x: number, z: number) {
     const edge = model ? Infinity : radius - Math.max(Math.abs(x), Math.abs(z)) - 6;
     return Math.min(Math.max(coastZ(x) - z, inWall(x, z)), fromBay(x, z), edge);
-  };
+  }
   // Sand gathers at the head of a bay, sheltered from the waves.
-  const onBeach = (x: number, z: number) => {
+  function onBeach(x: number, z: number) {
     const inland = fromBay(x, z);
     return inland > 0 && inland < 5 && z < bayZ - 2;
-  };
+  }
   // Stacks stand off the point, where the sea has cut through old arches.
   const stacks = form.stacks.map(stack => ({
     ...stack,
@@ -174,8 +185,9 @@ export function buildCliff({
   }));
   // The roof of the arch, over open water.
   const archRoof = 3.5;
-  const underArch = (x: number, z: number) =>
-    !!arch && alongCoast(x) > arch.hole[0] && alongCoast(x) < arch.hole[1] && inWall(x, z) > 0 && coastZ(x) < z;
+  function underArch(x: number, z: number) {
+    return !!arch && alongCoast(x) > arch.hole[0] && alongCoast(x) < arch.hole[1] && inWall(x, z) > 0 && coastZ(x) < z;
+  }
 
   function natural(x: number, z: number): number {
     const sea = seaward(x, z);
@@ -202,9 +214,15 @@ export function buildCliff({
   // the land weathers only behind their tops.
   const weathered = weatheredLand(seed, radius + 2, downs, (x, z) => seaward(x, z) < 4);
   let elevation = nearestCell(cachedLattice(natural, radius + 10));
-  const wet = (x: number, z: number) => elevation(x, z) <= 0;
-  const dry = (x: number, z: number) => !wet(Math.round(x), Math.round(z));
-  const inBounds = (x: number, z: number) => Math.abs(x) <= radiusX - 1 && Math.abs(z) <= radiusZ - 1;
+  function wet(x: number, z: number) {
+    return elevation(x, z) <= 0;
+  }
+  function dry(x: number, z: number) {
+    return !wet(Math.round(x), Math.round(z));
+  }
+  function inBounds(x: number, z: number) {
+    return Math.abs(x) <= radiusX - 1 && Math.abs(z) <= radiusZ - 1;
+  }
 
   const batch = voxelBatch();
   const { box } = batch;
@@ -220,18 +238,21 @@ export function buildCliff({
   // on level ground. Its door faces inland.
   // Widen the search along the cliff and inland until level ground turns up.
   const tip = Math.floor(coastZ(pointX));
-  const lightSite = (reach: number) =>
-    findSite(pointX - reach, pointX + reach, tip - 6 - reach, tip, 1, (x, z) => {
+  function lightSite(reach: number) {
+    return findSite(pointX - reach, pointX + reach, tip - 6 - reach, tip, 1, (x, z) => {
       if (!inBounds(x, z)) return Infinity;
       const range = footprintRange(elevation, x, z, [-2, 2], [-2, 2], (cx, cz) => seaward(cx, cz) < 2);
       if (!range || range.high - range.low > 0.5) return Infinity;
       return (range.high - range.low) * 6 + Math.abs(seaward(x, z) - 5) + Math.abs(x - pointX) * 0.3;
     });
+  }
   const light = lightSite(8) ?? lightSite(16) ?? lightSite(32)!;
   const lightFloor = footprintRange(elevation, light.x, light.z, [-1, 1], [-1, 1])!.high;
   lighthouse(at(box, light.x, lightFloor, light.z, 2), at(glow.box, light.x, lightFloor, light.z, 2));
   const lightDoor = { x: light.x, z: light.z - 2 };
-  const lightBase = (x: number, z: number) => Math.abs(x - light.x) <= 1.5 && Math.abs(z - light.z) <= 1.5;
+  function lightBase(x: number, z: number) {
+    return Math.abs(x - light.x) <= 1.5 && Math.abs(z - light.z) <= 1.5;
+  }
   clear.circle(light, 4);
 
   // The keeper's cottage takes a level shelf a short walk inland.
@@ -241,7 +262,9 @@ export function buildCliff({
     { left: light.x - 16, right: light.x + 16, back: light.z - 20, front: light.z - 6 },
     designs.cottage,
     (x, z) => {
-      const reject = (cx: number, cz: number) => seaward(cx, cz) < 3 || !inBounds(cx, cz);
+      function reject(cx: number, cz: number) {
+        return seaward(cx, cz) < 3 || !inBounds(cx, cz);
+      }
       if (!footprintRange(elevation, x, z, [-3, 3], [-2, 3], reject)) return Infinity;
       return Math.abs(Math.hypot(x - light.x, z - light.z) - 10) * 0.2;
     },
@@ -274,10 +297,12 @@ export function buildCliff({
   // The windmill, houses and fields of the clifftop stand on gentle ground
   // where the opening view takes them in.
   const inView = { left: light.x - 26, right: light.x + 26, back: light.z - 34, front: light.z + 4 };
-  const open = (x: number, z: number) => inBounds(x, z) && seaward(x, z) >= 5 && !clear.covers(x, z);
+  function open(x: number, z: number) {
+    return inBounds(x, z) && seaward(x, z) >= 5 && !clear.covers(x, z);
+  }
   const chimneys = [home.chimney];
   // A track from a door to the nearest tread of the lane.
-  const joinLane = (from: { x: number; z: number }) => {
+  function joinLane(from: { x: number; z: number }) {
     const near = trail
       .cells()
       .sort((a, b) => Math.hypot(a.x - from.x, a.z - from.z) - Math.hypot(b.x - from.x, b.z - from.z));
@@ -286,7 +311,7 @@ export function buildCliff({
         [from.x, from.z],
         [near[0].x, near[0].z],
       ]);
-  };
+  }
   if (feature === "windmill") {
     const mill = findSite(inView.left, inView.right, inView.back, inView.front, 1, (x, z) => {
       const range = footprintRange(elevation, x, z, [-2, 2], [-2, 3], (px, pz) => !open(px, pz));

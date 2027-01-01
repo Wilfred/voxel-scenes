@@ -51,18 +51,26 @@ export function cardsFor(scene: string, seed: number): Cards | undefined {
   const deck = decks[scene];
   if (!deck) return;
   const random = seededRandom(seed ^ 0x2545f491);
-  const pick = (cards: readonly string[]) => cards[Math.floor(random() * cards.length)];
+  function pick(cards: readonly string[]) {
+    return cards[Math.floor(random() * cards.length)];
+  }
   return { plan: pick(deck.plans), feature: pick(deck.features) };
 }
 
-const lookAlike = ({ alike }: Decks, a: string, b: string) =>
-  a === b || alike.some(pair => pair.includes(a) && pair.includes(b));
+function lookAlike({ alike }: Decks, a: string, b: string): boolean {
+  return a === b || alike.some(pair => pair.includes(a) && pair.includes(b));
+}
 
 // Deal a card for every day up to and including `day`, from a deck shuffled
 // afresh each time it runs out. `fits` says whether the last card of a run
 // may follow the ones before it. A small deck can shuffle into a corner that
 // no order fits, so `fits` hears how many shuffles have failed and can relax.
-function deal(cards: readonly string[], day: number, salt: number, fits: (run: string[], failures: number) => boolean) {
+function deal(
+  cards: readonly string[],
+  day: number,
+  salt: number,
+  fits: (run: string[], failures: number) => boolean,
+): string[] {
   const random = seededRandom(salt);
   const run: string[] = [];
   let failures = 0;
@@ -95,7 +103,9 @@ function dealtCards(scene: string, date: Date): Cards | undefined {
   const deck = decks[scene];
   if (!deck) return;
   const day = Math.abs(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000 - firstDay);
-  const rested = (run: string[]) => !run.slice(-3, -1).includes(run[run.length - 1]);
+  function rested(run: string[]) {
+    return !run.slice(-3, -1).includes(run[run.length - 1]);
+  }
   // Deal whole decks of layouts past the day, as the features look ahead.
   const plans = deal(
     deck.plans,
@@ -116,7 +126,7 @@ function dealtCards(scene: string, date: Date): Cards | undefined {
 
 // The first seed after `base` that names the cards dealt on a date, or
 // `base` itself for a scene without decks.
-export function dealtSeed(scene: string, date: Date, base: number) {
+export function dealtSeed(scene: string, date: Date, base: number): number {
   const wanted = dealtCards(scene, date);
   if (!wanted) return base;
   const random = seededRandom(base);
@@ -129,7 +139,7 @@ export function dealtSeed(scene: string, date: Date, base: number) {
 
 // A fresh seed whose layout does not look like the current one's, with a
 // different feature.
-export function unlikeSeed(scene: string, current: number, next: () => number) {
+export function unlikeSeed(scene: string, current: number, next: () => number): number {
   const old = cardsFor(scene, current);
   for (;;) {
     const seed = next();

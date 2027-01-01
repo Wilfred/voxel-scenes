@@ -15,7 +15,7 @@ export function gatheringSite(
   reach: number,
   habitat: Field,
   random: () => number,
-) {
+): Cell | undefined {
   const side = cameraSide(facade, focus, 0.3);
   return weightedSite(
     Math.round(area.left),
@@ -35,7 +35,7 @@ export function gatheringSite(
 
 // Headings for a herd: the first animal faces any way, and the rest stand
 // within a quarter turn of it, as grazing animals drift along together.
-export function herdHeadings(random: () => number) {
+export function herdHeadings(random: () => number): () => number {
   let lead: number | undefined;
   return () => {
     const draw = random();
@@ -55,11 +55,12 @@ export function ducksOnWater(
   reach: number,
   depth: Field,
   random: () => number,
-) {
+): void {
   const placed: Cell[] = [];
   for (let i = 0; i < groups; i++) {
-    const open = (x: number, z: number) =>
-      depth(x, z) >= 0.5 && placed.every(p => Math.hypot(x - p.x, z - p.z) > 8) ? 1 : 0;
+    function open(x: number, z: number) {
+      return depth(x, z) >= 0.5 && placed.every(p => Math.hypot(x - p.x, z - p.z) > 8) ? 1 : 0;
+    }
     const site = gatheringSite(area, focus, facade, reach, open, random);
     if (!site) return;
     placed.push(site);

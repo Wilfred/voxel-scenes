@@ -1,16 +1,24 @@
 import * as THREE from "three";
 import type { Cell } from "./cells";
-import type { clearings } from "./clearings";
+import type { Clearings } from "./clearings";
 import type { Turning } from "./landscape";
 import type { Field } from "./sites";
 import { appleTree, mill, millAxle, millWheel } from "./village";
 import { at, pivotMesh, type Box } from "./voxels";
 
+type Watermill = Cell & {
+  door: Cell;
+  footprint: (px: number, pz: number) => boolean;
+  pit: (px: number, pz: number, to?: number) => boolean;
+  pitBed: number;
+  build: (box: Box, clear: Clearings) => Turning;
+};
+
 // A watermill on a floor at `floor`, its door to +z and its wheel on the
 // east side, turning in a race that runs toward +z. The mill stands half way
 // between cells, so the wheel fills the column of cells at `wheelX`. The
 // race's surface lies half a voxel below the floor, over a pit a voxel deeper.
-export function watermill(x: number, floor: number, z: number) {
+export function watermill(x: number, floor: number, z: number): Watermill {
   const wheelX = x + 2.5;
   return {
     x,
@@ -23,7 +31,7 @@ export function watermill(x: number, floor: number, z: number) {
     pit: (px: number, pz: number, to = wheelX) => Math.abs(pz - z) <= 1 && px >= wheelX && px <= to,
     pitBed: floor - 1.5,
     // Build the mill, keep the trees back from it and return its wheel.
-    build(box: Box, clear: ReturnType<typeof clearings>): Turning {
+    build(box: Box, clear: Clearings): Turning {
       mill(at(box, x, floor, z));
       clear.circle({ x, z }, 5);
       return {
@@ -37,7 +45,7 @@ export function watermill(x: number, floor: number, z: number) {
 
 // The cells of an orchard of `rows` by `cols` apple trees three cells apart,
 // stepping toward -x along each row and `rowStep` cells along z between rows.
-export function orchardCells({ x, z }: Cell, rows: number, cols: number, rowStep = 3) {
+export function orchardCells({ x, z }: Cell, rows: number, cols: number, rowStep = 3): Cell[] {
   return Array.from({ length: rows }, (_, row) =>
     Array.from({ length: cols }, (_, col) => ({ x: x - col * 3, z: z + row * rowStep })),
   ).flat();
@@ -52,7 +60,7 @@ export function orchard(
   plantable: (x: number, z: number) => boolean,
   blossom: boolean,
   random: () => number,
-) {
+): (x: number, z: number, margin: number) => boolean {
   const trees = cells.filter(p => plantable(p.x, p.z));
   for (const p of trees) appleTree(at(box, p.x, elevation(p.x, p.z), p.z, random() < 0.5), blossom);
   return (x: number, z: number, margin: number) =>
