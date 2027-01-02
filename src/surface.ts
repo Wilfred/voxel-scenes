@@ -36,8 +36,8 @@ function exposedFaces(
   blocks: ArrayLike<number>,
   emit: (block: number, axis: number, side: number, plane: number, rect: Rect) => void,
 ): void {
-  // Compare positions as whole 1024ths of a voxel, far finer than any block.
-  const scale = 1024;
+  // Compare positions as whole 512ths of a voxel, far finer than any block.
+  const scale = 512;
   const count = blocks.length / blockStride;
   const low = [0, 1, 2].map(() => new Int32Array(count));
   const high = [0, 1, 2].map(() => new Int32Array(count));
@@ -53,7 +53,7 @@ function exposedFaces(
 
   // Index blocks by the cubes of space they reach into, in linked lists from
   // a hash table. Lists can mix cubes, so readers check each block.
-  const cube = 2 * scale;
+  const cube = 4 * scale;
   const heads = new Int32Array(2 ** Math.ceil(Math.log2(4 * count + 1))).fill(-1);
   function slot(x: number, y: number, z: number) {
     const h = Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791);
@@ -147,7 +147,7 @@ function without(rect: Rect, u0: number, u1: number, v0: number, v1: number): Re
 // overlap elsewhere. Corners snap to a subpixel grid, which would otherwise
 // leave pinholes where a long edge meets several short ones. This suits a
 // landscape; a model seen closer needs less, or the hair shows.
-const landscapeOverlap = 0.008;
+const landscapeOverlap = 0.016;
 
 // Build the visible surface of a list of blocks. Limit each geometry so even
 // a software WebGL driver can draw dense landscapes, and so that they can all

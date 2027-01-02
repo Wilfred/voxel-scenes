@@ -56,7 +56,7 @@ blocks and colours, and CI reports it as "Colour and voxel limits".
 - **Never draw a solid block finer than `smallestBlock`** in
   `scripts/check-limits.ts`, or off its grid. If a detail does not fit,
   simplify the model or leave the detail out.
-- **Never draw a vehicle finer than `smallestVehicleBlock`**, 0.125 voxels.
+- **Never draw a vehicle finer than `smallestVehicleBlock`**, 0.25 voxels.
   This covers boats, ships, carts and sleighs. Add every new vehicle to
   `src/vehicles.ts` so the check sees it.
 - **Never add a main colour to make a model work.** Reuse or merge one.
@@ -64,8 +64,14 @@ blocks and colours, and CI reports it as "Colour and voxel limits".
   `smallestBlock` or `smallestVehicleBlock`, raise the main colour cap, reduce
   the colour difference threshold, or exempt a model unless Wilfred has agreed
   to that change. Fix the model, or stop and ask.
+- **Never give a scene its own voxel resolution.** Every scene follows the same
+  sizes, so that they share one art style. Build land from cubes of 1 voxel,
+  buildings and trees from blocks of 0.5, vehicles from 0.25 or larger, and
+  animals and small props from 0.125 or larger. This includes snow, ice, sand
+  and the sea bed. Do not draw land as slabs, scale a landscape up or down, or
+  add a setting that changes these sizes.
 - **Always give sizes in voxels**, in code, comments, docs and conversation.
-  One voxel is a block of land, two metres across. Never call anything else a
+  One voxel is a cube of land, one metre across. Never call anything else a
   voxel, and never measure in "units".
 - Run `npm run check:limits` before committing any change to a model or colour.
 
@@ -74,12 +80,16 @@ blocks and colours, and CI reports it as "Colour and voxel limits".
 Woodland streams, hillsides, bays and islands should feel like places in the
 same game.
 
+- Plan land on plots two voxels across, using `plot` in `src/cells.ts`. Paths,
+  buildings, fields and trees take whole plots. Draw the land itself in single
+  voxels with `eachBlock` and `blockHeights` in `src/plots.ts` and the columns
+  in `src/terrain.ts`.
 - Generate terrain first, choose an existing relatively flat site, and thin
   just enough trees for the building and access. Connect cottage paths to
   visible destinations, such as a water landing.
 - Choose a block size and align adjoining geometry to its grid. Check the
   faces where pieces meet. Give paths full coloured terrain voxels, stairs
-  rises and runs in whole 0.25-voxel blocks, and bridges a usable approach on both banks.
+  rises and runs in whole 0.5-voxel blocks, and bridges a usable approach on both banks.
   Smooth a path by choosing a gentler route and cutting whole terrain layers
   from high spots. Keep its surface on the surrounding voxel grid.
 - Select crossings and occupied sites from the terrain. Rank bridge sites by

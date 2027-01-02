@@ -24,7 +24,7 @@ export function cloudShadows(renderer: THREE.WebGLRenderer, scene: THREE.Scene):
     camera.lookAt(0, 0, 0);
     camera.updateMatrixWorld();
     // Anchor the distant sky above the terrain, independently of the orbit.
-    worldToSky.makeScale(1.2, 1.2, 1.2).setPosition(0, -54, 0);
+    worldToSky.makeScale(0.6, 0.6, 0.6).setPosition(0, -54, 0);
     projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(worldToSky);
     const previous = renderer.getRenderTarget();
     renderer.setRenderTarget(target);

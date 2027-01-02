@@ -1,3 +1,4 @@
+import { voxel } from "./scale";
 import { fenceBuilder } from "./fences";
 import { contactRays } from "./contact-rays";
 import { animals, appleTree, millAtRest, stall } from "./village";
@@ -27,8 +28,6 @@ const defaultYaw = 0.5,
 // Models turned by hand ease back to the shared view after this pause.
 const settleDelay = 4000,
   settleDuration = 900;
-// One voxel is two metres; the ground grid has one-metre squares.
-const metresPerVoxel = 2;
 // A family whose smallest model is at least this fraction of its largest
 // shares one scale. Otherwise each model fills the frame by the cube root of
 // its size ratio, so smaller models stay smaller without becoming tiny.
@@ -58,14 +57,14 @@ function trees(species: Species): Asset[] {
 }
 
 function groundGrid(bounds: THREE.Box3, reach: number): THREE.GridHelper {
-  const cell = 1 / metresPerVoxel;
+  const cell = voxel;
   const cells = 2 * Math.ceil(reach / cell);
   const grid = new THREE.GridHelper(cells * cell, cells, 0x8f9c86, 0x8f9c86);
   const material = grid.material as THREE.LineBasicMaterial;
   material.transparent = true;
   material.opacity = 0.55;
   const center = bounds.getCenter(new THREE.Vector3());
-  grid.position.set(Math.round(center.x / cell) * cell, bounds.min.y - 0.002, Math.round(center.z / cell) * cell);
+  grid.position.set(Math.round(center.x / cell) * cell, bounds.min.y - 0.004, Math.round(center.z / cell) * cell);
   return grid;
 }
 
@@ -357,20 +356,20 @@ function library(renderer: THREE.WebGLRenderer): void {
       name: "Pasture fence and gate",
       draw: box => {
         const fence = fenceBuilder(box, () => 0);
-        fence.bay(-2, 0, 0, 0);
-        fence.bay(0, 0, 2, 0, true);
+        fence.bay(-4, 0, 0, 0);
+        fence.bay(0, 0, 4, 0, true);
         fence.finish();
       },
     },
-    { name: "Timber footbridge", draw: box => footbridge(box, -3, 3, 0, x => (Math.abs(x) >= 3 ? 0 : -1)) },
-    { name: "Landing pier", draw: box => pier(box, { x: 0, z: 0 }, 1, 0, () => -1) },
+    { name: "Timber footbridge", draw: box => footbridge(box, -6, 6, 0, x => (Math.abs(x) >= 6 ? 0 : -2)) },
+    { name: "Landing pier", draw: box => pier(box, { x: 0, z: 0 }, 1, 0, () => -2) },
     {
       name: "Shore stairs",
       draw: box =>
         shoreStairs(
           box,
           stairTreads(
-            [0, 0.5, 1, 1.5].map(x => ({ x, z: 0 })),
+            [0, 1, 2, 3].map(x => ({ x, z: 0 })),
             2,
             3,
           ),

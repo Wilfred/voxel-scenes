@@ -3,11 +3,11 @@ import { weightedSite, type Field, type Search } from "./sites";
 import { assetColours, palette } from "./palette";
 import { lattice, turned, type Box, type Lattice } from "./voxels";
 
-// Boats are built on eighth-voxel cells, so a hull
+// Boats are built on quarter-voxel cells, so a hull
 // has planked sides and a seat. Each block gives opposite corners in cells,
 // with the bow toward +x; `heading` turns the whole boat about its centre.
 function hullLattice(box: Box, x: number, y: number, z: number, heading: number): Lattice {
-  return lattice(turned(box, x, y, z, heading), 1 / 8);
+  return lattice(turned(box, x, y, z, heading), 1 / 4);
 }
 
 // An open hull, built in runs of columns from the transom to the stem. Each
@@ -125,7 +125,7 @@ function fleetDesign(seed: number, boat: number): Dinghy {
 
 // Light open boats ride high, with only the bottom half-cell of the hull
 // below the waterline.
-const draught = -0.0625;
+const draught = -0.125;
 
 // Moor a rowing boat by its bow, as a painter at the bow would hold it.
 // It ties first to the head of the landing, with the hull lying straight
@@ -144,19 +144,19 @@ export function mooredBoat(
   // The deck reaches 0.75 either side of its middle and 0.5 to each side.
   // The bow reaches 0.75 ahead of the hull's centre, with a hand's breadth
   // between it and the timber.
-  const bow = 0.75 + 0.05;
+  const bow = 1.5 + 0.1;
   const berths = [
-    { x: landing.x + dx * (0.75 + bow), z: landing.z + dz * (0.75 + bow), outX: dx, outZ: dz },
+    { x: landing.x + dx * (1.5 + bow), z: landing.z + dz * (1.5 + bow), outX: dx, outZ: dz },
     ...[1, -1].map(side => ({
-      x: landing.x + dx * 0.5 - dz * side * (0.5 + bow),
-      z: landing.z + dz * 0.5 + dx * side * (0.5 + bow),
+      x: landing.x + dx - dz * side * (1 + bow),
+      z: landing.z + dz + dx * side * (1 + bow),
       outX: -dz * side,
       outZ: dx * side,
     })),
   ];
   for (const { x, z, outX, outZ } of berths) {
-    const clear = [-1.1, -0.55, 0, 0.55, 0.9].every(t =>
-      [-0.65, 0, 0.65].every(s => depth(x + outX * t - outZ * s, z + outZ * t + outX * s) > 0.3),
+    const clear = [-2.2, -1.1, 0, 1.1, 1.8].every(t =>
+      [-1.3, 0, 1.3].every(s => depth(x + outX * t - outZ * s, z + outZ * t + outX * s) > 0.6),
     );
     if (!clear) continue;
     // The bow lies along +x before the boat turns, and here points back at
@@ -189,8 +189,8 @@ export function dinghyOffshore(
   function clearAhead(x: number, z: number, heading: number) {
     const dx = Math.cos(heading),
       dz = -Math.sin(heading);
-    for (let s = 0; s <= clearance; s += 0.5)
-      for (const side of [-1, 0, 1]) if (depth(x + dx * s - dz * side, z + dz * s + dx * side) < 0.6) return false;
+    for (let s = 0; s <= clearance; s += 1)
+      for (const side of [-2, 0, 2]) if (depth(x + dx * s - dz * side, z + dz * s + dx * side) < 1.2) return false;
     return true;
   }
   // Headings near the outward bearing, nearest first.
@@ -204,17 +204,17 @@ export function dinghyOffshore(
     bounds.right,
     bounds.back,
     bounds.front,
-    0.5,
+    1,
     (x, z) => {
       if (avoid.some(p => Math.hypot(x - p.x, z - p.z) < p.radius)) return 0;
-      for (const dx of [-1.25, 0, 1.25]) for (const dz of [-1.25, 0, 1.25]) if (depth(x + dx, z + dz) < 0.6) return 0;
+      for (const dx of [-2.5, 0, 2.5]) for (const dz of [-2.5, 0, 2.5]) if (depth(x + dx, z + dz) < 1.2) return 0;
       for (let k = 0; k < 12; k++) {
         const angle = (k / 12) * Math.PI * 2;
         if (depth(x + clearance * Math.cos(angle), z + clearance * Math.sin(angle)) <= 0) return 0;
       }
       if (!turns(x, z).some(h => clearAhead(x, z, h))) return 0;
       const d = depth(x, z);
-      return view(x, z) / (1 + (d - 2.5) ** 2);
+      return view(x, z) / (4 + (d - 5) ** 2);
     },
     random,
   );

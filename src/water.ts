@@ -1,3 +1,4 @@
+import { plot, toPlot } from "./cells";
 import { skyColours } from "./palette";
 import * as THREE from "three";
 import { Reflector } from "three/addons/objects/Reflector.js";
@@ -12,14 +13,14 @@ export function depthTexture(samples: Uint8Array, size: number): THREE.DataTextu
   return texture;
 }
 
-// Sample at least once per terrain cell so the whole channel has a depth.
+// Sample at least once per plot so the whole channel has a depth.
 export function riverDepthMap(depthAt: (x: number, z: number) => number, extent: number): DepthMap {
-  const size = THREE.MathUtils.clamp(Math.ceil(extent), 128, 2048);
+  const size = THREE.MathUtils.clamp(Math.ceil(extent / plot), 128, 2048);
   const samples = new Uint8Array(size * size);
   for (let i = 0; i < samples.length; i++) {
-    const x = Math.floor((((i % size) + 0.5) / size - 0.5) * extent + 0.5);
-    const z = Math.floor(((Math.floor(i / size) + 0.5) / size - 0.5) * extent + 0.5);
-    samples[i] = Math.round(255 * THREE.MathUtils.clamp(depthAt(x, z) / 6, 0, 1));
+    const x = toPlot((((i % size) + 0.5) / size - 0.5) * extent);
+    const z = toPlot(((Math.floor(i / size) + 0.5) / size - 0.5) * extent);
+    samples[i] = Math.round(255 * THREE.MathUtils.clamp(depthAt(x, z) / 12, 0, 1));
   }
   return { texture: depthTexture(samples, size), extent };
 }
@@ -40,7 +41,7 @@ export function swellMap({ texture, extent: depthExtent }: DepthMap, direction: 
   // Reach well beyond the depth map, where the fronts behind the land have
   // nearly straightened again.
   const extent = 2 * depthExtent;
-  const size = THREE.MathUtils.clamp(Math.ceil(extent / 2), 96, 320);
+  const size = THREE.MathUtils.clamp(Math.ceil(extent / 4), 96, 320);
   const count = size * size;
   const cell = extent / size;
   function position(i: number) {
@@ -58,7 +59,7 @@ export function swellMap({ texture, extent: depthExtent }: DepthMap, direction: 
   // along each shore as they would over a gently shelving beach.
   const shore = chamferDistance(size, dry);
   const slowness = new Float32Array(count);
-  for (let k = 0; k < count; k++) slowness[k] = dry[k] ? 20 : 1 / THREE.MathUtils.clamp((shore[k] * cell) / 40, 0.1, 1);
+  for (let k = 0; k < count; k++) slowness[k] = dry[k] ? 20 : 1 / THREE.MathUtils.clamp((shore[k] * cell) / 80, 0.1, 1);
 
   direction = direction.clone().normalize();
   const across = new THREE.Vector2(-direction.y, direction.x);
@@ -96,8 +97,8 @@ export function swellMap({ texture, extent: depthExtent }: DepthMap, direction: 
   // Rays from either side of the land meet in its lee along a ragged seam.
   // Smooth the offsets over the water so the seam becomes a narrow band of
   // converging fronts.
-  const delay = Float32Array.from(arrival, (t, k) => THREE.MathUtils.clamp(t - along(k), -500, 500));
-  const shift = Float32Array.from(ray, (r, k) => THREE.MathUtils.clamp(r - side(k), -500, 500));
+  const delay = Float32Array.from(arrival, (t, k) => THREE.MathUtils.clamp(t - along(k), -1000, 1000));
+  const shift = Float32Array.from(ray, (r, k) => THREE.MathUtils.clamp(r - side(k), -1000, 1000));
   const wet = Float32Array.from(dry, d => 1 - d);
   blur(size, delay, 3, wet);
   blur(size, shift, 3, wet);
@@ -256,7 +257,7 @@ type Water = {
 export function createWater(skyMap: THREE.CubeTexture, receiveCloudShadows: (material: THREE.Material) => void): Water {
   const surface: WaterSurface = {
     depth: { value: null },
-    depthExtent: { value: 64 },
+    depthExtent: { value: 128 },
     deep: { value: new THREE.Color() },
     sun: { value: new THREE.Vector3() },
     eye: { value: new THREE.Vector3() },
@@ -395,7 +396,7 @@ export function createWater(skyMap: THREE.CubeTexture, receiveCloudShadows: (mat
       vec2 across = vec2(-wind.y, wind.x);
       // Keep wind glints in world space. Bent wave fronts can stretch a
       // single bright facet into a long ribbon behind an island.
-      vec2 windUv = vec2(dot(p, wind), dot(p, across)) + wavePhase - vec2(waveDrift, 0.0);
+      vec2 windUv = vec2(dot(p, wind), dot(p, across)) + 2.0 * wavePhase - vec2(waveDrift, 0.0);
       vec2 uv = windUv;
       // Coastal waves follow fronts bent by the shore, gathering where they
       // converge and calming where they spread.
@@ -415,37 +416,37 @@ export function createWater(skyMap: THREE.CubeTexture, receiveCloudShadows: (mat
       }
       // Fade each octave before its wavelength approaches two pixels.
       vec2 footprint = fwidth(uv);
-      vec2 slope = 0.006 * waveOctave(uv - 7.2, vec2(3.7, 8.8), footprint);
+      vec2 slope = 0.012 * waveOctave(uv - 14.4, vec2(1.85, 4.4), footprint);
       if (coastal) {
         // Broad patches of quiet water separate occasional groups of
         // waves. Let the groups drift more slowly than individual crests.
         vec2 drift = p - swellDirection * waveDrift * 0.5;
-        float group = smoothstep(0.48, 0.82, valueNoise(drift / 15.0 + wavePhase));
+        float group = smoothstep(0.48, 0.82, valueNoise(drift / 30.0 + wavePhase));
         float exposure = mix(0.25, 1.0, smoothstep(0.05, 0.45, depthFraction));
         // Keep the crests irregular as they bend around headlands.
         // Vary the phase in world space so converging fronts do not
         // turn into concentric rings along a reef.
-        vec2 wander = uv + 2.8 * vec2(valueNoise(drift / 5.0), valueNoise(drift / 5.0 + 9.1));
+        vec2 wander = uv + 5.6 * vec2(valueNoise(drift / 10.0), valueNoise(drift / 10.0 + 9.1));
         vec2 waves = vec2(0.0);
         float total = 0.0;
         for (int i = 0; i < 6; i++) {
           float n = float(i);
           float angle = 0.95 * (fract(n * 0.618 + 0.31) - 0.5) * 2.0;
-          float wavelength = 3.5 + 4.5 * fract(n * 0.382 + 0.17);
+          float wavelength = 7.0 + 9.0 * fract(n * 0.382 + 0.17);
           vec2 heading = vec2(cos(angle), sin(angle)) * (6.2832 / wavelength);
           float phase = dot(wander, heading) + 6.2832 * hashWave(vec2(n, 3.7));
           float weight = wavelength * (1.0 - smoothstep(0.15, 0.4, length(footprint) / wavelength));
           waves += weight * cos(phase) * (1.0 + 0.35 * sin(phase)) * heading;
           total += wavelength;
         }
-        slope += waves * (mix(0.035, 0.17, group) * exposure * spreading / total);
+        slope += waves * (mix(0.07, 0.34, group) * exposure * spreading / total);
       } else {
-        slope += 0.12 * waveOctave(uv, vec2(0.35, 0.6), footprint)
-               + 0.025 * waveOctave(uv + 12.1, vec2(1.1, 2.0), footprint);
+        slope += 0.24 * waveOctave(uv, vec2(0.175, 0.3), footprint)
+               + 0.05 * waveOctave(uv + 24.2, vec2(0.55, 1.0), footprint);
       }
       vec2 tilt = (slope.x * wind + slope.y * across) * mix(0.10, 0.30, depthFraction);
       // Small wind ripples cross the swell independently of the shoreline.
-      if (coastal) tilt += 0.009 * waveOctave(p - swellDirection * waveDrift, vec2(1.0, 1.7), fwidth(p));
+      if (coastal) tilt += 0.018 * waveOctave(p - swellDirection * waveDrift, vec2(0.5, 0.85), fwidth(p));
       // Ease the steepest facets back where several crests meet.
       tilt *= inversesqrt(1.0 + 100.0 * dot(tilt, tilt));
       // Perspective views see the surface along a different ray at every point.
@@ -476,11 +477,11 @@ export function createWater(skyMap: THREE.CubeTexture, receiveCloudShadows: (mat
         float reach = 0.16 * ripple;
         float scattered = smoothstep(0.0, 2.0 * reach, rise);
         // Distant facets smaller than a pixel blend into an even shimmer.
-        vec2 facets = windUv * vec2(1.5, 3.0);
+        vec2 facets = windUv * vec2(0.75, 1.5);
         float resolved = 1.0 - smoothstep(0.4, 1.0, max(fwidth(facets).x, fwidth(facets).y));
         float threshold = mix(0.35, 0.9, scattered);
         float lit = mix(1.0 - threshold, step(threshold, hashWave(floor(facets))), resolved);
-        float edge = bearing + 0.012 * resolved * (hashWave(floor(windUv * vec2(0.7, 1.4)) + 5.3) - 0.5);
+        float edge = bearing + 0.012 * resolved * (hashWave(floor(windUv * vec2(0.35, 0.7)) + 5.3) - 0.5);
         // The column fades into the haze just below the sun.
         float fade = smoothstep(0.0, 0.035, rise);
         // Water beyond the depth map continues its edge: open sea, or the
@@ -499,8 +500,8 @@ export function createWater(skyMap: THREE.CubeTexture, receiveCloudShadows: (mat
         }
       }
       #endif
-      float pathLength = 6.0 * depthFraction / max(facing, 0.22);
-      float body = abs(n.y) < 0.5 ? 0.43 : 1.0 - exp(-0.30 * pathLength);
+      float pathLength = 12.0 * depthFraction / max(facing, 0.22);
+      float body = abs(n.y) < 0.5 ? 0.43 : 1.0 - exp(-0.15 * pathLength);
       diffuseColor.a = fresnel + (1.0 - fresnel) * body;
       outgoingLight = (outgoingLight * body * (1.0 - fresnel) + skyLight * fresnel + glintTint * sparkle * cloudSun)
                     / max(diffuseColor.a, 0.001);
@@ -529,7 +530,7 @@ export function createWater(skyMap: THREE.CubeTexture, receiveCloudShadows: (mat
     return mesh;
   }
 
-  const sea = createSurface(new THREE.PlaneGeometry(800, 800), 0);
+  const sea = createSurface(new THREE.PlaneGeometry(1600, 1600), 0);
   sea.rotation.x = -Math.PI / 2;
 
   function renderReflections(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera) {

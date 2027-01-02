@@ -5,6 +5,7 @@ import type { Turning } from "./landscape";
 import type { Field } from "./sites";
 import { appleTree, mill, millAxle, millWheel } from "./village";
 import { at, pivotMesh, type Box } from "./voxels";
+import { toPlot } from "./cells";
 
 type Watermill = Cell & {
   door: Cell;
@@ -17,23 +18,23 @@ type Watermill = Cell & {
 // A watermill on a floor at `floor`, its door to +z and its wheel on the
 // east side, turning in a race that runs toward +z. The mill stands half way
 // between cells, so the wheel fills the column of cells at `wheelX`. The
-// race's surface lies half a voxel below the floor, over a pit a voxel deeper.
+// race's surface lies a voxel below the floor, over a pit two voxels deeper.
 export function watermill(x: number, floor: number, z: number): Watermill {
-  const wheelX = x + 2.5;
+  const wheelX = x + 5;
   return {
     x,
     z,
     // The cell in front of the door.
-    door: { x: Math.round(x - 1), z: z + 2 },
+    door: { x: toPlot(x - 2), z: z + 4 },
     // The mill and the yard round its door.
-    footprint: (px: number, pz: number) => px >= x - 3 && px <= x + 2 && Math.abs(pz - z) <= 1.5,
+    footprint: (px: number, pz: number) => px >= x - 6 && px <= x + 4 && Math.abs(pz - z) <= 3,
     // The pit the wheel turns in, from the mill wall out to `to`.
-    pit: (px: number, pz: number, to = wheelX) => Math.abs(pz - z) <= 1 && px >= wheelX && px <= to,
-    pitBed: floor - 1.5,
+    pit: (px: number, pz: number, to = wheelX) => Math.abs(pz - z) <= 2 && px >= wheelX && px <= to,
+    pitBed: floor - 3,
     // Build the mill, keep the trees back from it and return its wheel.
     build(box: Box, clear: Clearings): Turning {
       mill(at(box, x, floor, z));
-      clear.circle({ x, z }, 5);
+      clear.circle({ x, z }, 10);
       return {
         part: pivotMesh(millWheel, new THREE.Vector3(x, floor, z).add(millAxle)),
         axis: new THREE.Vector3(-1, 0, 0),
@@ -45,9 +46,9 @@ export function watermill(x: number, floor: number, z: number): Watermill {
 
 // The cells of an orchard of `rows` by `cols` apple trees three cells apart,
 // stepping toward -x along each row and `rowStep` cells along z between rows.
-export function orchardCells({ x, z }: Cell, rows: number, cols: number, rowStep = 3): Cell[] {
+export function orchardCells({ x, z }: Cell, rows: number, cols: number, rowStep = 6): Cell[] {
   return Array.from({ length: rows }, (_, row) =>
-    Array.from({ length: cols }, (_, col) => ({ x: x - col * 3, z: z + row * rowStep })),
+    Array.from({ length: cols }, (_, col) => ({ x: x - col * 6, z: z + row * rowStep })),
   ).flat();
 }
 
@@ -64,5 +65,5 @@ export function orchard(
   const trees = cells.filter(p => plantable(p.x, p.z));
   for (const p of trees) appleTree(at(box, p.x, elevation(p.x, p.z), p.z, random() < 0.5), blossom);
   return (x: number, z: number, margin: number) =>
-    trees.some(p => Math.abs(x - p.x) <= 1 + margin && Math.abs(z - p.z) <= 1 + margin);
+    trees.some(p => Math.abs(x - p.x) <= 2 + margin && Math.abs(z - p.z) <= 2 + margin);
 }

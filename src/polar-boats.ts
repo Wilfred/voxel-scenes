@@ -1,8 +1,8 @@
 import { assetColours, palette } from "./palette";
-import { quarterVoxel } from "./scale";
+import { halfVoxel } from "./scale";
 import { lattice, turned, type Box, type Lattice } from "./voxels";
 
-// A decked hull in quarter-voxel layers up from the keel, from `from` at the stern
+// A decked hull in half-voxel layers up from the keel, from `from` at the stern
 // to `to` at the bow. `halfBeam` is its half-width at a station and layer, and
 // `sheer` the height of its sides there.
 type Hull = {
@@ -37,13 +37,13 @@ function hull(cell: Lattice, { from: stern, to: bow, top: highest, deck, halfBea
 }
 
 // Half the ship's length in voxels, for keeping the water round it clear.
-export const shipReach = 23 * quarterVoxel;
+export const shipReach = 23 * halfVoxel;
 
 // A small ice-strengthened expedition ship, 22 metres long, afloat with its
 // waterline at `y` and its bow toward +x before it turns by `heading`. The
 // red hull and white upperworks are the usual livery of polar ships.
 export function expeditionShip(box: Box, x: number, y: number, z: number, heading: number): void {
-  const cell = lattice(turned(box, x, y, z, heading), quarterVoxel);
+  const cell = lattice(turned(box, x, y, z, heading), halfVoxel);
   const { red, darkRust, white, glass, slate, wood } = palette;
   const deck = 4;
 
@@ -97,12 +97,12 @@ export function expeditionShip(box: Box, x: number, y: number, z: number, headin
 }
 
 // Half the yacht's length in voxels.
-export const yachtReach = 16 * quarterVoxel;
+export const yachtReach = 16 * halfVoxel;
 
 // An expedition yacht, 15 metres long, under tan sails, with a stout blue hull
 // and a pilothouse to keep watch from out of the wind.
 export function expeditionYacht(box: Box, x: number, y: number, z: number, heading: number): void {
-  const cell = lattice(turned(box, x, y, z, heading), quarterVoxel);
+  const cell = lattice(turned(box, x, y, z, heading), halfVoxel);
   const { white, slate, glass, wood, terracotta } = palette;
   const deck = 3;
   hull(cell, {
@@ -124,7 +124,7 @@ export function expeditionYacht(box: Box, x: number, y: number, z: number, headi
   cell(-8, deck, -2, 0, 5, 2, white);
   cell(-8, 5, -2, -3, 6.5, 2, glass);
   cell(-8.5, 6.5, -2.5, -2.5, 7, 2.5, white);
-  // The mainsail and jib step in to the masthead in rows half a voxel high.
+  // The mainsail and jib step in to the masthead in rows a voxel high.
   const mast = 34;
   cell(2, deck, -0.5, 3, mast, 0.5, wood);
   cell(-12, 8, -0.5, 2, 9, 0.5, wood);

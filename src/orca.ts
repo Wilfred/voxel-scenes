@@ -6,7 +6,7 @@ const { dark, white } = assetColours.mark;
 // An orca breathing at the surface, seven metres long and heading for +x, its
 // back and tall fin above the water.
 export function orca(box: Box): void {
-  const cell = lattice(box, 1 / 8);
+  const cell = lattice(box, 1 / 4);
   cell(-13, -2, -2, -8, 1, 2, dark);
   cell(-8, -2, -4, 9, 2, 4, dark);
   cell(-5, 2, -3, 6, 3, 3, dark);

@@ -30,7 +30,7 @@ const voxelTrace = `
 `;
 
 // Cover every block with one occupancy volume. Landscapes, which give the
-// largest volume the GPU accepts, keep a cell no finer than 0.625 voxels,
+// largest volume the GPU accepts, keep a cell no finer than 1.25 voxels,
 // coarsening further when they would exceed it. Thin details
 // smaller than a cell keep their ordinary raster lighting.
 export function contactRays({ blocks, material }: VoxelMesh, maxCells?: number): () => void {
@@ -39,8 +39,8 @@ export function contactRays({ blocks, material }: VoxelMesh, maxCells?: number):
   const extent = bounds.getSize(new THREE.Vector3());
   const cell =
     maxCells === undefined
-      ? Math.max(1 / 32, extent.length() / 48)
-      : Math.max(0.625, (Math.max(extent.x, extent.y, extent.z) + 4) / (maxCells - 4));
+      ? Math.max(1 / 16, extent.length() / 48)
+      : Math.max(1.25, (Math.max(extent.x, extent.y, extent.z) + 8) / (maxCells - 4));
   const width = Math.ceil(extent.x / cell) + 4;
   const height = Math.ceil(extent.y / cell) + 4;
   const depth = Math.ceil(extent.z / cell) + 4;
@@ -92,7 +92,7 @@ export function contactRays({ blocks, material }: VoxelMesh, maxCells?: number):
       voxelTrace +
       `
       float visibility(vec3 start, vec3 dir) {
-        return smoothstep(0.0, 3.5, voxelHitDistance(start, dir, 3.5));
+        return smoothstep(0.0, 7.0, voxelHitDistance(start, dir, 7.0));
       }
     ` +
       shader.fragmentShader.replace(

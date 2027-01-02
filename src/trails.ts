@@ -1,5 +1,5 @@
 import TinyQueue from "tinyqueue";
-import { cardinal, cellKey, parseCell, type Cell } from "./cells";
+import { cardinal, cellKey, parseCell, plot, type Cell } from "./cells";
 import type { Route } from "./landscape";
 import type { Field } from "./sites";
 
@@ -18,7 +18,7 @@ function connect(
   tiles: Map<string, number>,
   ends: Set<string>,
 ): Point[] | undefined {
-  const layer = 0.5;
+  const layer = 1;
   function height(x: number, z: number) {
     return tiles.get(cellKey(x, z)) ?? elevation(x, z);
   }
@@ -41,19 +41,19 @@ function connect(
       return segment.reverse();
     }
     for (const [dx, dz] of cardinal) {
-      const x = here.x + dx,
-        z = here.z + dz;
+      const x = here.x + dx * plot,
+        z = here.z + dz * plot;
       if (
-        x < Math.min(from[0], to[0]) - 4 ||
-        x > Math.max(from[0], to[0]) + 4 ||
-        z < Math.min(from[1], to[1]) - 4 ||
-        z > Math.max(from[1], to[1]) + 4 ||
+        x < Math.min(from[0], to[0]) - 8 ||
+        x > Math.max(from[0], to[0]) + 8 ||
+        z < Math.min(from[1], to[1]) - 8 ||
+        z > Math.max(from[1], to[1]) + 8 ||
         !dry(x, z)
       )
         continue;
       const rise = Math.abs(height(x, z) - height(here.x, here.z));
       if (rise > layer && fixed(cellKey(x, z)) && fixed(cellKey(here.x, here.z))) continue;
-      const cost = here.cost + 1 + rise * rise * 5 + Math.hypot(x - to[0], z - to[1]) * 0.015;
+      const cost = here.cost + 4 + rise * rise * 5 + Math.hypot(x - to[0], z - to[1]) * 0.03;
       const key = cellKey(x, z);
       if (cost >= (costs.get(key) ?? Infinity)) continue;
       costs.set(key, cost);
@@ -104,7 +104,7 @@ export function terrainTrail(elevation: Field, dry: (x: number, z: number) => bo
     const heights = points.map(([x, z], i) => existing[i] ?? elevation(x, z));
     // Wear down a local crest by one terrain layer. Level ground keeps its
     // original surface, including the woodland grid offset at the waterline.
-    const layer = 0.5;
+    const layer = 1;
     const tread = heights.map((h, i) => {
       if (existing[i] !== undefined || i === 0 || i === heights.length - 1) return h;
       return h > heights[i - 1] && h > heights[i + 1] ? h - layer : h;
@@ -121,8 +121,8 @@ export function terrainTrail(elevation: Field, dry: (x: number, z: number) => bo
     for (let i = 0; i <= last; i++) {
       if (existing[i] !== undefined) continue;
       const [x, z] = points[i];
-      for (let dz = -1; dz <= 1; dz++) {
-        for (let dx = -1; dx <= 1; dx++) verge.add(cellKey(x + dx, z + dz));
+      for (let dz = -2; dz <= 2; dz += plot) {
+        for (let dx = -2; dx <= 2; dx += plot) verge.add(cellKey(x + dx, z + dz));
       }
       tiles.set(cellKey(x, z), Math.max(tread[i], approach[i]));
     }

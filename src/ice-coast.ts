@@ -49,24 +49,24 @@ export function plannedIceCoast(plan: string, random: () => number): IceCoast {
   }
   function skyline(from: number, to: number) {
     const peaks: Peak[] = [];
-    for (let u = from; u <= to; u += 32)
-      peaks.push(peak(u + between(-9, 9), between(-98, -78), between(26, 34), between(16, 25)));
+    for (let u = from; u <= to; u += 64)
+      peaks.push(peak(u + between(-18, 18), between(-196, -156), between(52, 68), between(32, 50)));
     return peaks;
   }
   // Land on the right falls away to open sea.
   function openSea(u: number, from: number, to: number) {
-    return 110 * smoothstep(u, from, to);
+    return 220 * smoothstep(u, from, to);
   }
 
   if (plan === "fjord") {
     // The sea runs back between two low ranges, along the line of the opening
     // view, to a glacier in the haze at its head.
-    const head = between(-66, -58);
+    const head = between(-132, -116);
     function middle(v: number) {
-      return -19 + 0.42 * (v + 20) + 3 * wave(v, 13);
+      return -38 + 0.42 * (v + 40) + 6 * wave(v, 26);
     }
     function half(v: number) {
-      return 8 + 14 * smoothstep(v, -42, -15);
+      return 16 + 28 * smoothstep(v, -84, -30);
     }
     function beside(u: number, v: number) {
       return Math.abs(u - middle(v)) - half(v);
@@ -75,30 +75,30 @@ export function plannedIceCoast(plan: string, random: () => number): IceCoast {
       return Math.max(0, head - v);
     }
     function mouth(u: number) {
-      return -20 + 2 * wave(u, 9) - openSea(u, 12, 46);
+      return -40 + 4 * wave(u, 18) - openSea(u, 24, 92);
     }
     return {
-      coast: (u, v) => Math.max(Math.min(mouth(u) - v, beside(u, v)), head - v - openSea(u, 0, 40)),
+      coast: (u, v) => Math.max(Math.min(mouth(u) - v, beside(u, v)), head - v - openSea(u, 0, 80)),
       ice: {
-        beside: (u, v) => (v > head + 6 ? Infinity : beside(u, v) - 2),
+        beside: (u, v) => (v > head + 12 ? Infinity : beside(u, v) - 4),
         upstream,
-        across: (u, v) => (u - middle(v)) / (half(v) + 2),
-        front: between(6, 7.5),
-        rise: 1,
+        across: (u, v) => (u - middle(v)) / (half(v) + 4),
+        front: between(12, 15),
+        rise: 2,
         crevassed: true,
       },
       peaks: [
-        peak(between(0, 5), between(-46, -41), between(19, 22), between(13, 16)),
-        peak(between(-60, -54), between(-44, -38), between(23, 26), between(15, 18)),
-        peak(between(-16, -11), between(-72, -66), 22, between(16, 20)),
-        peak(between(-80, -72), between(-74, -66), 27, between(18, 22)),
-        ...skyline(-150, 0),
+        peak(between(0, 10), between(-92, -82), between(38, 44), between(26, 32)),
+        peak(between(-120, -108), between(-88, -76), between(46, 52), between(30, 36)),
+        peak(between(-32, -22), between(-144, -132), 44, between(32, 40)),
+        peak(between(-160, -144), between(-148, -132), 54, between(36, 44)),
+        ...skyline(-300, 0),
       ],
-      taper: u => 1 - smoothstep(u, 2, 30),
-      islet: { a: between(8.5, 10), b: between(6.5, 7.5), hump: 3 },
+      taper: u => 1 - smoothstep(u, 4, 60),
+      islet: { a: between(17, 20), b: between(13, 15), hump: 6 },
       bergs: [
-        { size: between(5, 6.5), top: between(3.5, 4.5), area: [-50, -34, 0, 10] },
-        { size: between(3, 4), top: between(2, 3), area: [-30, -16, -36, -14] },
+        { size: between(10, 13), top: between(7, 9), area: [-100, -68, 0, 20] },
+        { size: between(6, 8), top: between(4, 6), area: [-60, -32, -72, -28] },
       ],
     };
   }
@@ -106,55 +106,55 @@ export function plannedIceCoast(plan: string, random: () => number): IceCoast {
   if (plan === "shelf") {
     // An ice shelf ends in a long, level cliff under an open sky.
     function edge(u: number) {
-      return -29 + 3 * wave(u, 17) + 1.5 * wave(-u, 7);
+      return -58 + 6 * wave(u, 34) + 3 * wave(-u, 14);
     }
     return {
       coast: (u, v) => edge(u) - v,
       ice: {
-        beside: () => -20,
-        upstream: v => Math.max(0, -29 - v),
+        beside: () => -40,
+        upstream: v => Math.max(0, -58 - v),
         across: () => 0,
-        front: between(6, 7.5),
-        rise: 0.3,
+        front: between(12, 15),
+        rise: 0.6,
         crevassed: false,
       },
       peaks: [],
       taper: () => 1,
-      islet: { a: between(10, 12), b: between(7, 8), hump: 3 },
+      islet: { a: between(20, 24), b: between(14, 16), hump: 6 },
       bergs: [
-        { size: between(7, 8.5), top: between(4.5, 6), area: [-50, -34, -8, 8] },
-        { size: between(5, 6.5), top: between(3, 4.5), area: [18, 36, -22, -8] },
+        { size: between(14, 17), top: between(9, 12), area: [-100, -68, -16, 16] },
+        { size: between(10, 13), top: between(6, 9), area: [36, 72, -44, -16] },
       ],
     };
   }
 
   if (plan === "bergs") {
     // Open sea to the horizon, where great bergs stand one behind another.
-    function giant(area: Area, size = between(9, 12), top = between(6.5, 9.5)) {
+    function giant(area: Area, size = between(18, 24), top = between(13, 19)) {
       return { size, top, area };
     }
     return {
-      coast: () => -200,
+      coast: () => -400,
       peaks: [],
       taper: () => 1,
-      islet: { a: between(11, 13), b: between(7, 8), hump: 4 },
+      islet: { a: between(22, 26), b: between(14, 16), hump: 8 },
       bergs: [
-        giant([-32, -20, -40, -24], between(12, 14), between(9, 12)),
-        giant([-62, -48, -24, -8]),
-        giant([2, 16, -52, -34]),
-        giant([28, 44, -34, -14]),
-        giant([-90, -64, -70, -40]),
-        giant([-44, -20, -90, -64]),
-        giant([20, 60, -90, -60]),
+        giant([-64, -40, -80, -48], between(24, 28), between(18, 24)),
+        giant([-124, -96, -48, -16]),
+        giant([4, 32, -104, -68]),
+        giant([56, 88, -68, -28]),
+        giant([-180, -128, -140, -80]),
+        giant([-88, -40, -180, -128]),
+        giant([40, 120, -180, -120]),
       ],
     };
   }
 
   if (plan === "peak") {
     // One mountain stands alone in the sea.
-    const centre = { x: between(-26, -20), z: between(-50, -46) };
-    const a = between(27, 32),
-      b = between(20, 23);
+    const centre = { x: between(-52, -40), z: between(-100, -92) };
+    const a = between(54, 64),
+      b = between(40, 46);
     return {
       coast: (u, v) => {
         const du = (u - centre.x) / a,
@@ -163,16 +163,16 @@ export function plannedIceCoast(plan: string, random: () => number): IceCoast {
         return b * (1 + 0.1 * Math.sin(3 * angle + wander) + 0.05 * Math.sin(5 * angle) - Math.hypot(du, dv));
       },
       peaks: [
-        peak(centre.x - 2, centre.z - 2, between(29, 32), between(19, 22)),
-        peak(centre.x + 15, centre.z + 1, 17, between(8, 10)),
-        peak(centre.x - 17, centre.z + 2, 17, between(7, 9)),
+        peak(centre.x - 4, centre.z - 4, between(58, 64), between(38, 44)),
+        peak(centre.x + 30, centre.z + 2, 34, between(16, 20)),
+        peak(centre.x - 34, centre.z + 4, 34, between(14, 18)),
       ],
       taper: () => 1,
-      islet: { a: between(9, 11), b: between(7, 8.5), hump: 4 },
+      islet: { a: between(18, 22), b: between(14, 17), hump: 8 },
       bergs: [
-        { size: between(6, 7.5), top: between(4, 5), area: [-58, -44, -8, 8] },
-        { size: between(7, 9), top: between(5, 6.5), area: [22, 40, -40, -20] },
-        { size: between(7, 10), top: between(5, 7), area: [-90, -66, -60, -30] },
+        { size: between(12, 15), top: between(8, 10), area: [-116, -88, -16, 16] },
+        { size: between(14, 18), top: between(10, 13), area: [44, 80, -80, -40] },
+        { size: between(14, 20), top: between(10, 14), area: [-180, -132, -120, -60] },
       ],
     };
   }
@@ -180,20 +180,20 @@ export function plannedIceCoast(plan: string, random: () => number): IceCoast {
   if (plan === "pack") {
     // The frozen sea runs back, flat and cracked, to a far range.
     function shore(u: number) {
-      return -58 + 4 * wave(u, 15) + 2 * wave(-u, 6);
+      return -116 + 8 * wave(u, 30) + 4 * wave(-u, 12);
     }
     const peaks: Peak[] = [];
-    for (let u = -140; u <= 100; u += 27)
-      peaks.push(peak(u + between(-7, 7), between(-88, -78), between(20, 27), between(13, 24)));
+    for (let u = -280; u <= 200; u += 54)
+      peaks.push(peak(u + between(-14, 14), between(-176, -156), between(40, 54), between(26, 48)));
     return {
       coast: (u, v) => shore(u) - v,
       packed: true,
       peaks,
       taper: () => 1,
-      islet: { a: between(9.5, 11.5), b: between(7, 8), hump: 3 },
+      islet: { a: between(19, 23), b: between(14, 16), hump: 6 },
       bergs: [
-        { size: between(7, 9), top: between(5, 7), area: [-52, -34, -34, -14] },
-        { size: between(5, 7), top: between(4, 5.5), area: [14, 34, -44, -24] },
+        { size: between(14, 18), top: between(10, 14), area: [-104, -68, -68, -28] },
+        { size: between(10, 14), top: between(8, 11), area: [28, 68, -88, -48] },
       ],
     };
   }
@@ -201,12 +201,12 @@ export function plannedIceCoast(plan: string, random: () => number): IceCoast {
   if (plan === "isles") {
     // Steep islands stand one behind another, as far as the haze.
     const isles = [
-      { x: between(-46, -38), z: between(-26, -20), r: between(10, 12), top: between(11, 14) },
-      { x: between(-22, -14), z: between(-46, -40), r: between(13, 15), top: between(16, 20) },
-      { x: between(10, 18), z: between(-38, -32), r: between(9, 11), top: between(9, 13) },
-      { x: between(-72, -62), z: between(-54, -46), r: between(14, 17), top: between(15, 20) },
-      { x: between(-50, -40), z: between(-82, -72), r: between(16, 19), top: between(20, 25) },
-      { x: between(24, 36), z: between(-72, -62), r: between(14, 17), top: between(15, 19) },
+      { x: between(-92, -76), z: between(-52, -40), r: between(20, 24), top: between(22, 28) },
+      { x: between(-44, -28), z: between(-92, -80), r: between(26, 30), top: between(32, 40) },
+      { x: between(20, 36), z: between(-76, -64), r: between(18, 22), top: between(18, 26) },
+      { x: between(-144, -124), z: between(-108, -92), r: between(28, 34), top: between(30, 40) },
+      { x: between(-100, -80), z: between(-164, -144), r: between(32, 38), top: between(40, 50) },
+      { x: between(48, 72), z: between(-144, -124), r: between(28, 34), top: between(30, 38) },
     ].map(isle => ({ ...isle, turn: random() * 7 }));
     return {
       coast: (u, v) =>
@@ -224,55 +224,55 @@ export function plannedIceCoast(plan: string, random: () => number): IceCoast {
         peak(x - 0.5 * r * Math.cos(turn), z + 0.2 * r, 0.7 * r, 0.7 * top),
       ]),
       taper: () => 1,
-      islet: { a: between(9, 11), b: between(7, 8.5), hump: 3 },
+      islet: { a: between(18, 22), b: between(14, 17), hump: 6 },
       bergs: [
-        { size: between(5, 6.5), top: between(3.5, 5), area: [-54, -38, -4, 10] },
-        { size: between(4, 6), top: between(3, 4.5), area: [24, 40, -26, -8] },
+        { size: between(10, 13), top: between(7, 10), area: [-108, -76, -8, 20] },
+        { size: between(8, 12), top: between(6, 9), area: [48, 80, -52, -16] },
       ],
     };
   }
 
   // A glacier fills the head of a wide bay and narrows upstream, winding
   // between the hills to the ice cap.
-  const bay = { left: between(-46, -41), right: between(-9, -6), head: between(-31, -27) };
+  const bay = { left: between(-92, -82), right: between(-18, -12), head: between(-62, -54) };
   const middle = (bay.left + bay.right) / 2;
-  const bend = between(3, 6) * (random() < 0.5 ? -1 : 1);
+  const bend = between(6, 12) * (random() < 0.5 ? -1 : 1);
   function upstream(v: number) {
     return Math.max(0, bay.head - v);
   }
   function flowline(v: number) {
-    return middle - 0.3 * upstream(v) + bend * Math.sin(upstream(v) / 17);
+    return middle - 0.3 * upstream(v) + bend * Math.sin(upstream(v) / 34);
   }
   function halfWidth(v: number) {
     const t = upstream(v);
-    return (bay.right - bay.left) / 2 + 2 - 9 * smoothstep(t, 2, 26) + 14 * smoothstep(t, 55, 90);
+    return (bay.right - bay.left) / 2 + 4 - 18 * smoothstep(t, 4, 52) + 28 * smoothstep(t, 110, 180);
   }
   return {
     // The coast juts out a little either side of the glacier.
     coast: (u, v) => {
       const beyond = Math.max(bay.left - u, u - bay.right, 0);
-      const cape = 4 * smoothstep(beyond, 0, 6) - 8 * smoothstep(beyond, 14, 50);
-      return bay.head + cape + 1.8 * wave(u, 7) * smoothstep(beyond, 0, 6) - openSea(u, 2, 44) - v;
+      const cape = 8 * smoothstep(beyond, 0, 12) - 16 * smoothstep(beyond, 28, 100);
+      return bay.head + cape + 3.6 * wave(u, 14) * smoothstep(beyond, 0, 12) - openSea(u, 4, 88) - v;
     },
     ice: {
       beside: (u, v) => Math.abs(u - flowline(v)) - halfWidth(v),
       upstream,
       across: (u, v) => (u - flowline(v)) / halfWidth(v),
-      front: between(6.5, 8),
-      rise: 1,
+      front: between(13, 16),
+      rise: 2,
       crevassed: true,
     },
     peaks: [
-      peak(between(3, 8), between(-54, -49), between(19, 22), between(12, 15)),
-      peak(bay.left - between(8, 14), between(-52, -46), 22, between(11, 15)),
-      ...skyline(-150, 150),
+      peak(between(6, 16), between(-108, -98), between(38, 44), between(24, 30)),
+      peak(bay.left - between(16, 28), between(-104, -92), 44, between(22, 30)),
+      ...skyline(-300, 300),
     ],
-    taper: u => 1 - smoothstep(u, 0, 28),
-    islet: { a: between(9.5, 11.5), b: between(7, 8.5), hump: 4 },
+    taper: u => 1 - smoothstep(u, 0, 56),
+    islet: { a: between(19, 23), b: between(14, 17), hump: 8 },
     bergs: [
-      { size: between(6, 7.5), top: between(4, 5), area: [bay.left - 6, bay.left + 12, 4, 13] },
-      { size: between(3.5, 4.5), top: between(2.5, 3.5), area: [bay.left + 6, bay.right - 2, bay.head + 5, 0] },
-      { size: between(4, 5.5), top: between(2.5, 4), area: [bay.right + 24, bay.right + 44, bay.head + 2, -4] },
+      { size: between(12, 15), top: between(8, 10), area: [bay.left - 12, bay.left + 24, 8, 26] },
+      { size: between(7, 9), top: between(5, 7), area: [bay.left + 12, bay.right - 4, bay.head + 10, 0] },
+      { size: between(8, 11), top: between(5, 8), area: [bay.right + 48, bay.right + 88, bay.head + 4, -8] },
     ],
   };
 }

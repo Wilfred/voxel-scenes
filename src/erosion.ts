@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { Field } from "./sites";
-import { terrainField } from "./terrain";
+import { cachedLattice, terrainField } from "./terrain";
+import { plot } from "./cells";
 
 // Hardness of the bedrock at a point and depth, from 0 (crumbling) to 1
 // (resistant).
@@ -13,25 +14,24 @@ type Weathered = {
   cover: Field;
 };
 
-// Weather a landform of bare bedrock over the whole cells within `radius` of
-// the origin. Rock crumbles into loose cover, fastest where it is soft and
-// bare. Faces of rock steeper than its hardness allows collapse into scree on
-// the ground below. Loose cover creeps downhill and slides off steep slopes,
-// and runoff gathering in hollows strips it and cuts into the rock. Hard beds
-// are left standing as scarps, bare where the cover has slid away, and the
-// soft beds between them wear back into slopes of scree. The cells on the
-// edge of the grid and the `fixed` cells, such as water, stay as they are,
-// and loose cover reaching them is carried away. Points off the grid take
-// the nearest edge cell.
+// Weather a landform of bare bedrock over the whole cells within `half` of the
+// origin, with every distance and height measured in cells. Rock crumbles into
+// loose cover, fastest where it is soft and bare. Faces of rock steeper than
+// its hardness allows collapse into scree on the ground below. Loose cover
+// creeps downhill and slides off steep slopes, and runoff gathering in hollows
+// strips it and cuts into the rock. Hard beds are left standing as scarps,
+// bare where the cover has slid away, and the soft beds between them wear back
+// into slopes of scree. The cells on the edge of the grid and the `fixed`
+// cells, such as water, stay as they are, and loose cover reaching them is
+// carried away. Points off the grid take the nearest edge cell.
 function weather(
   initial: Field,
   hardness: Hardness,
-  radius: number,
+  half: number,
   fixed: (x: number, z: number) => boolean,
 ): Weathered {
   const iterations = 100;
-  const half = Math.ceil(radius),
-    span = 2 * half + 1,
+  const span = 2 * half + 1,
     cells = span * span;
   const rock = new Float64Array(cells),
     cover = new Float64Array(cells).fill(0.4);
@@ -138,8 +138,8 @@ function weather(
 
   function sample(grid: Float64Array) {
     return (x: number, z: number) => {
-      const i = Math.min(span - 1, Math.max(0, Math.round(x) + half)),
-        j = Math.min(span - 1, Math.max(0, Math.round(z) + half));
+      const i = Math.min(span - 1, Math.max(0, x + half)),
+        j = Math.min(span - 1, Math.max(0, z + half));
       return grid[i + j * span];
     };
   }
@@ -147,54 +147,89 @@ function weather(
   return { surface: sample(surface), cover: sample(cover) };
 }
 
-// The bedrock under every scene: hard beds, a fifth of a five-voxel cycle
+// The bedrock under every scene: hard beds, a fifth of a five-cell cycle
 // thick, between softer ones, dipping gently and warped, and broken by
 // joints into blocks that wear like the softer rock.
-export function beddedRock(seed: number): Hardness {
+export function beddedRock(seed: number, cell = plot): Hardness {
   const relief = terrainField(seed ^ 0x2f6b);
   const smooth = THREE.MathUtils.smoothstep;
-  return (x, y, z) => {
-    const bed = (y + 0.05 * x - 0.03 * z + 1.5 * relief(0.6 * x + 7, 0.6 * z - 5)) / 5;
+  return (px, py, pz) => {
+    const x = px / cell,
+      y = py / cell,
+      z = pz / cell;
+    const bed = (y + 0.05 * x - 0.03 * z + 1.5 * relief(plot * (0.6 * x + 7), plot * (0.6 * z - 5))) / 5;
     const f = bed - Math.floor(bed);
     const hard = smooth(f, 0, 0.08) * (1 - smooth(f, 0.36, 0.44));
-    return relief(4 * x + 17, 4 * z - 23) > -0.25 ? hard : 0.3 * hard;
+    return relief(plot * (4 * x + 17), plot * (4 * z - 23)) > -0.25 ? hard : 0.3 * hard;
   };
 }
 
 type WeatheredLand = {
   height: Field;
+  between: Field;
   rocky: (x: number, z: number, ground: Field) => boolean;
 };
 
-// Weather the land of a scene within `radius` cells of the origin, from its
-// unweathered `landform`, leaving the `fixed` cells, such as water, as they
-// are. Off the grid the land keeps its landform. The harder the rock, the
-// taller the crags left standing.
+// A field sampled on whole plots, blended between them. Cliffs stay sheer: the
+// steeper the ground between plots, the less of it the blend crosses.
+function blended(field: Field): Field {
+  const { clamp, lerp, smoothstep } = THREE.MathUtils;
+  function at(i: number, j: number) {
+    return field(i * plot, j * plot);
+  }
+  return (x, z) => {
+    const i = Math.floor(x / plot),
+      j = Math.floor(z / plot);
+    const [a, b, c, d] = [at(i, j), at(i + 1, j), at(i, j + 1), at(i + 1, j + 1)];
+    const sheer = 1 + 7 * smoothstep(Math.max(a, b, c, d) - Math.min(a, b, c, d), 2.4, 4.8);
+    function across(t: number) {
+      return clamp((t - 0.5) * sheer + 0.5, 0, 1);
+    }
+    return lerp(lerp(a, b, across(x / plot - i)), lerp(c, d, across(x / plot - i)), across(z / plot - j));
+  };
+}
+
+// Weather the land of a scene within `radius` of the origin, from its
+// unweathered `landform`, a `cell` at a time, leaving the `fixed` cells, such as
+// water, as they are. Off the grid the land keeps its landform. The harder the
+// rock, the taller the crags left standing.
 export function weatheredLand(
   seed: number,
   radius: number,
   landform: Field,
   fixed: (x: number, z: number) => boolean,
-  hardness = beddedRock(seed),
+  cell = plot,
+  hardness = beddedRock(seed, cell),
 ): WeatheredLand {
-  const half = Math.ceil(radius);
-  const { surface, cover } = weather(landform, hardness, half, fixed);
+  const half = Math.ceil(radius / cell);
+  const { surface, cover } = weather(
+    (i, j) => landform(i * cell, j * cell) / cell,
+    (i, y, j) => hardness(i * cell, y * cell, j * cell),
+    half,
+    (i, j) => fixed(i * cell, j * cell),
+  );
+  function index(v: number) {
+    return Math.round(v / cell);
+  }
   function onGrid(x: number, z: number) {
-    return Math.abs(Math.round(x)) < half && Math.abs(Math.round(z)) < half;
+    return Math.abs(index(x)) < half && Math.abs(index(z)) < half;
+  }
+  // The weathered height, before a scene rounds it to its layers. Land
+  // standing above the water, at zero, wears down no lower than it.
+  function height(x: number, z: number) {
+    const original = landform(x, z);
+    return onGrid(x, z) ? Math.max(cell * surface(index(x), index(z)), Math.min(original, 0)) : original;
   }
   return {
-    // The weathered height, before a scene rounds it to its layers. Land
-    // standing above the water, at zero, wears down no lower than it.
-    height: (x: number, z: number) => {
-      const original = landform(x, z);
-      return onGrid(x, z) ? Math.max(surface(x, z), Math.min(original, 0)) : original;
-    },
+    height,
+    // The height of a block of land, which may lie between plots.
+    between: blended(cachedLattice(height, radius)),
     // Whether a cell shows bare rock: its cover is stripped and it stands
-    // a whole voxel or more above a neighbour on the `ground` a scene draws.
+    // at least its own width above a neighbour on the `ground` a scene draws.
     rocky: (x: number, z: number, ground: Field) => {
-      if (!onGrid(x, z) || cover(x, z) >= 0.15) return false;
+      if (!onGrid(x, z) || cover(index(x), index(z)) >= 0.15) return false;
       const h = ground(x, z);
-      return [-1, 1].some(d => h - ground(x + d, z) >= 1 || h - ground(x, z + d) >= 1);
+      return [-cell, cell].some(d => h - ground(x + d, z) >= cell || h - ground(x, z + d) >= cell);
     },
   };
 }
