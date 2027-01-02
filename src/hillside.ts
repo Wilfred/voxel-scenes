@@ -1,6 +1,5 @@
-import { blockHeights, eachBlock, nearestPlot, rootHeight } from "./plots";
 import * as THREE from "three";
-import { cardinal, toPlot, plot } from "./cells";
+import { cardinal } from "./cells";
 import { clearings } from "./clearings";
 import { placeCottage } from "./cottage";
 import { designsFor } from "./designs";
@@ -12,7 +11,7 @@ import { seededRandom, wildlifeRandom } from "./random";
 import { levelGround } from "./sites";
 import { ducksOnWater, gatheringSite, herdHeadings } from "./wildlife";
 import { weatheredLand } from "./erosion";
-import { cachedLattice, eachCell, insideBounds, landColumns, sceneExtent, terrainField } from "./terrain";
+import { cachedLattice, eachCell, insideBounds, landColumns, sceneExtent, terrainField, nearestCell } from "./terrain";
 import { gableFirewood } from "./trail-details";
 import { terrainTrail } from "./trails";
 import { coverShare, plantStand, treePlanter } from "./trees";
@@ -44,7 +43,7 @@ export function buildHillside({ seed, model, designs = designsFor(seed) }: Gener
   }
   // A low escarpment runs across the valley before the stream cuts into it.
   function shelf(x: number, z: number) {
-    const crest = lip + toPlot(2.8 * Math.sin(x * 0.095 + phase));
+    const crest = lip + Math.round(2.8 * Math.sin(x * 0.095 + phase));
     if (z <= crest) return drop;
     if (z <= crest + 4) return 2;
     return 0;
@@ -59,7 +58,7 @@ export function buildHillside({ seed, model, designs = designsFor(seed) }: Gener
   // Soil thins across coherent ribs of rock, including the escarpment face.
   function soilDepth(x: number, z: number) {
     const seam = relief(x + 152, z - 86);
-    const row = toPlot(z);
+    const row = Math.round(z);
     return Math.max(0, 4.5 - 8.8 * seam - 0.65 * (shelf(x, row) - shelf(x, row + 2)));
   }
   function bedrockHeight(x: number, z: number) {
@@ -69,7 +68,7 @@ export function buildHillside({ seed, model, designs = designsFor(seed) }: Gener
   // resistant rock standing.
   function bankHeight(x: number, z: number, land: number, rock: number) {
     const bank = bankDistance(x, z),
-      y = shelf(toPlot(x), toPlot(z));
+      y = shelf(Math.round(x), Math.round(z));
     if (bank < 0) return y - 1 - Math.floor(-bank * 0.75);
     return Math.round(Math.min(land, Math.max(y + 1 + 0.5 * bank, rock)));
   }
@@ -87,13 +86,13 @@ export function buildHillside({ seed, model, designs = designsFor(seed) }: Gener
   const { x: cabinX, z: cabinZ, floor } = cottage;
   const pathX = cottage.door.x;
   const elevation = cottage.level(natural);
-  const level = nearestPlot(elevation);
+  const level = nearestCell(elevation);
   const landingZ = lip - 2;
-  let landingX = plot * Math.floor(channel(landingZ) / plot);
-  while (bankDistance(landingX, landingZ) < 0) landingX -= plot;
-  const trail = terrainTrail(elevation, (x, z) => z >= cabinZ + 4 && bankDistance(x, z) >= 0);
+  let landingX = Math.floor(channel(landingZ));
+  while (bankDistance(landingX, landingZ) < 0) landingX--;
+  const trail = terrainTrail(elevation, (x, z) => z >= cottage.door.z && bankDistance(x, z) >= 0);
   trail.route([
-    [pathX, cabinZ + 4],
+    [pathX, cottage.door.z],
     [landingX, landingZ],
   ]);
   clear.add(trail.near);
@@ -103,19 +102,26 @@ export function buildHillside({ seed, model, designs = designsFor(seed) }: Gener
     return !stack || Math.hypot(x - stack.x, z - stack.z) > distance;
   }
   const approaches = trail.cells();
-  const barrier = fenceBuilder(box, (x, z) => trail.height(toPlot(x), toPlot(z)) ?? level(x, z));
+  // A post between two cells stands on the higher tread beside it.
+  const barrier = fenceBuilder(box, (x, z) =>
+    Math.max(
+      ...[-0.25, 0.25].flatMap(dx =>
+        [-0.25, 0.25].map(dz => trail.height(Math.round(x + dx), Math.round(z + dz)) ?? -Infinity),
+      ),
+    ),
+  );
   for (const { x, z } of approaches) {
     const h = trail.height(x, z)!;
     for (const [dx, dz] of cardinal) {
-      const nx = x + dx * plot,
-        nz = z + dz * plot;
+      const nx = x + dx,
+        nz = z + dz;
       if (trail.has(nx, nz) || h - elevation(nx, nz) < 3) continue;
       // Keep posts on the path shoulder, leaving the centre clear to walk.
       barrier.bay(
-        x + dx * 0.75 - dz * 0.75,
-        z + dz * 0.75 - dx * 0.75,
-        x + dx * 0.75 + dz * 0.75,
-        z + dz * 0.75 + dx * 0.75,
+        x + dx * 0.25 - dz * 0.5,
+        z + dz * 0.25 - dx * 0.5,
+        x + dx * 0.25 + dz * 0.5,
+        z + dz * 0.25 + dx * 0.5,
       );
     }
   }
@@ -128,7 +134,7 @@ export function buildHillside({ seed, model, designs = designsFor(seed) }: Gener
       Math.abs(z) <= radiusZ &&
       bankDistance(x, z) > 0 &&
       Math.hypot(x - cabinX, z - cabinZ) > 5 &&
-      !trail.near(toPlot(x), toPlot(z)) &&
+      !trail.near(Math.round(x), Math.round(z)) &&
       clearOfStack(x, z, 2),
   );
   clear.add((x, z) => yard.near(x, z, 3));
@@ -163,8 +169,8 @@ export function buildHillside({ seed, model, designs = designsFor(seed) }: Gener
       yard.graze(sheep, pasture.x, pasture.z, 1.2, heading(), { random: grazing, habitat, spread: 8 });
   }
   function poolDepth(x: number, z: number) {
-    const cx = toPlot(x),
-      cz = toPlot(z);
+    const cx = Math.round(x),
+      cz = Math.round(z);
     return Math.abs(cx) <= radiusX && Math.abs(cz) <= radiusZ && shelf(cx, cz) === 0 ? -elevation(cx, cz) : 0;
   }
   ducksOnWater(
@@ -178,34 +184,18 @@ export function buildHillside({ seed, model, designs = designsFor(seed) }: Gener
     wildlife,
   );
 
-  // The stream winds between blocks, except beside plots in use.
-  function held(x: number, z: number) {
-    return clear.occupied(x, z) && bankDistance(x, z) >= 0;
-  }
   function wet(x: number, z: number) {
-    return bankDistance(x, z) < 0 && !held(toPlot(x), toPlot(z));
+    return bankDistance(x, z) < 0;
   }
-  const step = nearestPlot(shelf);
-  const rockUnder = blockHeights(
-    bedrockHeight,
-    held,
-    (x, z) => Math.floor(weathered.between(x, z) - soilDepth(x, z)),
-    radius + 4,
-  );
-  const ground = blockHeights(
-    (x, z) => trail.height(x, z) ?? elevation(x, z),
-    held,
-    (x, z) => bankHeight(x, z, weathered.between(x, z), rockUnder(x, z)),
-    radius + 4,
-  );
+  const ground = cachedLattice((x, z) => trail.height(x, z) ?? elevation(x, z), radius + 4);
 
   // Each step of the stream keeps its own flat water level.
   const stream = waterLevels(phase);
-  function drawBlock(x: number, z: number, trodden: boolean) {
+  function drawCell(x: number, z: number) {
     const h = ground(x, z),
-      rock = rockUnder(x, z),
+      rock = bedrockHeight(x, z),
       flowing = wet(x, z);
-    const color = trodden
+    const color = trail.has(x, z)
       ? palette.tan
       : rock >= h || weathered.rocky(x, z, ground)
         ? palette.stone
@@ -214,7 +204,7 @@ export function buildHillside({ seed, model, designs = designsFor(seed) }: Gener
           : grassShade(h / 32 + 0.25 * relief(x - 58, z + 94));
     land.block(x, z, h, color, { bedrock: rock });
     if (!flowing) return;
-    const y = step(x, z);
+    const y = shelf(x, z);
     stream.pool(x, z, y);
     // Draw the exposed faces of water blocks, omitting shared faces so
     // transparency does not accumulate between neighbouring blocks.
@@ -224,7 +214,7 @@ export function buildHillside({ seed, model, designs = designsFor(seed) }: Gener
         nz = z + dz;
       const cut = !insideBounds(bounds, nx, nz);
       const lands = !cut && wet(nx, nz);
-      const low = Math.max(h, cut ? h : lands ? step(nx, nz) : ground(nx, nz));
+      const low = Math.max(h, cut ? h : lands ? shelf(nx, nz) : ground(nx, nz));
       if (low >= y) continue;
       stream.fall(
         x,
@@ -232,17 +222,16 @@ export function buildHillside({ seed, model, designs = designsFor(seed) }: Gener
         dx,
         dz,
         y,
-        lands ? step(nx, nz) : low,
+        lands ? shelf(nx, nz) : low,
         lands ? { reach: [0.5, 0.45], crest: true, trail: true } : undefined,
       );
     }
   }
   eachCell(extent, random, (x, z, chance, sapling) => {
-    eachBlock(x, z, (bx, bz) => drawBlock(bx, bz, trail.has(x, z)));
-    const h = trail.height(x, z) ?? elevation(x, z);
-    const exposed = bedrockHeight(x, z) >= h || weathered.rocky(x, z, elevation);
+    drawCell(x, z);
+    const exposed = bedrockHeight(x, z) >= ground(x, z) || weathered.rocky(x, z, ground);
     if (exposed || !insideBounds(bounds, x, z, 3) || bankDistance(x, z) < 4 || clear.covers(x, z)) return;
-    plantStand(plantTree, x, rootHeight(ground, x, z), z, cover(x, z), chance, () => sapling < 0.25);
+    plantStand(plantTree, x, ground(x, z), z, cover(x, z), chance, () => sapling < 0.25);
   });
   return {
     mesh: buildMesh(),

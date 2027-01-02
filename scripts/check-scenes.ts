@@ -33,7 +33,7 @@ await sweep(failures, (landscape, label) => {
       const a = route[i - 1],
         b = route[i];
       const step = Math.abs(a.x - b.x) + Math.abs(a.z - b.z);
-      if (step > 2 || Math.abs(a.y - b.y) > 1) {
+      if (step > 1 || Math.abs(a.y - b.y) > 1) {
         failures.push(`${label}: route jumps from (${a.x}, ${a.y}, ${a.z}) to (${b.x}, ${b.y}, ${b.z})`);
         break;
       }

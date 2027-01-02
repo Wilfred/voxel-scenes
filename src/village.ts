@@ -5,7 +5,7 @@ import { assetColours as a, palette as p } from "./palette";
 import { weightedSite, findSite, type Field } from "./sites";
 import { blocksExtent } from "./surface";
 import { at, lattice, turned, voxelBatch, type Box } from "./voxels";
-import { toPlot, type Cell } from "./cells";
+import { type Cell } from "./cells";
 
 type Model = (box: Box, glow?: Box) => void;
 
@@ -315,9 +315,9 @@ export function villageYard(
     return true;
   }
   function place(draw: Model, tx: number, tz: number, radius: number, turn: boolean | number = false) {
-    const x = toPlot(tx),
-      z = toPlot(tz);
-    const site = findSite(x - 6, x + 6, z - 6, z + 6, 2, (cx, cz) =>
+    const x = Math.round(tx),
+      z = Math.round(tz);
+    const site = findSite(x - 6, x + 6, z - 6, z + 6, (cx, cz) =>
       eligible(draw, cx, cz, radius) ? Math.hypot(cx - tx, cz - tz) : Infinity,
     );
     if (!site) return false;
@@ -337,8 +337,8 @@ export function villageYard(
     heading: number,
     { random, habitat, spread = 10 }: { random: () => number; habitat?: Field; spread?: number },
   ) {
-    const x = toPlot(tx),
-      z = toPlot(tz);
+    const x = Math.round(tx),
+      z = Math.round(tz);
     const found = weightedSite(
       x - spread,
       x + spread,

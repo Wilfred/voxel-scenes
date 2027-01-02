@@ -13,7 +13,7 @@ import { grassShade, palette, seabedShade } from "./palette";
 import { harbourRandom, seededRandom, wildlifeRandom } from "./random";
 import { bankApproach, findSite, footprintRange, levelGround, reservoir, riverBanks, weightedSite } from "./sites";
 import { weatheredLand } from "./erosion";
-import { cachedLattice, eachCell, insideBounds, landColumns, sceneExtent, terrainField } from "./terrain";
+import { cachedLattice, eachCell, insideBounds, landColumns, sceneExtent, terrainField, nearestCell } from "./terrain";
 import { footbridge, pier } from "./trail-details";
 import { terrainTrail } from "./trails";
 import { coverShare, plantStand, treePlanter } from "./trees";
@@ -22,8 +22,6 @@ import { orchard, orchardCells, watermill } from "./watermill";
 import { at, pivotMesh, voxelBatch } from "./voxels";
 import { windmill, windmillHub, windmillSails } from "./windmill";
 import { riverDepthMap } from "./water";
-import { blockHeights, eachBlock, nearestPlot, rootHeight } from "./plots";
-import { plot, toPlot } from "./cells";
 
 // A vista centres on the mill and fits the land within this many voxels
 // of it to the frame.
@@ -73,7 +71,7 @@ export function buildCoast({
   // much higher, and it eases back down over the next few rows, where the
   // river runs in a short gorge.
   const head = 4;
-  const watermillSite = watermill(toPlot(millRiverX - riverHalf(millZ)) - 5, head + 1, millZ);
+  const watermillSite = watermill(Math.round(millRiverX - riverHalf(millZ)) - 4.5, head + 1, millZ);
   const { x: millX, footprint: millYard, door: millDoor } = watermillSite;
   // The wheel turns in a pit cut from the bank to the river.
   function wheelPit(x: number, z: number) {
@@ -81,7 +79,7 @@ export function buildCoast({
   }
   const weirZ = millZ + 6;
   function upstream(z: number) {
-    return toPlot(z) < weirZ;
+    return Math.round(z) < weirZ;
   }
   function lift(z: number) {
     return head * (1 - THREE.MathUtils.smoothstep(z, weirZ, weirZ + 25));
@@ -125,7 +123,7 @@ export function buildCoast({
       // channel through the bar it would otherwise leave, fading offshore.
       const current = Math.max(0, riverHalf(z) + 2 - Math.abs(x - riverX(z)));
       if (sea <= 0) {
-        const shelf = 2 + (plot * Math.floor(-sea / plot)) / 2;
+        const shelf = 2 + Math.floor(-sea / 2);
         const scour = current > 0 ? (5 + 0.3 * current) * Math.exp(sea / 30) : 0;
         return -1 - Math.min(9, Math.floor(Math.max(shelf, scour)));
       }
@@ -148,9 +146,9 @@ export function buildCoast({
     return wet(x, z) || millYard(x, z);
   }
   const weathered = weatheredLand(seed, radius + 4, (x, z) => (held(x, z) ? natural(x, z) - 1 : hills(x, z)), held);
-  let elevation = nearestPlot(cachedLattice(natural, radius + 20));
+  let elevation = nearestCell(cachedLattice(natural, radius + 20));
   function dry(x: number, z: number) {
-    return !wet(toPlot(x), toPlot(z));
+    return !wet(Math.round(x), Math.round(z));
   }
   // A vista frames the land around the mill. There the farm, the fields and
   // the dinghy stay wholly inside the frame, rather than cut by its edge; a
@@ -174,11 +172,11 @@ export function buildCoast({
   function banks(z: number) {
     return riverBanks(z, riverX(z), wet, radiusX);
   }
-  const coastAtRiver = plot * Math.floor(coastZ(riverX(millZ + 20)) / plot);
+  const coastAtRiver = Math.floor(coastZ(riverX(millZ + 20)));
   // Search whole terrain rows, so the bridge and the
   // cottage beside it stand on cells the trails can reach.
-  const firstRow = plot * Math.ceil((weirZ + 15) / plot);
-  const crossing = findSite(0, 0, firstRow, plot * Math.floor((coastAtRiver - 25) / plot), 2, (_, z) => {
+  const firstRow = Math.ceil(weirZ + 15);
+  const crossing = findSite(0, 0, firstRow, Math.floor(coastAtRiver - 25), (_, z) => {
     const { west, east } = banks(z);
     if (east - west > 18) return Infinity;
     return (
@@ -194,9 +192,9 @@ export function buildCoast({
     elevation,
     {
       left: east + 10,
-      right: Math.min(radiusX - 8, plot * Math.floor((east + 90) / plot)),
+      right: Math.min(radiusX - 8, Math.floor(east + 90)),
       back: bridgeZ,
-      front: plot * Math.floor((coastAtRiver + 20) / plot),
+      front: Math.floor(coastAtRiver + 20),
     },
     designs.cottage,
     (x, z) => (water(x, z) < 8 || water(x, z + 12) > 20 + 12 ? Infinity : Math.abs(x - east - 18) * 0.2),
@@ -209,9 +207,9 @@ export function buildCoast({
 
   // The landing runs straight out from the beach below the cottage.
   let beachZ = homeDoor.z;
-  while (!wet(homeDoor.x, beachZ + 2) && beachZ < radiusZ) beachZ += plot;
+  while (!wet(homeDoor.x, beachZ + 1) && beachZ < radiusZ) beachZ++;
   const end = { x: homeDoor.x, z: beachZ };
-  pier(box, { x: end.x, z: end.z + 0.5 }, 0, 1, elevation);
+  pier(box, end, 0, 1, elevation);
 
   // A farmstead stands on a level shelf out on the hillside, well away from
   // the mill and the cottage, so the farmland spreads across the valley.
@@ -254,7 +252,6 @@ export function buildCoast({
     steadingSite.x + 32,
     steadingSite.z - 32,
     steadingSite.z + 24,
-    2,
     (x, z) => {
       if (water(x, z) < 10 || !inView(x, z, 8) || settled.some(p => Math.hypot(x - p.x, z - p.z) < 16)) return Infinity;
       const range = footprintRange(elevation, x, z, [-2, 2], [-2, 4], (px, pz) => wet(px, pz) || !inBounds(px, pz));
@@ -319,7 +316,8 @@ export function buildCoast({
   }
   // A lane climbs from the mill up the valley beside the river into the hills.
   const lane: [number, number][] = [[millDoor.x, millDoor.z]];
-  for (let z = millZ - 30; z > -radiusZ + 6; z -= 20) lane.push([toPlot(riverX(z) - riverHalf(z) - 15), toPlot(z)]);
+  for (let z = millZ - 30; z > -radiusZ + 6; z -= 20)
+    lane.push([Math.round(riverX(z) - riverHalf(z) - 15), Math.round(z)]);
   // Where the hills close in, the valley keeps no lane.
   trail.tryRoute(lane);
   clear.add(trail.near);
@@ -336,7 +334,7 @@ export function buildCoast({
       !cabinFootprint(x, z) &&
       !farmFootprint(x, z) &&
       !windmillFootprint(x, z) &&
-      !trail.has(toPlot(x), toPlot(z))
+      !trail.has(Math.round(x), Math.round(z))
     );
   }
   const lofts = placeOutbuildings(
@@ -357,14 +355,14 @@ export function buildCoast({
       !!farm &&
       Math.hypot(x - farm.x, z - farm.z) > 8 &&
       !lofts.near(x, z) &&
-      !lofts.onPath(toPlot(x), toPlot(z)),
+      !lofts.onPath(Math.round(x), Math.round(z)),
   );
   for (const b of [lofts, barns]) {
     clear.add(b.near);
     clear.add(b.onPath);
   }
   function free(x: number, z: number) {
-    return openGround(x, z) && [lofts, barns].every(b => !b.near(x, z) && !b.onPath(toPlot(x), toPlot(z)));
+    return openGround(x, z) && [lofts, barns].every(b => !b.near(x, z) && !b.onPath(Math.round(x), Math.round(z)));
   }
   // Trees keep back from the mill and the houses.
   for (const p of settled) clear.circle(p, 10);
@@ -408,7 +406,7 @@ export function buildCoast({
   function plantable(x: number, z: number, base: number) {
     return free(x, z) && !fields.inField(x, z, 3) && !trail.near(x, z) && Math.abs(elevation(x, z) - base) <= 2;
   }
-  const orchardSite = findSite(millX - 28, millX - 8, millZ - 12, millZ + 16, 2, (x, z) => {
+  const orchardSite = findSite(millX - 28, millX - 8, millZ - 12, millZ + 16, (x, z) => {
     const fit = orchardCells({ x, z }, 3, 4).filter(p => plantable(p.x, p.z, elevation(x, z))).length;
     return fit >= 8 ? 12 - fit + Math.hypot(x - millDoor.x, z - millDoor.z) * 0.05 : Infinity;
   });
@@ -424,7 +422,7 @@ export function buildCoast({
 
   const yard = villageYard(
     box,
-    (x, z) => elevation(toPlot(x), toPlot(z)),
+    (x, z) => elevation(Math.round(x), Math.round(z)),
     (x, z) => free(x, z) && !fields.inField(x, z, 1) && !inOrchard(x, z, 1),
   );
   clear.add((x, z) => yard.near(x, z, 3));
@@ -437,25 +435,25 @@ export function buildCoast({
   // gulls along a far stretch of beach and over the fields, and a dinghy
   // heading out to sea. Each keeps clear of the cottage and the mill.
   function depth(x: number, z: number) {
-    const cx = toPlot(x),
-      cz = toPlot(z);
+    const cx = Math.round(x),
+      cz = Math.round(z);
     return inBounds(cx, cz) && wet(cx, cz) ? surface(cx, cz) - elevation(cx, cz) : 0;
   }
   function tidal(x: number, z: number) {
-    return upstream(toPlot(z)) ? 0 : depth(x, z);
+    return upstream(Math.round(z)) ? 0 : depth(x, z);
   }
   function millpond(x: number, z: number) {
-    return upstream(toPlot(z)) ? depth(x, z) : 0;
+    return upstream(Math.round(z)) ? depth(x, z) : 0;
   }
   waterfowl(box, pondX, pondZ, phase, millpond, wildlife, 16, undefined, head);
-  const landing = { x: end.x, z: end.z + 2.5 };
+  const landing = { x: end.x, z: end.z + 2 };
   const home = { x: cabinX, z: cabinZ };
   function awayFromBuildings(x: number, z: number, distance: number) {
     return settled.every(b => Math.hypot(x - b.x, z - b.z) > distance);
   }
   const beachfront = reservoir<Cell>(wildlife);
-  for (let x = -radiusX + 8; x <= radiusX - 8; x += plot) {
-    const z = toPlot(coastZ(x)) + 4;
+  for (let x = -radiusX + 8; x <= radiusX - 8; x++) {
+    const z = Math.round(coastZ(x)) + 4;
     const open = inBounds(x, z + 6) && awayFromBuildings(x, z, 50) && Math.abs(x - riverX(z)) > riverHalf(z) + 12;
     beachfront.offer({ x, z }, open ? 1 : 0);
   }
@@ -535,25 +533,14 @@ export function buildCoast({
   // cells above it; the sea surface serves the tidal river and the sea.
   const river = waterLevels(phase);
   const plant = treePlanter(box, designs, seed);
-  // The water's edge winds between blocks, except beside plots in use.
-  function fixed(x: number, z: number) {
-    return wheelPit(x, z) || clear.occupied(x, z);
-  }
-  const ground = blockHeights(
-    (x, z) => trail.height(x, z) ?? fields.height(x, z) ?? elevation(x, z),
-    fixed,
-    (x, z) => layer(x, z, () => weathered.between(x, z)),
-    radius + 4,
-  );
-  function wetBlock(x: number, z: number) {
-    return ground(x, z) < surface(x, z);
-  }
+  const ground = cachedLattice((x, z) => trail.height(x, z) ?? fields.height(x, z) ?? elevation(x, z), radius + 4);
   function onBeach(x: number, z: number, h: number) {
     return h > 0 && h <= 2 && coastZ(x) - z < 8 && Math.abs(x - riverX(z)) > riverHalf(z) + 2;
   }
-  function drawBlock(x: number, z: number, trodden: boolean) {
+  function drawCell(x: number, z: number) {
+    const trodden = trail.has(x, z) || lofts.onPath(x, z) || barns.onPath(x, z);
     const h = ground(x, z),
-      isWet = wetBlock(x, z),
+      isWet = wet(x, z),
       top = surface(x, z);
     const color =
       // Feet leave no path on a beach.
@@ -571,20 +558,17 @@ export function buildCoast({
     land.block(x, z, h, color, { water: isWet ? top : undefined });
     if (!isWet || top === 0) return;
     river.pool(x, z, top);
-    if (surface(x, z + 1) === top || !wetBlock(x, z + 1)) return;
+    if (surface(x, z + 1) === top || !wet(x, z + 1)) return;
     // The weir: a stone sill under a falling sheet of water, broken into
     // whitewater, with a churned pad at its foot.
     river.fall(x, z, 0, 1, top, 0, { reach: [0.6, 0.35] });
     box(x, top - 0.75, z + 0.25, 1, 0.5, 0.5, palette.stone);
   }
   eachCell(extent, random, (x, z, chance, sapling) => {
-    const path = trail.height(x, z);
-    const trodden = path !== undefined || lofts.onPath(x, z) || barns.onPath(x, z);
-    eachBlock(x, z, (bx, bz) => drawBlock(bx, bz, trodden));
-    const h = path ?? fields.height(x, z) ?? elevation(x, z);
-    const isWet = path === undefined && wet(x, z);
-    if (isWet || h <= 1 || onBeach(x, z, h) || !insideBounds(bounds, x, z, 3) || clear.covers(x, z)) return;
-    plantStand(plant, x, rootHeight(ground, x, z), z, cover(x, z), chance, () => sapling < 0.23);
+    drawCell(x, z);
+    const h = ground(x, z);
+    if (wet(x, z) || h <= 1 || onBeach(x, z, h) || !insideBounds(bounds, x, z, 3) || clear.covers(x, z)) return;
+    plantStand(plant, x, ground(x, z), z, cover(x, z), chance, () => sapling < 0.23);
   });
 
   return {

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { cardinal, toPlot } from "./cells";
+import { cardinal } from "./cells";
 import { footprintRange } from "./sites";
 import { clearings } from "./clearings";
 import { designsFor } from "./designs";
@@ -9,14 +9,13 @@ import type { GenerateOptions, Generated } from "./landscape";
 import { grassShade, palette } from "./palette";
 import { seededRandom, wildlifeRandom } from "./random";
 import { weatheredLand } from "./erosion";
-import { cachedLattice, eachCell, insideBounds, landColumns, sceneExtent, terrainField } from "./terrain";
+import { cachedLattice, eachCell, insideBounds, landColumns, sceneExtent, terrainField, nearestCell } from "./terrain";
 import { terrainTrail } from "./trails";
 import { coverShare, plantStand, treePlanter } from "./trees";
 import { cart, stall, villageYard } from "./village";
 import { orchard, orchardCells, watermill } from "./watermill";
 import { facing, voxelBatch } from "./voxels";
 import { riverDepthMap } from "./water";
-import { blockHeights, eachBlock, nearestPlot, rootHeight } from "./plots";
 
 export function buildMillpond({
   seed,
@@ -32,7 +31,7 @@ export function buildMillpond({
     pondZ = 5;
   const wheelZ = -12,
     wheelX = -18;
-  const watermillSite = watermill(wheelX - 5, 1, wheelZ);
+  const watermillSite = watermill(wheelX - 4.5, 1, wheelZ);
   const { x: millX, door } = watermillSite;
   const extent = sceneExtent(model, 172, [80, 56]);
   const { radius, radiusX, radiusZ, bounds } = extent;
@@ -43,8 +42,8 @@ export function buildMillpond({
     const shoreline = Math.hypot((x - pondX) / 1.4, z - pondZ) - (22.5 + 3 * relief(x, z));
     // The headrace straightens at the wheel. Its tail empties into the pond.
     const bend = Math.max(0, wheelZ - 4 - z);
-    const leatX = wheelX + Math.min(1, bend / 14) * (4.4 * Math.sin(bend * 0.07 + phase));
-    const leat = Math.max(Math.abs(x - leatX) - 1.8, z - pondZ);
+    const leatX = wheelX + 0.5 + Math.min(1, bend / 14) * (4.4 * Math.sin(bend * 0.07 + phase));
+    const leat = Math.max(Math.abs(x - leatX) - 1.2, z - pondZ);
     const outletZ = pondZ + 3 * Math.sin((x - pondX) * 0.09 + phase);
     const outlet = Math.max(Math.abs(z - outletZ) - 2.2, pondX - x);
     return Math.min(shoreline, leat, outlet);
@@ -88,8 +87,8 @@ export function buildMillpond({
   let market: { x: number; z: number; dx: number; dz: number; floor: number; score: number } | undefined;
   for (const p of track) {
     for (const [dx, dz] of cardinal) {
-      const x = p.x - 4 * dx,
-        z = p.z - 4 * dz;
+      const x = p.x - 3 * dx,
+        z = p.z - 3 * dz;
       const floor = trail.height(p.x, p.z)!;
       const range = footprintRange(
         elevation,
@@ -112,7 +111,7 @@ export function buildMillpond({
   function onMarket(x: number, z: number) {
     return !!market && Math.abs(x - market.x) <= 2 && Math.abs(z - market.z) <= 2;
   }
-  const level = nearestPlot((x, z) => (market && onMarket(x, z) ? market.floor : elevation(x, z)));
+  const level = nearestCell((x, z) => (market && onMarket(x, z) ? market.floor : elevation(x, z)));
   const yard = villageYard(
     box,
     level,
@@ -120,8 +119,8 @@ export function buildMillpond({
       Math.abs(x) <= radiusX &&
       Math.abs(z) <= radiusZ &&
       !millFootprint(x, z) &&
-      !onMarket(toPlot(x), toPlot(z)) &&
-      !trail.has(toPlot(x), toPlot(z)),
+      !onMarket(Math.round(x), Math.round(z)) &&
+      !trail.has(Math.round(x), Math.round(z)),
   );
   clear.add((x, z) => yard.near(x, z, 3));
   yard.place(cart, doorX - 2, door.z + 2, 2.4, true);
@@ -194,16 +193,8 @@ export function buildMillpond({
     (x, z) => elevation(x, z) > 0,
     0.2,
   );
-  function planned(x: number, z: number) {
-    return trail.height(x, z) ?? fields.height(x, z) ?? level(x, z);
-  }
-  const ground = blockHeights(
-    planned,
-    (x, z) => built(x, z) || clear.occupied(x, z),
-    (x, z) => (bankDistance(x, z) <= 0 ? landform(x, z) : 1 + Math.round(weathered.between(x, z))),
-    radius + 2,
-  );
-  function drawBlock(x: number, z: number, trodden: boolean) {
+  const ground = cachedLattice((x, z) => trail.height(x, z) ?? fields.height(x, z) ?? level(x, z), radius + 2);
+  function drawCell(x: number, z: number) {
     const h = ground(x, z);
     const bank =
       h < 0
@@ -211,12 +202,12 @@ export function buildMillpond({
         : weathered.rocky(x, z, ground)
           ? palette.stone
           : grassShade(h / 24 + 0.25 * relief(x - 58, z + 94));
-    land.block(x, z, h, trodden ? palette.tan : bank, { water: h < 0 ? 0 : undefined });
+    land.block(x, z, h, trail.has(x, z) ? palette.tan : bank, { water: h < 0 ? 0 : undefined });
   }
   eachCell(extent, random, (x, z, chance, sapling) => {
-    eachBlock(x, z, (bx, bz) => drawBlock(bx, bz, trail.has(x, z)));
-    if (planned(x, z) <= 0 || !insideBounds(bounds, x, z, 3) || clear.covers(x, z)) return;
-    plantStand(plant, x, rootHeight(ground, x, z), z, cover(x, z), chance, () => sapling < 0.23);
+    drawCell(x, z);
+    if (ground(x, z) <= 0 || !insideBounds(bounds, x, z, 3) || clear.covers(x, z)) return;
+    plantStand(plant, x, ground(x, z), z, cover(x, z), chance, () => sapling < 0.23);
   });
   return {
     mesh: buildMesh(),

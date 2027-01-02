@@ -1,12 +1,12 @@
 import * as THREE from "three";
-import { cardinal, diagonal, plot, toPlot, type Cell } from "./cells";
+import { cellKey, type Cell } from "./cells";
 import { clearings } from "./clearings";
 import { designsFor } from "./designs";
 import type { GenerateOptions, Generated } from "./landscape";
 import { grassShade, palette } from "./palette";
 import { seededRandom, wildlifeRandom } from "./random";
 import { bankApproach, findSite, levelGround, riverBanks } from "./sites";
-import { cachedLattice, insideBounds, landColumns, terrainField } from "./terrain";
+import { cachedLattice, insideBounds, landColumns, terrainField, nearestCell } from "./terrain";
 import { footbridge, waypost } from "./trail-details";
 import { terrainTrail } from "./trails";
 import { shrubFor, treePlanter } from "./trees";
@@ -15,7 +15,6 @@ import { voxelBatch } from "./voxels";
 import { vistaEye, vistaReach } from "./framing";
 import { sightlines } from "./sightline";
 import { weatheredLand } from "./erosion";
-import { blockHeights, eachBlock, nearestPlot, rootHeight } from "./plots";
 import { ducksOnWater, gatheringSite } from "./wildlife";
 import { riverDepthMap } from "./water";
 
@@ -51,7 +50,7 @@ export function buildWoods({ seed, model, designs = designsFor(seed) }: Generate
     return Math.floor(height) + 0.5;
   }
   const elevation = cachedLattice((x, z) => layer(weathered.height(x, z)), radius + 40);
-  const level = nearestPlot(elevation);
+  const level = nearestCell(elevation);
   const batch = voxelBatch();
   const { box, buildMesh } = batch;
 
@@ -71,14 +70,14 @@ export function buildWoods({ seed, model, designs = designsFor(seed) }: Generate
   // Cross where the banks are close and easily reached, and where no hill
   // hides the bridge or the ground its paths climb from the vista.
   const range = 40;
-  const crossing = findSite(0, 0, -6 - range, -6 + range, 2, (_, z) => {
+  const crossing = findSite(0, 0, -6 - range, -6 + range, (_, z) => {
     const { west, east } = banks(z);
     if (elevation(east, z + 2) <= 0 && elevation(east, z - 2) <= 0) return Infinity;
     const view = viewOf(z);
     let hidden = 0;
-    for (let x = west; x <= east; x += plot) hidden += 2 * Math.min(4, view.hidden(x, elevation(west, z), z));
-    for (let out = 2; out <= 32; out += plot)
-      for (const x of [west - out, east + out]) hidden += 0.5 * Math.min(4, view.hidden(x, elevation(x, z), z));
+    for (let x = west; x <= east; x++) hidden += Math.min(4, view.hidden(x, elevation(west, z), z));
+    for (let out = 2; out <= 32; out++)
+      for (const x of [west - out, east + out]) hidden += 0.25 * Math.min(4, view.hidden(x, elevation(x, z), z));
     return east - west + bankApproach(elevation, west, east, z) + Math.abs(z + 6) * 0.1 + hidden;
   })!;
   const bridgeZ = crossing.z;
@@ -86,10 +85,10 @@ export function buildWoods({ seed, model, designs = designsFor(seed) }: Generate
 
   const centreX = (west + east) / 2;
   const centreZ = bridgeZ;
-  const width = 2 * 86 + 2;
-  const depth = 2 * 60 + 2;
+  const width = 2 * 86 + 1;
+  const depth = 2 * 60 + 1;
   // Snap the sides to terrain cell boundaries.
-  const left = plot * Math.floor(centreX / plot) - width / 2;
+  const left = Math.floor(centreX) - width / 2;
   const back = centreZ - depth / 2;
   const bounds = { x: left + width / 2, z: back + depth / 2, width, depth };
   function inside(x: number, z: number) {
@@ -127,7 +126,7 @@ export function buildWoods({ seed, model, designs = designsFor(seed) }: Generate
     while (Math.abs(x) < radius) {
       x = side * Math.min(radius, side * x + 24);
       const line = bridgeZ + side * (12 + 52 * relief(x, 102));
-      const pass = findSite(x, x, z - 18, z + 18, 2, (px, pz) =>
+      const pass = findSite(x, x, z - 18, z + 18, (px, pz) =>
         side * (px - riverX(pz)) < 10
           ? Infinity
           : elevation(px, pz) +
@@ -140,24 +139,25 @@ export function buildWoods({ seed, model, designs = designsFor(seed) }: Generate
     trail.route(points);
   }
   // The river track departs the eastern trail for the upstream woods.
-  const branch: [number, number][] = [[forkX, bridgeZ]];
+  const eastern = trail.routes[1];
+  const fork = eastern.reduce((a, b) =>
+    Math.hypot(b.x - forkX, b.z - bridgeZ) < Math.hypot(a.x - forkX, a.z - bridgeZ) ? b : a,
+  );
+  const branch: [number, number][] = [[fork.x, fork.z]];
   for (let z = bridgeZ - 16; z >= -radius; z -= 16) {
-    branch.push([toPlot(riverX(z) + 26 + 12 * relief(146, z)), z]);
+    branch.push([Math.round(riverX(z) + 26 + 12 * relief(146, z)), z]);
   }
   trail.route(branch);
   clear.add(trail.near);
-  const junction = findSite(forkX - 24, forkX + 24, bridgeZ - 20, bridgeZ + 20, 2, (x, z) =>
-    trail.has(x, z) && cardinal.filter(([dx, dz]) => trail.has(x + dx * plot, z + dz * plot)).length >= 3
-      ? Math.hypot(x - forkX, z - bridgeZ)
+  // A second sign stands beside the path where the river track turns off.
+  const followed = new Set(eastern.map(p => cellKey(p.x, p.z)));
+  const junction = trail.routes[2].filter(p => followed.has(cellKey(p.x, p.z))).pop() ?? fork;
+  const verge = findSite(junction.x - 4, junction.x + 4, junction.z - 4, junction.z + 4, (x, z) =>
+    !trail.has(x, z) && elevation(x, z) > 0 && Math.abs(x - east) > 4
+      ? Math.hypot(x - junction.x, z - junction.z)
       : Infinity,
   );
-  const signs = [sign];
-  if (junction) {
-    const verge = [...cardinal, ...diagonal]
-      .map(([dx, dz]) => ({ x: junction.x + dx * plot, z: junction.z + dz * plot }))
-      .find(p => !trail.has(p.x, p.z) && elevation(p.x, p.z) > 0 && Math.abs(p.x - east) > 4);
-    if (verge) signs.push(verge);
-  }
+  const signs = verge ? [sign, verge] : [sign];
   for (const p of signs) {
     waypost(box, p.x, elevation(p.x, p.z), p.z, true);
     clear.circle(p, 4);
@@ -165,12 +165,12 @@ export function buildWoods({ seed, model, designs = designsFor(seed) }: Generate
   function awayFromSigns(x: number, z: number) {
     return signs.every(p => Math.hypot(x - p.x, z - p.z) > 2);
   }
-  // Feet wear the path a second plot wide on the camera's side, cutting the
+  // Feet wear the path two voxels wider on the camera's side, cutting the
   // ground there down to the tread so that it doesn't hide the path.
   function wornHeight(x: number, z: number) {
     const tread = trail.height(x, z);
     if (tread !== undefined) return tread;
-    const beside = trail.height(x, z - plot) ?? trail.height(x - plot, z);
+    const beside = trail.height(x, z - 1) ?? trail.height(x, z - 2) ?? trail.height(x - 1, z) ?? trail.height(x - 2, z);
     const h = elevation(x, z);
     if (beside === undefined || h < 0 || h > beside + 2 || h < beside - 1) return undefined;
     return awayFromSigns(x, z) ? Math.min(h, beside) : undefined;
@@ -189,14 +189,14 @@ export function buildWoods({ seed, model, designs = designsFor(seed) }: Generate
   const yard = villageYard(
     box,
     level,
-    (x, z) => (!model || inside(x, z)) && !trail.near(toPlot(x), toPlot(z)) && awayFromSigns(x, z),
+    (x, z) => (!model || inside(x, z)) && !trail.near(Math.round(x), Math.round(z)) && awayFromSigns(x, z),
   );
   clear.add((x, z) => yard.near(x, z, 3));
   // Keep the bridge approaches open.
   clear.add((x, z) => Math.abs(z - bridgeZ) < 6 && x >= west - 4 && x <= east + 4);
   // Thin the woods in front of the bridge and the paths near it. Where a hill
   // hides the path, leave its trees.
-  for (let x = west; x <= east; x += plot) view.keepOpen(x, elevation(west, bridgeZ), bridgeZ);
+  for (let x = west; x <= east; x++) view.keepOpen(x, elevation(west, bridgeZ), bridgeZ);
   for (const { x, z } of trail.cells()) {
     const h = trail.height(x, z)!;
     if (nearBridge(x, z) && !view.hidden(x, h, z)) view.keepOpen(x, h, z);
@@ -230,23 +230,17 @@ export function buildWoods({ seed, model, designs = designsFor(seed) }: Generate
     const outward = Math.atan2(grove.z - haunt.z, haunt.x - grove.x);
     yard.graze(deer, haunt.x, haunt.z, 1.4, outward, { random: wildlife, habitat: groveEdge });
   }
-  const ground = blockHeights(
-    (x, z) => wornHeight(x, z) ?? elevation(x, z),
-    (x, z) => clear.occupied(x, z) || wornHeight(x, z) !== undefined,
-    (x, z) => layer(weathered.between(x, z)),
-    radius + 4,
-  );
+  const ground = cachedLattice((x, z) => wornHeight(x, z) ?? elevation(x, z), radius + 4);
   const candidates: { x: number; z: number; leafPatch: number }[] = [];
   const shrubs: { x: number; z: number; shrub: number }[] = [];
-  for (let z = -radius; z <= radius; z += plot) {
+  for (let z = -radius; z <= radius; z++) {
     const nearbyGroves = groves.filter(grove => Math.abs(z - grove.z) < grove.radius);
-    for (let x = -radius; x <= radius; x += plot) {
+    for (let x = -radius; x <= radius; x++) {
       const pathHeight = wornHeight(x, z);
-      const h = pathHeight ?? elevation(x, z);
+      const h = ground(x, z);
       const leafPatch = 2 * relief(x + 186, z - 142);
       if (!model || inside(x, z)) {
-        eachBlock(x, z, (x, z) => {
-          const h = ground(x, z);
+        {
           const color =
             h < 0
               ? palette.mud
@@ -258,17 +252,17 @@ export function buildWoods({ seed, model, designs = designsFor(seed) }: Generate
           // Feet leave no path on the sandy banks.
           const trodden = pathHeight !== undefined && color !== palette.sand;
           land.block(x, z, h, trodden ? palette.tan : color, { water: h < 0 ? 0 : undefined, solid: true });
-        });
+        }
       }
       if (h < 1 || clear.covers(x, z)) continue;
 
       const bankDistance = Math.abs(x - riverX(z));
       const slope = Math.hypot(elevation(x + 2, z) - h, elevation(x, z + 2) - h);
       const moisture = Math.exp(-((bankDistance - 18) ** 2) / 260);
-      let density = 0.009 + (0.7 * Math.max(0, leafPatch) ** 2) / (2 + slope);
+      let density = 0.00225 + (0.175 * Math.max(0, leafPatch) ** 2) / (2 + slope);
       for (const grove of nearbyGroves) {
         const distance = Math.hypot(x - grove.x, z - grove.z) / grove.radius;
-        if (distance < 1) density += (2 * (1 - distance) ** 2 * (0.95 + moisture)) / (2 + slope);
+        if (distance < 1) density += (0.5 * (1 - distance) ** 2 * (0.95 + moisture)) / (2 + slope);
       }
       const chance = random();
       if (chance < density) candidates.push({ x, z, leafPatch });
@@ -276,7 +270,7 @@ export function buildWoods({ seed, model, designs = designsFor(seed) }: Generate
         // Where no tree grows, the same draw decides on a shrub, by the
         // woodland cover this density implies. Shrubs go in after the trees.
         const clamped = Math.min(density, 0.99);
-        const shrub = shrubFor((clamped - 0.05) / 0.9 + 0.08, (chance - clamped) / (1 - clamped));
+        const shrub = shrubFor((clamped - 0.0125) / 0.225 + 0.08, (chance - clamped) / (1 - clamped));
         if (shrub !== undefined && (!model || (inside(x - 2, z - 2) && inside(x + 2, z + 2))))
           shrubs.push({ x, z, shrub });
       }
@@ -293,10 +287,10 @@ export function buildWoods({ seed, model, designs = designsFor(seed) }: Generate
     const pine = leafPatch < 0.45;
     if (model && (!inside(x - 2.5, z - 2.5) || !inside(x + 2.5, z + 2.5))) continue;
     if (view.headroom(x, z) < (sapling ? 4 : 8)) continue;
-    plantTree(x, rootHeight(ground, x, z), z, pine ? "pine" : "broadleaf", sapling);
+    plantTree(x, ground(x, z), z, pine ? "pine" : "broadleaf", sapling);
   }
   for (const { x, z, shrub } of shrubs)
-    if (view.headroom(x, z) >= 2.5) plantTree(x, rootHeight(ground, x, z), z, "shrub", false, shrub);
+    if (view.headroom(x, z) >= 2.5) plantTree(x, ground(x, z), z, "shrub", false, shrub);
 
   const deck = footbridge(box, west, east, bridgeZ, elevation);
 

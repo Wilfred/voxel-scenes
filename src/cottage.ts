@@ -6,7 +6,6 @@ import type { Cell } from "./cells";
 import type { Clearings } from "./clearings";
 import { findSite, terraceCost, type Field, type Search } from "./sites";
 import { facing, type Box } from "./voxels";
-import { toPlot } from "./cells";
 
 // A range of walls under one roof, in half voxels, on a stone plinth that
 // reaches down over a sloping site. Every house fits within 14 by 10 of them,
@@ -225,7 +224,7 @@ export function placeCottage(
   frontRow = 2,
   forward: [number, number] = [0, 1],
 ): Cottage | undefined {
-  const site = findSite(left, right, back, front, 2, (x, z) => {
+  const site = findSite(left, right, back, front, (x, z) => {
     const extra = bias(x, z);
     return extra === Infinity ? extra : terraceCost(elevation, x, z, frontRow, forward) + extra;
   });
@@ -234,11 +233,11 @@ export function placeCottage(
   const [fx, fz] = forward;
   // The door's offset along the front, turned with the house.
   const along = cottageDoor(design);
-  const door = { x: toPlot(x + along * fz + 4 * fx), z: toPlot(z - along * fx + 4 * fz) };
+  const door = { x: Math.round(x + along * fz + 3 * fx), z: Math.round(z - along * fx + 3 * fz) };
   const floor = elevation(door.x, door.z);
   const chimney = buildCottage(facing(box, x, floor, z, fx, fz), design);
   chimney.set(x + chimney.x * fz + chimney.z * fx, floor + chimney.y, z - chimney.x * fx + chimney.z * fz);
-  const [halfX, halfZ] = fx ? [3, 5] : [5, 3];
+  const [halfX, halfZ] = fx ? [2, 4] : [4, 2];
   function footprint(px: number, pz: number) {
     return Math.abs(px - x) <= halfX && Math.abs(pz - z) <= halfZ;
   }

@@ -2,7 +2,6 @@ import * as THREE from "three";
 import { palette } from "./palette";
 import { cellNoise } from "./random";
 import { voxelBatch, type VoxelBatch, type VoxelMesh } from "./voxels";
-import { plot } from "./cells";
 
 type WaterSheets = {
   tile: (x: number, z: number) => void;
@@ -110,7 +109,7 @@ export function waterLevels(salt: number): WaterLevels {
       falling.wall(faceX - dz * 0.5, faceZ + dx * 0.5, faceX + dz * 0.5, faceZ - dx * 0.5, foot, top);
       if (!landing) return;
       function noise(k: number) {
-        return cellNoise(x / plot, z / plot, k, salt);
+        return cellNoise(x, z, k, salt);
       }
       if (landing.crest && noise(0) > 0.25) {
         spray.box(
@@ -127,16 +126,8 @@ export function waterLevels(salt: number): WaterLevels {
     },
     // Surf breaking white over a block of water at `level` beside the shore.
     surf(x: number, z: number, level: number) {
-      if (cellNoise(x / plot, z / plot, 1, salt) >= 0.7) return;
-      spray.box(
-        x + (cellNoise(x / plot, z / plot, 2, salt) - 0.5) * 0.5,
-        level + 0.1,
-        z,
-        1,
-        0.2,
-        1,
-        palette.water.foam,
-      );
+      if (cellNoise(x, z, 1, salt) >= 0.7) return;
+      spray.box(x + (cellNoise(x, z, 2, salt) - 0.5) * 0.5, level + 0.1, z, 1, 0.2, 1, palette.water.foam);
     },
     // The still levels and falling sheets for a landscape's `water`.
     water() {

@@ -1,7 +1,7 @@
 import { palette } from "./palette";
 import { pitchedRoof, halfBlocks, range, swapped } from "./building";
 import type { Field } from "./sites";
-import { cardinal, cellKey, type Cell, plot } from "./cells";
+import { cardinal, cellKey, type Cell } from "./cells";
 import { facing, type Box } from "./voxels";
 
 export const buildingNames = { nets: "Net loft", store: "Stone storehouse", shelter: "Forester’s shelter" };
@@ -75,7 +75,7 @@ export function placeOutbuildings(
       for (const [dx, dz] of cardinal) {
         const spur: Cell[] = [];
         let previous = elevation(start.x, start.z);
-        for (let distance = 2; distance <= 20; distance += plot) {
+        for (let distance = 2; distance <= 20; distance++) {
           const x = start.x + dx * distance,
             z = start.z + dz * distance;
           const h = elevation(x, z);

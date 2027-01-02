@@ -1,8 +1,7 @@
 import { voxel } from "./scale";
-import { blockHeights, eachBlock, nearestPlot } from "./plots";
 import * as THREE from "three";
 import { snowOnRoofs } from "./building";
-import { cardinal, cellKey, parseCell, type Cell, plot, toPlot } from "./cells";
+import { cardinal, cellKey, parseCell, type Cell } from "./cells";
 import { beddedRock, weatheredLand } from "./erosion";
 import { fieldHut, pyramidTent, sledge } from "./field-hut";
 import { cameraSide, towardCamera } from "./framing";
@@ -14,7 +13,7 @@ import { orca } from "./orca";
 import { expeditionShip, expeditionYacht, shipReach, yachtReach } from "./polar-boats";
 import { cellNoise, harbourRandom, seededRandom, wildlifeRandom } from "./random";
 import { findSite, footprintRange, levelGround, weightedSite } from "./sites";
-import { cachedLattice, eachCell, landColumns, landLayer, sceneExtent, terrainField } from "./terrain";
+import { cachedLattice, eachCell, landColumns, sceneExtent, terrainField, nearestCell } from "./terrain";
 import { terrainTrail } from "./trails";
 import { cardsFor } from "./variety";
 import { at, turned, voxelBatch, type Box } from "./voxels";
@@ -69,7 +68,7 @@ function bergAt(berg: Berg, px: number, pz: number, rough: number): { edge: numb
     v = ((pz - berg.z) * c - (px - berg.x) * s) / berg.b;
   const angle = Math.atan2(v, u);
   const edge =
-    Math.hypot(u, v) * (1 + 0.1 * Math.sin(3 * angle + berg.x / plot) + 0.05 * Math.sin(5 * angle + berg.z / plot)) +
+    Math.hypot(u, v) * (1 + 0.1 * Math.sin(3 * angle + berg.x / 2) + 0.05 * Math.sin(5 * angle + berg.z / 2)) +
     0.12 * rough;
   const shape = {
     dome: () => Math.max(mound(u, v, 0.15, -0.1, 0.72), 0.5 * mound(u, v, -0.5, 0.1, 0.5)),
@@ -189,7 +188,7 @@ export function buildAntarctic({ seed, model, cards = cardsFor("antarctic", seed
       // Broad spurs run down from the summit with hollows between them.
       const reach = p.r * (1 + 0.2 * Math.sin(3 * angle + p.phase) + 0.07 * Math.sin(5 * angle - p.phase));
       const f = 1 - Math.hypot(du, dv) / reach;
-      if (f > 0) top = Math.max(top, p.top * f ** 1.2 * (1 + 0.25 * relief(2 * x + plot * p.phase, 2 * z)));
+      if (f > 0) top = Math.max(top, p.top * f ** 1.2 * (1 + 0.25 * relief(2 * x + 2 * p.phase, 2 * z)));
     }
     return top * taper(u);
   }
@@ -215,15 +214,18 @@ export function buildAntarctic({ seed, model, cards = cardsFor("antarctic", seed
   // Land and ice weather alike. The sea carries off what falls from the
   // glacier's front, where sound ice stands in cliffs and jointed ice slumps
   // back between them.
-  const beds = beddedRock(seed);
+  const beds = beddedRock(seed, radius + 4);
+  const soundness = cachedLattice(
+    (x, z) => (onGlacier(x, z) ? 0.35 + 0.65 * smoothstep(relief(6 * x, 6 * z), -0.25, 0.15) : 0),
+    radius + 4,
+  );
   const weathered = weatheredLand(
     seed,
     radius + 4,
     landform,
     (x, z) => seaward(x, z) <= 0,
-    plot,
-    (x, y, z) =>
-      onGlacier(x, z) ? 0.35 + 0.65 * smoothstep(relief(6 * x, 6 * z), -0.25, 0.15) : 0.25 + 0.2 * beds(x, y, z),
+    10,
+    (x, y, z) => soundness(x, z) || 0.25 + 0.2 * beds(x, y, z),
   );
 
   // A ship at anchor, a vessel under sail or, where nobody has come by sea, a
@@ -233,13 +235,13 @@ export function buildAntarctic({ seed, model, cards = cardsFor("antarctic", seed
   }
   function rim(x: number, z: number, reach: number) {
     return Array.from({ length: 12 }, (_, k) => ({
-      x: toPlot(x + reach * Math.cos((k * Math.PI) / 6)),
-      z: toPlot(z + reach * Math.sin((k * Math.PI) / 6)),
+      x: Math.round(x + reach * Math.cos((k * Math.PI) / 6)),
+      z: Math.round(z + reach * Math.sin((k * Math.PI) / 6)),
     }));
   }
   const berthReach = vessel ? { ship: shipReach, yacht: yachtReach }[vessel]! : between(12, 15);
   const mooring = { x: (vessel ? between(-42, -32) : between(-54, -42)) * scale, z: between(8, 14) * scale };
-  const openWater = findSite(-120, -14, -50, 40, 2, (x, z) =>
+  const openWater = findSite(-120, -14, -50, 40, (x, z) =>
     rim(x, z, berthReach + 4).every(p => inBounds(p.x, p.z) && seaward(p.x, p.z) < 0)
       ? Math.hypot(x - mooring.x, z - mooring.z)
       : Infinity,
@@ -299,8 +301,8 @@ export function buildAntarctic({ seed, model, cards = cardsFor("antarctic", seed
     const a = size,
       b = size * between(0.6, 0.8);
     for (let attempt = 0; attempt < 60; attempt++) {
-      const x = toPlot(between(area[0], area[1]) * scale),
-        z = toPlot(between(area[2], area[3]) * scale);
+      const x = Math.round(between(area[0], area[1]) * scale),
+        z = Math.round(between(area[2], area[3]) * scale);
       if (
         byBerth(x, z, a + 3) ||
         hidesBerth(x, z, a) ||
@@ -331,10 +333,10 @@ export function buildAntarctic({ seed, model, cards = cardsFor("antarctic", seed
 
   const bergCells = new Map<string, ReturnType<typeof bergAt>>();
   for (const berg of bergs) {
-    const reach = plot * Math.ceil((1.5 * berg.a) / plot);
+    const reach = Math.ceil(1.5 * berg.a);
     for (let z = berg.z - reach; z <= berg.z + reach; z += voxel)
       for (let x = berg.x - reach; x <= berg.x + reach; x += voxel) {
-        const cell = bergAt(berg, x + voxel / 2, z + voxel / 2, relief(9 * x, 9 * z));
+        const cell = bergAt(berg, x, z, relief(9 * x, 9 * z));
         if (cell.edge < 1.3) bergCells.set(cellKey(x, z), cell);
       }
   }
@@ -344,10 +346,10 @@ export function buildAntarctic({ seed, model, cards = cardsFor("antarctic", seed
 
   function layer(x: number, z: number, land: number) {
     const sea = seaward(x, z);
-    if (sea <= 0) return Math.max(floor + 1, -2 - (plot * Math.floor(-sea / plot)) / 2);
+    if (sea <= 0) return Math.max(floor + 1, -2 - Math.floor(-sea / 2));
     return Math.max(1, Math.round(land));
   }
-  let elevation = nearestPlot(cachedLattice((x, z) => layer(x, z, weathered.height(x, z)), radius + 20));
+  let elevation = nearestCell(cachedLattice((x, z) => layer(x, z, weathered.height(x, z)), radius + 20));
   function wet(x: number, z: number) {
     return elevation(x, z) <= 0;
   }
@@ -363,7 +365,7 @@ export function buildAntarctic({ seed, model, cards = cardsFor("antarctic", seed
   }
   const ground = elevation;
   elevation = (x, z) => {
-    const pad = pads.find(p => Math.abs(toPlot(x) - p.x) <= p.half && Math.abs(toPlot(z) - p.z) <= 2);
+    const pad = pads.find(p => Math.abs(Math.round(x) - p.x) <= p.half && Math.abs(Math.round(z) - p.z) <= 2);
     return pad ? ground(pad.x, pad.z) : ground(x, z);
   };
   function unsafe(x: number, z: number) {
@@ -372,8 +374,8 @@ export function buildAntarctic({ seed, model, cards = cardsFor("antarctic", seed
   // Find a pad `half` cells either side of its middle near an offset from the
   // islet's middle in voxels, clear of the others.
   function pitch(dx: number, dz: number, half: number) {
-    const wanted = { x: toPlot((settled.x + dx) * scale), z: toPlot((settled.z + dz) * scale) };
-    const site = findSite(wanted.x - 28, wanted.x + 28, wanted.z - 24, wanted.z + 16, 2, (x, z) => {
+    const wanted = { x: Math.round((settled.x + dx) * scale), z: Math.round((settled.z + dz) * scale) };
+    const site = findSite(wanted.x - 28, wanted.x + 28, wanted.z - 24, wanted.z + 16, (x, z) => {
       if (pads.some(p => Math.abs(x - p.x) < half + p.half + 4 && Math.abs(z - p.z) < 10)) return Infinity;
       const range = footprintRange(ground, x, z, [-half, half], [-2, 4], unsafe);
       if (!range) return Infinity;
@@ -409,20 +411,20 @@ export function buildAntarctic({ seed, model, cards = cardsFor("antarctic", seed
   const load = main && visitors && pitch(-5, 6, 2);
   if (load) sledge(at(box, load.x, load.y, load.z));
   if (!main && feature !== "rookery") throw new Error("No level ground on the islet");
-  const x0 = toPlot(islet.x * scale),
-    z0 = toPlot((islet.z - 2) * scale);
+  const x0 = Math.round(islet.x * scale),
+    z0 = Math.round((islet.z - 2) * scale);
   const hut = main ?? { x: x0, z: z0, y: elevation(x0, z0) };
 
   // A trodden way leads from the door to the nearest shore in front.
   const trail = terrainTrail(elevation, (x, z) => !wet(x, z) && !onPad(x, z) && onIslet(x, z) && inBounds(x, z));
   const landing =
     main &&
-    findSite(hut.x - 24, hut.x + 4, hut.z + 4, hut.z + 40, 2, (x, z) =>
+    findSite(hut.x - 24, hut.x + 4, hut.z + 4, hut.z + 40, (x, z) =>
       seaward(x, z) > 0 && seaward(x, z) < 3.2 && onIslet(x, z) ? Math.hypot(x - hut.x + 4, z - hut.z - 16) : Infinity,
     );
   if (landing)
     trail.tryRoute([
-      [hut.x, hut.z + 4],
+      [hut.x, hut.z + 3],
       [landing.x, landing.z],
     ]);
   // Sea ice still fast to the islet, and floes adrift.
@@ -431,20 +433,15 @@ export function buildAntarctic({ seed, model, cards = cardsFor("antarctic", seed
   function onFloe(x: number, z: number) {
     return floes.has(cellKey(snap(x), snap(z)));
   }
-  function terrainCell(v: number) {
-    return toPlot(v + voxel / 2);
-  }
   // Whether a cell of ice would float on open water.
   function afloat(x: number, z: number) {
-    const cx = terrainCell(x),
-      cz = terrainCell(z);
-    return inBounds(cx, cz) && seaward(cx, cz) <= 0 && !bergCell(x, z) && !byBerth(x, z, 1);
+    return inBounds(x, z) && seaward(x, z) <= 0 && !bergCell(x, z) && !byBerth(x, z, 1);
   }
   const spanX = model ? radiusX : Math.min(radiusX, 250),
     spanZ = model ? radiusZ : 155;
   for (let z = snap(-30); z <= spanZ; z += voxel)
     for (let x = snap(-35); x <= Math.min(radiusX, 65); x += voxel) {
-      const out = -seaward(terrainCell(x), terrainCell(z));
+      const out = -seaward(x, z);
       const width = scale * (1.6 + 4.8 * smoothstep(relief(2 * x + 62, 22), -0.3, 0.4));
       if (afloat(x, z) && -ashore(x / scale, z / scale) < 10 && out + 3 * relief(8 * x, 8 * z) < width)
         floes.add(cellKey(x, z));
@@ -519,7 +516,7 @@ export function buildAntarctic({ seed, model, cards = cardsFor("antarctic", seed
   // Lay the ice row by row, so its cells merge into runs.
   const sheet = batch.terrainLayer();
   for (const { x, z } of [...floes].map(parseCell).sort((a, b) => a.z - b.z || a.x - b.x))
-    sheet(x + voxel / 2, iceTop - 0.5, z + voxel / 2, voxel, 1, voxel, assetColours.snow);
+    sheet(x, iceTop - 0.5, z, voxel, 1, voxel, assetColours.snow);
 
   // Bergs are white with snow above the water. The sea wears a band of bare
   // ice at the foot of their cliffs, and their pale feet spread below it.
@@ -531,11 +528,9 @@ export function buildAntarctic({ seed, model, cards = cardsFor("antarctic", seed
     const afloat = edge < 1 && !under;
     const from = afloat ? -3 : -2,
       waterline = afloat ? (top >= 2 ? voxel : 0) : -1;
-    const cx = x + voxel / 2,
-      cz = z + voxel / 2;
-    bergIce(cx, (from + waterline) / 2, cz, voxel, waterline - from, voxel, palette.water.frozen);
+    bergIce(x, (from + waterline) / 2, z, voxel, waterline - from, voxel, palette.water.frozen);
     const foot = under || waterline;
-    if (edge < 1) bergSnow(cx, (foot + top) / 2, cz, voxel, top - foot, voxel, assetColours.snow);
+    if (edge < 1) bergSnow(x, (foot + top) / 2, z, voxel, top - foot, voxel, assetColours.snow);
   }
   if (vessel === "ship") expeditionShip(box, berth.x, 0, berth.z, vesselHeading);
   if (vessel === "yacht") expeditionYacht(box, berth.x, 0, berth.z, vesselHeading);
@@ -549,8 +544,8 @@ export function buildAntarctic({ seed, model, cards = cardsFor("antarctic", seed
   function firm(x: number, z: number) {
     if (!inBounds(x, z)) return false;
     if (onFloe(x, z)) return cardinal.every(([dx, dz]) => onFloe(x + dx * voxel, z + dz * voxel));
-    const cx = toPlot(x),
-      cz = toPlot(z);
+    const cx = Math.round(x),
+      cz = Math.round(z);
     return (
       !wet(cx, cz) &&
       !onGlacier(cx, cz) &&
@@ -606,7 +601,7 @@ export function buildAntarctic({ seed, model, cards = cardsFor("antarctic", seed
       settle(10, { x: hut.x + dx * scale, z: hut.z + dz * scale }, 3.75);
   else settle(12, farEnd, 7.5);
   function adrift(x: number, z: number) {
-    return onFloe(x, z) && seaward(toPlot(x), toPlot(z)) < -14 && firm(x, z);
+    return onFloe(x, z) && seaward(Math.round(x), Math.round(z)) < -14 && firm(x, z);
   }
   const offshore = {
     left: -110,
@@ -673,25 +668,20 @@ export function buildAntarctic({ seed, model, cards = cardsFor("antarctic", seed
   );
 
   const land = landColumns(batch, { model, bounds });
-  const rock = landLayer(batch),
-    bareIce = landLayer(batch),
-    snow = landLayer(batch);
+  const rock = batch.terrainLayer(),
+    bareIce = batch.terrainLayer(),
+    snow = batch.terrainLayer();
   function column(layer: Box, x: number, z: number, from: number, to: number, colour: number) {
     if (to > from) layer(x, (from + to) / 2, z, voxel, to - from, voxel, colour);
   }
-  const surface = blockHeights(
-    (x, z) => trail.height(x, z) ?? elevation(x, z),
-    (x, z) => trail.near(x, z) || onPad(x, z),
-    (x, z) => layer(x, z, weathered.between(x, z)),
-    radius + 4,
-  );
-  function drawBlock(x: number, z: number, trodden: boolean) {
+  const surface = cachedLattice((x, z) => trail.height(x, z) ?? elevation(x, z), radius + 4);
+  function drawCell(x: number, z: number) {
     const h = surface(x, z);
     if (h <= 0) {
       land.block(x, z, h, seaward(x, z) > -6 ? palette.stone : palette.silt, { water: 0, bedrock: h - 1 });
       return;
     }
-    const drop = Math.max(...cardinal.map(([dx, dz]) => h - surface(x + dx * plot, z + dz * plot)));
+    const drop = Math.max(...cardinal.map(([dx, dz]) => h - surface(x + 2 * dx, z + 2 * dz)));
     if (onGlacier(x, z)) {
       // The ice is white with snow and air to the waterline. Where it breaks
       // off some of it has slumped.
@@ -710,9 +700,9 @@ export function buildAntarctic({ seed, model, cards = cardsFor("antarctic", seed
     const ledge = onIslet(x, z) ? 1 : 0;
     const cover = bare ? h - ledge : h - (drop > 3 ? 5 : 3);
     column(rock, x, z, floor, cover, palette.slate);
-    column(snow, x, z, cover, h, trodden ? palette.water.frozen : assetColours.snow);
+    column(snow, x, z, cover, h, trail.has(x, z) ? palette.water.frozen : assetColours.snow);
   }
-  eachCell(extent, random, (x, z) => eachBlock(x, z, (bx, bz) => drawBlock(bx, bz, trail.has(x, z))));
+  eachCell(extent, random, drawCell);
 
   // Everything is laid out one way round, and mirrored at the end.
   const side = mirrored ? -1 : 1;

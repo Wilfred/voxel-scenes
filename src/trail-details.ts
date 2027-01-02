@@ -4,7 +4,6 @@ import { findSite, type Field } from "./sites";
 import { palette } from "./palette";
 import type { Route } from "./landscape";
 import type { Box } from "./voxels";
-import { toPlot } from "./cells";
 
 // Stagger successive rows so each log rests between the two below it.
 // Wrap the pale core in bark of the same length for flush cuts at both ends.
@@ -28,7 +27,7 @@ export function firewood(box: Box, x: number, h: number, z: number): void {
 }
 
 // Stack firewood against the west gable of the cottage centred at
-// `cottage`, across two level cells that `free` allows, nearest the middle
+// `cottage`, across three level cells that `free` allows, nearest the middle
 // of the wall. Returns the stack's centre, if any site fits.
 export function gableFirewood(
   box: Box,
@@ -36,12 +35,12 @@ export function gableFirewood(
   cottage: Cell,
   free: (x: number, z: number) => boolean,
 ): Cell | undefined {
-  const site = findSite(cottage.x - 7, cottage.x - 5, cottage.z - 2, cottage.z + 2, 2, (x, z) =>
-    elevation(x - 1, z) === elevation(x + 1, z) && free(x - 1, z) && free(x + 1, z)
+  const site = findSite(cottage.x - 7, cottage.x - 5, cottage.z - 2, cottage.z + 2, (x, z) =>
+    [-1, 0, 1].every(dx => elevation(x + dx, z) === elevation(x, z) && free(x + dx, z))
       ? Math.hypot(x - cottage.x + 5, z - cottage.z)
       : Infinity,
   );
-  if (site) firewood(box, site.x, elevation(site.x - 1, site.z), site.z);
+  if (site) firewood(box, site.x, elevation(site.x, site.z), site.z);
   return site;
 }
 
@@ -64,7 +63,7 @@ export function footbridge(box: Box, west: number, east: number, bridgeZ: number
   // All timber faces sit on the half-voxel grid, including the submerged
   // posts. The deck meets the higher bank with one step on the lower side.
   const deck = Math.max(elevation(east, bridgeZ), elevation(west, bridgeZ));
-  const span = east - west - 2;
+  const span = east - west - 1;
   const middle = (west + east) / 2;
   box(middle, deck - 1 / 4, bridgeZ, span, halfVoxel, 6 * halfVoxel, palette.wood);
   for (const side of [-1.5, 1]) {
@@ -72,8 +71,8 @@ export function footbridge(box: Box, west: number, east: number, bridgeZ: number
     box(middle, deck + 1.25, z, span, halfVoxel, halfVoxel, palette.wood);
     const bays = Math.ceil(span / 6);
     for (let i = 0; i <= bays; i++) {
-      const left = west + 1 + Math.round((((span - 0.5) * i) / bays) * 2) / 2;
-      const bottom = elevation(toPlot(left + 0.25), toPlot(z)) - 1;
+      const left = west + 0.5 + Math.round((((span - 0.5) * i) / bays) * 2) / 2;
+      const bottom = elevation(Math.round(left + 0.25), Math.round(z)) - 1;
       box(left + 0.25, (bottom + deck + 1) / 2, z, halfVoxel, deck + 1 - bottom, halfVoxel, palette.wood);
     }
   }

@@ -1,11 +1,10 @@
-import { blockHeights, eachBlock, nearestPlot, rootHeight } from "./plots";
 import * as THREE from "three";
 import { snowOnRoofs } from "./building";
 import { christmasTree, snowman } from "./christmas";
 import { placeCottage } from "./cottage";
 import { designNames, designsFor } from "./designs";
 import { beddedRock, weatheredLand } from "./erosion";
-import { cellKey, type Cell, plot, toPlot } from "./cells";
+import { cellKey, type Cell } from "./cells";
 import type { GenerateOptions, Generated } from "./landscape";
 import { clearings } from "./clearings";
 import { farmland, livestock } from "./fences";
@@ -13,7 +12,7 @@ import { buildOutbuilding } from "./outbuildings";
 import { palette } from "./palette";
 import { cellNoise, seededRandom } from "./random";
 import { findSite, footprintRange, terraceCost } from "./sites";
-import { cachedLattice, eachCell, landColumns, landLayer, sceneExtent, terrainField } from "./terrain";
+import { cachedLattice, eachCell, landColumns, sceneExtent, terrainField, nearestCell } from "./terrain";
 import { firewood, footbridge, gableFirewood } from "./trail-details";
 import { terrainTrail } from "./trails";
 import { coverShare, standDensity, treePlanter } from "./trees";
@@ -152,13 +151,13 @@ export function buildYuletide({
   }
   // Rock softer than other scenes' wears the crags of steep hills back to
   // snowy slopes rather than tall, blocky cliffs.
-  const rock = beddedRock(seed);
+  const rock = beddedRock(seed, radius + 4);
   const weathered = weatheredLand(
     seed,
     radius + 4,
     (x, z) => (frozen(x, z) ? -1 : landform(x, z)),
     frozen,
-    plot,
+    10,
     (x, y, z) => 0.5 * rock(x, y, z),
   );
   function layer(x: number, z: number, land: number) {
@@ -189,20 +188,22 @@ export function buildYuletide({
   const houses = [cottage];
   function elevation(x: number, z: number) {
     return (
-      houses.find(house => house.footprint(x, z))?.floor ?? pads.get(cellKey(toPlot(x), toPlot(z))) ?? natural(x, z)
+      houses.find(house => house.footprint(x, z))?.floor ??
+      pads.get(cellKey(Math.round(x), Math.round(z))) ??
+      natural(x, z)
     );
   }
   function inBounds(x: number, z: number) {
     return Math.abs(x) <= radiusX - 12 && Math.abs(z) <= radiusZ - 12;
   }
 
-  let shoreX = toPlot(pond.x),
-    shoreZ = toPlot(pond.z);
+  let shoreX = Math.round(pond.x),
+    shoreZ = Math.round(pond.z);
   if (plan === "lake") {
     // The path meets a lake at the near point of its shore.
     shoreX = cottage.door.x + 12 * flip;
-    while (frozen(shoreX, shoreZ)) shoreZ -= plot;
-  } else while (frozen(shoreX, shoreZ)) shoreX -= flip * plot;
+    while (frozen(shoreX, shoreZ)) shoreZ--;
+  } else while (frozen(shoreX, shoreZ)) shoreX -= flip;
   // The hamlet's centre is a round green ringed by a cobbled path, with the
   // Christmas tree in the middle, a few steps out from the cottage door
   // toward the pond. It takes the dry ground there that needs the least
@@ -212,17 +213,16 @@ export function buildYuletide({
   // spot, `reach` cells either side. The vista looks down about 24 degrees.
   function hidden(x: number, z: number, h: number, reach: number, field = natural) {
     let excess = 0;
-    for (let k = 2; k <= 24; k += plot)
-      for (let dx = -reach; dx <= reach; dx += plot)
-        excess = Math.max(excess, field(x + dx, z + reach + k) - h - 0.44 * k);
+    for (let k = 2; k <= 24; k++)
+      for (let dx = -reach; dx <= reach; dx++) excess = Math.max(excess, field(x + dx, z + reach + k) - h - 0.44 * k);
     return excess;
   }
-  const target = { x: toPlot((cottage.door.x + shoreX) / 2), z: cottage.door.z + ring + 4 };
-  const green = findSite(target.x - 16, target.x + 16, target.z - 4, target.z + 12, 2, (x, z) => {
+  const target = { x: Math.round((cottage.door.x + shoreX) / 2), z: cottage.door.z + ring + 4 };
+  const green = findSite(target.x - 16, target.x + 16, target.z - 4, target.z + 12, (x, z) => {
     let moved = 0;
     const h = natural(x, z);
-    for (let dz = -ring - 2; dz <= ring + 2; dz += plot)
-      for (let dx = -ring - 2; dx <= ring + 2; dx += plot) {
+    for (let dz = -ring - 2; dz <= ring + 2; dz++)
+      for (let dx = -ring - 2; dx <= ring + 2; dx++) {
         const d = Math.hypot(dx, dz);
         if (d > ring + 2) continue;
         const px = x + dx,
@@ -240,14 +240,14 @@ export function buildYuletide({
   function onCircle(x: number, z: number) {
     return Math.hypot(x - centre.x, z - centre.z) <= ring + 1;
   }
-  for (let dz = -ring; dz <= ring; dz += plot)
-    for (let dx = -ring; dx <= ring; dx += plot)
+  for (let dz = -ring - 1; dz <= ring + 1; dz++)
+    for (let dx = -ring - 1; dx <= ring + 1; dx++)
       if (onCircle(centre.x + dx, centre.z + dz)) pads.set(cellKey(centre.x + dx, centre.z + dz), centreHeight);
   // Low drifts between the green and the camera are cut down in whole
   // layers below the sightline, so they hide none of it.
-  for (let k = 2; k <= 28; k += plot)
-    for (let dx = -ring - 4 - k / 3; dx <= ring + 4 + k / 3; dx += plot) {
-      const x = toPlot(centre.x + dx),
+  for (let k = 2; k <= 28; k++)
+    for (let dx = -ring - 4 - k / 3; dx <= ring + 4 + k / 3; dx++) {
+      const x = Math.round(centre.x + dx),
         z = centre.z + ring + k;
       const sightline = centreHeight + Math.floor(0.44 * k);
       const drift = natural(x, z) - sightline;
@@ -301,8 +301,7 @@ export function buildYuletide({
         centre.x - 28,
         centre.x + 28,
         centre.z - 24,
-        Math.max(centre.z + 4, toPlot(pond.z)),
-        2,
+        Math.max(centre.z + 4, Math.round(pond.z)),
         cost,
       );
       const score = site ? cost(site.x, site.z) : Infinity;
@@ -327,9 +326,9 @@ export function buildYuletide({
   // camera's view. They are sited before the paths, so one leads to each door.
   const extra = seededRandom(seed ^ 0x1b873593);
   const side = extra() < 0.5 ? -1 : 1;
-  type Plot = Cell & { height: number; door: Cell; covers: (x: number, z: number, margin?: number) => boolean };
-  const plots: Plot[] = [];
-  const laneEnd: [number, number] = [-flip * Math.min(radiusX - 2, 80), toPlot(cabinZ + 8 + 12 * relief(38, 14))];
+  type Lot = Cell & { height: number; door: Cell; covers: (x: number, z: number, margin?: number) => boolean };
+  const lots: Lot[] = [];
+  const laneEnd: [number, number] = [-flip * Math.min(radiusX - 2, 80), Math.round(cabinZ + 8 + 12 * relief(38, 14))];
   const shore: [number, number] = [shoreX, shoreZ];
   // Whether a cell lies by the way from the green to the shore or the lane.
   function onWay(x: number, z: number) {
@@ -339,11 +338,11 @@ export function buildYuletide({
       return Math.hypot(x - centre.x - t * dx, z - centre.z - t * dz) < 3;
     });
   }
-  // Level a plot facing the camera, reaching `halfX` cells either side of its
+  // Level a lot facing the camera, reaching `halfX` cells either side of its
   // centre, `back` behind and `front` before it, with its door beyond.
   function lot(halfX: number, back: number, front: number, target: { x: number; z: number }) {
     function siteNear(near: Cell, maxRise: number) {
-      return findSite(near.x - 28, near.x + 28, near.z - 20, near.z + 14, 2, (x, z) => {
+      return findSite(near.x - 28, near.x + 28, near.z - 20, near.z + 14, (x, z) => {
         const range = footprintRange(
           elevation,
           x,
@@ -354,10 +353,10 @@ export function buildYuletide({
             pondEdge(px, pz) < 1 ||
             onCircle(px, pz) ||
             onWay(px, pz) ||
-            [...houses, ...plots].some(p => Math.hypot(px - p.x, pz - p.z) < 8),
+            [...houses, ...lots].some(p => Math.hypot(px - p.x, pz - p.z) < 8),
         );
         if (!range || range.high - range.low > maxRise || !inBounds(x, z)) return Infinity;
-        const neighbours = [...houses, ...plots];
+        const neighbours = [...houses, ...lots];
         if (neighbours.some(p => Math.hypot(x - p.x, z - p.z) < 15)) return Infinity;
         return (
           (range.high - range.low) * 5 +
@@ -375,19 +374,19 @@ export function buildYuletide({
     if (!site) return;
     // Cut the site down to its lowest ground, so it never stands on a ledge.
     const { low } = footprintRange(elevation, site.x, site.z, [-halfX, halfX], [-back, front + 2])!;
-    for (let dz = -back; dz <= front + 2; dz += plot)
-      for (let dx = -halfX; dx <= halfX; dx += plot) pads.set(cellKey(site.x + dx, site.z + dz), low);
-    const added: Plot = {
+    for (let dz = -back; dz <= front + 2; dz++)
+      for (let dx = -halfX; dx <= halfX; dx++) pads.set(cellKey(site.x + dx, site.z + dz), low);
+    const added: Lot = {
       ...site,
       height: low,
-      door: { x: site.x, z: site.z + front + 2 },
+      door: { x: site.x, z: site.z + front + 1 },
       covers: (x, z, margin = 0) =>
         Math.abs(x - site.x) <= halfX + margin && z >= site.z - back - margin && z <= site.z + front + margin,
     };
-    plots.push(added);
+    lots.push(added);
     clear.circle(site, 10);
     // Its front stays open to the camera.
-    clear.view((x, z) => Math.abs(x - site.x) <= 8 && z > site.z && z - site.z <= 24);
+    clear.add((x, z) => Math.abs(x - site.x) <= 8 && z > site.z && z - site.z <= 24);
     return added;
   }
   function beside(across: number, along: number) {
@@ -405,7 +404,7 @@ export function buildYuletide({
       const design = (designs.cottage + offset) % designNames.cottage.length;
       const house = placeCottage(box, elevation, { left: x, right: x, back: z, front: z }, design, () => 0, clear);
       if (!house) continue;
-      plots.pop();
+      lots.pop();
       houses.push(house);
     }
   }
@@ -423,12 +422,12 @@ export function buildYuletide({
     }
   }
   function built(x: number, z: number, margin = 0) {
-    return plots.some(p => p.covers(x, z, margin));
+    return lots.some(p => p.covers(x, z, margin));
   }
 
   const doors = houses.map(house => house.door);
-  doors.push(...plots.map(p => p.door));
-  const level = nearestPlot(elevation);
+  doors.push(...lots.map(p => p.door));
+  const level = nearestCell(elevation);
 
   // The ring runs round the green in two halves, and paths radiate from it
   // to each door, down to the ice and out along a lane. All are swept down
@@ -444,8 +443,8 @@ export function buildYuletide({
   for (let i = 0; i <= 16; i++) {
     const angle = (i / 16) * 2 * Math.PI;
     const cell: [number, number] = [
-      centre.x + toPlot(ring * Math.cos(angle)),
-      centre.z + toPlot(ring * Math.sin(angle)),
+      centre.x + Math.round(ring * Math.cos(angle)),
+      centre.z + Math.round(ring * Math.sin(angle)),
     ];
     if (!rim.length || rim[rim.length - 1].join() !== cell.join()) rim.push(cell);
   }
@@ -462,12 +461,12 @@ export function buildYuletide({
   trail.route([nearestRim(...laneEnd), laneEnd]);
   if (dell.river) {
     // A footbridge carries a second lane over the ice.
-    const spans = Array.from({ length: 15 }, (_, i) => {
-      const z = toPlot(pond.z) - 14 + i * plot;
-      let west = toPlot(riverX(z)),
+    const spans = Array.from({ length: 29 }, (_, i) => {
+      const z = Math.round(pond.z) - 14 + i;
+      let west = Math.round(riverX(z)),
         east = west;
-      while (frozen(west, z)) west -= plot;
-      while (frozen(east, z)) east += plot;
+      while (frozen(west, z)) west--;
+      while (frozen(east, z)) east++;
       const step = Math.abs(elevation(west, z) - elevation(east, z));
       return { z, west, east, cost: east - west + 4 * step + 0.3 * Math.abs(z - centre.z) };
     }).sort((a, b) => a.cost - b.cost);
@@ -491,7 +490,7 @@ export function buildYuletide({
     return Math.abs(x) <= radiusX - 2 && Math.abs(z) <= radiusZ - 2 && !frozen(x, z) && pondEdge(x, z) > 0.5;
   }
   function inDell(x: number, z: number) {
-    return dry(x, z) && !trail.near(toPlot(x), toPlot(z));
+    return dry(x, z) && !trail.near(Math.round(x), Math.round(z));
   }
   function free(x: number, z: number) {
     return (
@@ -534,15 +533,15 @@ export function buildYuletide({
       if (!field) continue;
       const { half } = field;
       const floor = fields.height(field.x, field.z)!;
-      for (let dz = -half; dz <= half; dz += plot)
-        for (let dx = -half; dx <= half; dx += plot) pads.set(cellKey(field.x + dx, field.z + dz), floor);
-      clear.view((x, z) => Math.abs(x - field.x) <= 10 && z >= field.z - 10 && z <= field.z + 24);
+      for (let dz = -half; dz <= half; dz++)
+        for (let dx = -half; dx <= half; dx++) pads.set(cellKey(field.x + dx, field.z + dz), floor);
+      clear.add((x, z) => Math.abs(x - field.x) <= 10 && z >= field.z - 10 && z <= field.z + 24);
     }
   // The snowman may stand at the edge of a path.
   function open(x: number, z: number) {
     return (
       dry(x, z) &&
-      !trail.has(toPlot(x), toPlot(z)) &&
+      !trail.has(Math.round(x), Math.round(z)) &&
       !onCircle(x, z) &&
       !built(x, z, 2) &&
       !fields.inField(x, z, 2) &&
@@ -562,7 +561,7 @@ export function buildYuletide({
       const angle = start + (i / 5) * Math.PI * 2;
       const [x, z] = [centre.x + (ring + 6) * Math.cos(angle), centre.z + (ring + 6) * Math.sin(angle)];
       // Each takes a levelled pad at the nearest nearly level ground.
-      const site = findSite(toPlot(x) - 6, toPlot(x) + 6, toPlot(z) - 6, toPlot(z) + 6, 2, (px, pz) => {
+      const site = findSite(Math.round(x) - 6, Math.round(x) + 6, Math.round(z) - 6, Math.round(z) + 6, (px, pz) => {
         const range = footprintRange(
           elevation,
           px,
@@ -575,8 +574,7 @@ export function buildYuletide({
       });
       if (!site) continue;
       const h = elevation(site.x, site.z);
-      for (let dz = -2; dz <= 2; dz += plot)
-        for (let dx = -2; dx <= 2; dx += plot) pads.set(cellKey(site.x + dx, site.z + dz), h);
+      for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) pads.set(cellKey(site.x + dx, site.z + dz), h);
       const placed = yard.place(i === 4 ? cart : stall, site.x, site.z, 2, Math.abs(Math.cos(angle)) > 0.8 ? 1 : 0);
       if (placed) stalls.push(placed);
     }
@@ -591,12 +589,12 @@ export function buildYuletide({
     for (const house of houses) {
       const [fx, fz] = house.forward;
       for (const side of [-1, 1]) {
-        const tx = house.door.x + fx * plot + side * 4 * fz,
-          tz = house.door.z + fz * plot - side * 4 * fx;
-        const site = findSite(tx - reach, tx + reach, tz - reach, tz + reach, 2, (x, z) => {
+        const tx = house.door.x + 2 * fx + side * 4 * fz,
+          tz = house.door.z + 2 * fz - side * 4 * fx;
+        const site = findSite(tx - reach, tx + reach, tz - reach, tz + reach, (x, z) => {
           let moved = 0;
-          for (let dz = -2; dz <= 2; dz += plot)
-            for (let dx = -2; dx <= 2; dx += plot) {
+          for (let dz = -2; dz <= 2; dz++)
+            for (let dx = -2; dx <= 2; dx++) {
               if (!open(x + dx, z + dz) || yard.near(x + dx, z + dz, 1.2)) return Infinity;
               moved += Math.abs(elevation(x + dx, z + dz) - elevation(x, z));
             }
@@ -611,8 +609,8 @@ export function buildYuletide({
   }
   if (!snowmanSite) throw new Error("No site for the snowman");
   const snowmanHeight = elevation(snowmanSite.x, snowmanSite.z);
-  for (let dz = -2; dz <= 2; dz += plot)
-    for (let dx = -2; dx <= 2; dx += plot) pads.set(cellKey(snowmanSite.x + dx, snowmanSite.z + dz), snowmanHeight);
+  for (let dz = -2; dz <= 2; dz++)
+    for (let dx = -2; dx <= 2; dx++) pads.set(cellKey(snowmanSite.x + dx, snowmanSite.z + dz), snowmanHeight);
   if (!yard.place(snowman, snowmanSite.x, snowmanSite.z, 1.2, 3)) throw new Error("No site for the snowman");
 
   // Father Christmas's sleigh flies over the dell. It is its own mesh, so
@@ -620,7 +618,7 @@ export function buildYuletide({
   const sky = voxelBatch();
   const nose = glowBatch();
   // The sleigh may cross anywhere above the hamlet.
-  const sleighShift = toPlot((extra() - 0.5) * 48);
+  const sleighShift = Math.round((extra() - 0.5) * 48);
   const view = { pitch: dell.pitch };
   const sleighAt = new THREE.Vector3();
   {
@@ -641,8 +639,8 @@ export function buildYuletide({
     const [x, z] = [centre.x - 8 + sleighShift, centre.z - 28];
     // Firs stand a few voxels above the ground along the skyline.
     let skyline = -Infinity;
-    for (let cz = -radiusZ; cz < z; cz += plot)
-      for (let cx = x - 24; cx <= x + 16; cx += plot) skyline = Math.max(skyline, above(natural(cx, cz) + 8, cz));
+    for (let cz = -radiusZ; cz < z; cz++)
+      for (let cx = x - 24; cx <= x + 16; cx++) skyline = Math.max(skyline, above(natural(cx, cz) + 8, cz));
     // Where the land rises to the top of the frame, keep the sleigh low
     // enough to stay in it, crossing in front of the far hills.
     const t = Math.min(skyline + 0.035, 0.27);
@@ -666,7 +664,7 @@ export function buildYuletide({
   ];
   const [west, east] = [Math.min(...gathered.map(p => p.x)) - 4, Math.max(...gathered.map(p => p.x)) + 4];
   const [north, south] = [Math.min(...gathered.map(p => p.z)) - 2, Math.max(...gathered.map(p => p.z)) + 4];
-  clear.view((x, z) => x >= west && x <= east && z >= north && z <= south);
+  clear.add((x, z) => x >= west && x <= east && z >= north && z <= south);
   // Keep trees below the sightlines from the camera to the green, the
   // buildings and the snowman, and low enough for a closer, lower camera.
   const cameraReach = vistaReach(yuletideFraming.modelHeight) * Math.cos(Math.atan(slope));
@@ -674,19 +672,19 @@ export function buildYuletide({
   for (const { site, half } of [
     { site: centre, half: ring + 4 },
     { site: snowmanSite, half: 4 },
-    ...[...houses, ...plots].map(site => ({ site, half: 7 })),
+    ...[...houses, ...lots].map(site => ({ site, half: 7 })),
   ]) {
     const base = elevation(site.x, site.z);
     const [viewX, viewZ] = [centre.x + toward.x * cameraReach - site.x, centre.z + toward.z * cameraReach - site.z];
     const far = Math.hypot(viewX, viewZ);
-    clear.view((x, z) => {
+    clear.add((x, z) => {
       const [dx, dz] = [x - site.x, z - site.z];
       const along = (dx * viewX + dz * viewZ) / far;
       if (along <= 0 || Math.abs(dx * viewZ - dz * viewX) / far > half) return false;
       return elevation(x, z) + treeTop > base + along * Math.min(slope, 0.3);
     });
   }
-  if (plan === "clearing") clear.view((x, z) => Math.hypot(x - centre.x, z - centre.z) < 26);
+  if (plan === "clearing") clear.add((x, z) => Math.hypot(x - centre.x, z - centre.z) < 26);
   // Snowy spruces cover about two fifths of the hills round the dell,
   // thinning toward the hamlet, with an open snowfield running down past
   // the pond toward the camera.
@@ -700,21 +698,13 @@ export function buildYuletide({
     dell.woods,
   );
 
-  // The ice winds between blocks, except beside plots in use.
-  function held(x: number, z: number) {
-    return pads.has(cellKey(x, z)) || houses.some(house => house.footprint(x, z)) || clear.occupied(x, z);
-  }
-  const ground = blockHeights(
-    (x, z) => trail.height(x, z) ?? elevation(x, z),
-    (x, z) => !frozen(x, z) && held(x, z),
-    (x, z) => layer(x, z, weathered.between(x, z)),
-    radius + 4,
-  );
-  function drawBlock(x: number, z: number, trodden: boolean, chance: number) {
+  const ground = cachedLattice((x, z) => trail.height(x, z) ?? elevation(x, z), radius + 4);
+  function drawCell(x: number, z: number) {
+    const trodden = trail.has(x, z) || (onCircle(x, z) && Math.hypot(x - centre.x, z - centre.z) >= ring - 1);
     const h = ground(x, z);
     if (h < 2) {
       // Snow drifts across the ice in patches, thicker near the bank.
-      const drift = chance < 0.05 + 0.5 * Math.max(0, 1 + 4 * pondEdge(x, z));
+      const drift = cellNoise(x, z, 1, phase) < 0.05 + 0.5 * Math.max(0, 1 + 4 * pondEdge(x, z));
       land.solid(x, z, 0.5, palette.mud);
       ice(x, 1, z, 1, 1, 1, drift ? palette.white : palette.water.frozen);
       return;
@@ -723,16 +713,15 @@ export function buildYuletide({
     const color = trodden || slope > 5 || weathered.rocky(x, z, ground) ? palette.stone : palette.white;
     // Snow lies a voxel deep over soil and the rock beneath, which a
     // rectangular model shows on its cut faces. Where the ground drops a
-    // whole plot or more, the snow caps bare rock.
+    // two voxels or more, the snow caps bare rock.
     const steep = !trodden && slope >= 2;
     land.block(x, z, h, color, { bedrock: steep ? h - 1 : h - 5 + 4 * relief(x + 152, z - 86), solid: !steep });
   }
-  const ice = landLayer(batch);
+  const ice = batch.terrainLayer();
   eachCell(extent, random, (x, z, chance, sapling) => {
-    const drift = cellNoise(x / plot, z / plot, 1, phase);
-    eachBlock(x, z, (bx, bz) => drawBlock(bx, bz, trail.has(x, z), drift));
+    drawCell(x, z);
     if (frozen(x, z)) return;
-    const h = trail.height(x, z) ?? elevation(x, z);
+    const h = ground(x, z);
     if (Math.abs(x) >= radiusX - 2 || Math.abs(z) >= radiusZ - 2 || clear.covers(x, z)) return;
     // Keep the banks open so the ice shows from the cottage.
     if (pondEdge(x, z) < 0.5) return;
@@ -740,8 +729,7 @@ export function buildYuletide({
     const laden = relief(3 * x - 14, 3 * z + 122) + h / 80 > 0.3;
     // No tree grows high on the mountain.
     if (dell.peak && h > 30 + 6 * relief(x, z)) return;
-    if (chance < standDensity(cover(x, z)))
-      plantTree(x, rootHeight(ground, x, z), z, "pine", sapling < 0.25, spruce, laden);
+    if (chance < standDensity(cover(x, z))) plantTree(x, ground(x, z), z, "pine", sapling < 0.25, spruce, laden);
   });
 
   function subject(x: number, y: number, z: number, halfX: number, height: number, halfZ: number) {
@@ -755,7 +743,7 @@ export function buildYuletide({
     ...houses.map(({ x, z, floor, forward }) =>
       forward[0] ? subject(x, floor, z, 3, 6.5, 4) : subject(x, floor, z, 4, 6.5, 3),
     ),
-    ...plots.map(({ x, z, height }) => subject(x, height, z, 4, 5, 3)),
+    ...lots.map(({ x, z, height }) => subject(x, height, z, 4, 5, 3)),
     ...stalls.map(({ x, z }) => subject(x, elevation(x, z), z, 2, 3, 2)),
     subject(snowmanSite.x, snowmanHeight, snowmanSite.z, 1, 2.5, 1),
   ];

@@ -5,7 +5,6 @@ import type { Turning } from "./landscape";
 import type { Field } from "./sites";
 import { appleTree, mill, millAxle, millWheel } from "./village";
 import { at, pivotMesh, type Box } from "./voxels";
-import { toPlot } from "./cells";
 
 type Watermill = Cell & {
   door: Cell;
@@ -16,20 +15,21 @@ type Watermill = Cell & {
 };
 
 // A watermill on a floor at `floor`, its door to +z and its wheel on the
-// east side, turning in a race that runs toward +z. The mill stands half way
-// between cells, so the wheel fills the column of cells at `wheelX`. The
-// race's surface lies a voxel below the floor, over a pit two voxels deeper.
+// east side, turning in a race that runs toward +z. An `x` half way between
+// two cells sets the walls on the edges of cells, and the wheel fills the two
+// columns of cells beyond the east wall. The race's surface lies a voxel below
+// the floor, over a pit two voxels deeper.
 export function watermill(x: number, floor: number, z: number): Watermill {
-  const wheelX = x + 5;
+  const wall = x + 4;
   return {
     x,
     z,
     // The cell in front of the door.
-    door: { x: toPlot(x - 2), z: z + 4 },
+    door: { x: Math.round(x - 2), z: z + 3 },
     // The mill and the yard round its door.
-    footprint: (px: number, pz: number) => px >= x - 6 && px <= x + 4 && Math.abs(pz - z) <= 3,
+    footprint: (px: number, pz: number) => px >= x - 6 && px <= wall && Math.abs(pz - z) <= 2,
     // The pit the wheel turns in, from the mill wall out to `to`.
-    pit: (px: number, pz: number, to = wheelX) => Math.abs(pz - z) <= 2 && px >= wheelX && px <= to,
+    pit: (px: number, pz: number, to = wall + 2) => Math.abs(pz - z) <= 2 && px > wall && px <= to,
     pitBed: floor - 3,
     // Build the mill, keep the trees back from it and return its wheel.
     build(box: Box, clear: Clearings): Turning {

@@ -80,10 +80,10 @@ blocks and colours, and CI reports it as "Colour and voxel limits".
 Woodland streams, hillsides, bays and islands should feel like places in the
 same game.
 
-- Plan land on plots two voxels across, using `plot` in `src/cells.ts`. Paths,
-  buildings, fields and trees take whole plots. Draw the land itself in single
-  voxels with `eachBlock` and `blockHeights` in `src/plots.ts` and the columns
-  in `src/terrain.ts`.
+- Plan and draw land on the same cells, 1 voxel across and centred on whole
+  coordinates. Erosion, paths, buildings, fields and trees all use them. Do not
+  plan on a coarser grid. Lay paths 2 voxels wide with `terrainTrail`, and give
+  tree and shrub odds per cell.
 - Generate terrain first, choose an existing relatively flat site, and thin
   just enough trees for the building and access. Connect cottage paths to
   visible destinations, such as a water landing.

@@ -1,5 +1,5 @@
 import TinyQueue from "tinyqueue";
-import { cardinal, cellKey, parseCell, plot, type Cell } from "./cells";
+import { cardinal, cellKey, parseCell, type Cell } from "./cells";
 import type { Route } from "./landscape";
 import type { Field } from "./sites";
 
@@ -41,8 +41,8 @@ function connect(
       return segment.reverse();
     }
     for (const [dx, dz] of cardinal) {
-      const x = here.x + dx * plot,
-        z = here.z + dz * plot;
+      const x = here.x + dx,
+        z = here.z + dz;
       if (
         x < Math.min(from[0], to[0]) - 8 ||
         x > Math.max(from[0], to[0]) + 8 ||
@@ -53,7 +53,7 @@ function connect(
         continue;
       const rise = Math.abs(height(x, z) - height(here.x, here.z));
       if (rise > layer && fixed(cellKey(x, z)) && fixed(cellKey(here.x, here.z))) continue;
-      const cost = here.cost + 4 + rise * rise * 5 + Math.hypot(x - to[0], z - to[1]) * 0.03;
+      const cost = here.cost + 2 + rise * rise * 5 + Math.hypot(x - to[0], z - to[1]) * 0.015;
       const key = cellKey(x, z);
       if (cost >= (costs.get(key) ?? Infinity)) continue;
       costs.set(key, cost);
@@ -73,12 +73,25 @@ type Trail = {
   near: (x: number, z: number) => boolean;
 };
 
+// A path is two voxels wide. Each tread spreads over the cells beside it, one
+// voxel toward +x and +z, in this order, so that treads side by side keep
+// their own heights.
+const breadth = [
+  [0, 1],
+  [1, 0],
+  [1, 1],
+] as const;
+
 // Trails are laid on whole terrain cells. Each tread keeps its surface height,
 // which may be cut below the natural ground to smooth the route.
 export function terrainTrail(elevation: Field, dry: (x: number, z: number) => boolean): Trail {
   const verge = new Set<string>();
   const tiles = new Map<string, number>();
   const routes: Route[] = [];
+  function lay(x: number, z: number, y: number) {
+    tiles.set(cellKey(x, z), y);
+    for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) verge.add(cellKey(x + dx, z + dz));
+  }
   // Lay a route where the terrain allows one, and report whether it could.
   function tryRoute(waypoints: Point[]) {
     const route = [waypoints[0]];
@@ -120,12 +133,16 @@ export function terrainTrail(elevation: Field, dry: (x: number, z: number) => bo
     for (let i = last - 1; i >= 0; i--) approach[i] = Math.max(approach[i], approach[i + 1] - layer);
     for (let i = 0; i <= last; i++) {
       if (existing[i] !== undefined) continue;
-      const [x, z] = points[i];
-      for (let dz = -2; dz <= 2; dz += plot) {
-        for (let dx = -2; dx <= 2; dx += plot) verge.add(cellKey(x + dx, z + dz));
-      }
-      tiles.set(cellKey(x, z), Math.max(tread[i], approach[i]));
+      lay(points[i][0], points[i][1], Math.max(tread[i], approach[i]));
     }
+    for (const [dx, dz] of breadth)
+      for (const [px, pz] of points) {
+        const x = px + dx,
+          z = pz + dz,
+          y = tiles.get(cellKey(px, pz))!;
+        // The path narrows rather than cut a tall bank or overhang a drop.
+        if (!tiles.has(cellKey(x, z)) && dry(x, z) && Math.abs(elevation(x, z) - y) <= 2) lay(x, z, y);
+      }
     routes.push(points.map(([x, z]) => ({ x, z, y: tiles.get(cellKey(x, z))! })));
     return true;
   }

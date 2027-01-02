@@ -1,4 +1,4 @@
-import { cellKey, type Cell, plot } from "./cells";
+import { cellKey, type Cell } from "./cells";
 import { palette } from "./palette";
 import { halfVoxel } from "./scale";
 import { findSite, footprintRange, type Field, type Search } from "./sites";
@@ -6,6 +6,7 @@ import { cow, horse, sheep, villageYard } from "./village";
 import { seededRandom } from "./random";
 import { herdHeadings } from "./wildlife";
 import type { Box } from "./voxels";
+import { cachedLattice } from "./terrain";
 
 type FenceBuilder = {
   bay: (x: number, z: number, endX: number, endZ: number, gate?: boolean) => void;
@@ -65,7 +66,7 @@ function fencedField(box: Box, floor: number, elevation: Field, centre: Cell, ha
     const [c, d] = corners[(i + 1) % corners.length];
     const gx = x + (a + c) / 2,
       gz = z + (b + d) / 2;
-    const outside = elevation(gx + Math.sign(d - b) * plot, gz - Math.sign(c - a) * plot);
+    const outside = elevation(gx + Math.sign(d - b), gz - Math.sign(c - a));
     if (outside <= 0 || Math.abs(outside - floor) > 1) return Infinity;
     return Math.min(...track.map(p => Math.hypot(p.x - gx, p.z - gz)));
   });
@@ -111,8 +112,7 @@ function stockedField(
     let placed = 0;
     for (let i = 0; i < stock.count; i++) {
       const dx = (i - (stock.count - 1) / 2) * Math.min(3, (2 * half) / stock.count);
-      if (herd.graze(stock.draw, centre.x + dx, centre.z + (i % 2) * plot, stock.radius, heading(), { random }))
-        placed++;
+      if (herd.graze(stock.draw, centre.x + dx, centre.z + (i % 2) * 2, stock.radius, heading(), { random })) placed++;
     }
     return placed;
   }
@@ -156,16 +156,22 @@ export function farmland(
   }
   function field(search: Search, half: number, target: Cell, stock: Stock) {
     const rejected: Cell[] = [];
+    // The height of the ground a field could take, infinite where it can't.
+    const reach = half + Math.max(...[search.left, search.right, search.back, search.front].map(Math.abs));
+    const usable = cachedLattice((x, z) => {
+      const h = elevation(x, z);
+      return blocked(x, z, h) || inField(x, z, spacing) ? Infinity : h;
+    }, reach);
     for (let attempt = 0; attempt < 4; attempt++) {
-      const site = findSite(search.left, search.right, search.back, search.front, 2, (x, z) => {
+      const site = findSite(search.left, search.right, search.back, search.front, (x, z) => {
         if (rejected.some(r => Math.hypot(x - r.x, z - r.z) < 4)) return Infinity;
         const range = footprintRange(
-          elevation,
+          usable,
           x,
           z,
           [-half, half],
           [-half, half],
-          (px, pz, h) => blocked(px, pz, h) || inField(px, pz, spacing),
+          (px, pz) => usable(px, pz) === Infinity,
         );
         if (!range) return Infinity;
         const rise = range.high - range.low;

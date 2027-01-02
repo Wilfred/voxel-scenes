@@ -1,7 +1,6 @@
 import * as THREE from "three";
 import type { Field } from "./sites";
 import { cachedLattice, terrainField } from "./terrain";
-import { plot } from "./cells";
 
 // Hardness of the bedrock at a point and depth, from 0 (crumbling) to 1
 // (resistant).
@@ -15,7 +14,8 @@ type Weathered = {
 };
 
 // Weather a landform of bare bedrock over the whole cells within `half` of the
-// origin, with every distance and height measured in cells. Rock crumbles into
+// origin. Heights scale with `grain`, a fifth of the depth of one cycle of beds,
+// so thicker beds stand in taller faces under deeper cover. Rock crumbles into
 // loose cover, fastest where it is soft and bare. Faces of rock steeper than
 // its hardness allows collapse into scree on the ground below. Loose cover
 // creeps downhill and slides off steep slopes, and runoff gathering in hollows
@@ -29,12 +29,13 @@ function weather(
   hardness: Hardness,
   half: number,
   fixed: (x: number, z: number) => boolean,
+  grain: number,
 ): Weathered {
   const iterations = 100;
   const span = 2 * half + 1,
     cells = span * span;
   const rock = new Float64Array(cells),
-    cover = new Float64Array(cells).fill(0.4);
+    cover = new Float64Array(cells).fill(0.4 * grain);
   const held = new Uint8Array(cells);
   for (let j = 0; j < span; j++)
     for (let i = 0; i < span; i++) {
@@ -47,33 +48,43 @@ function weather(
     }
   const surface = new Float64Array(cells),
     hard = new Float64Array(cells),
+    stands = new Float64Array(cells),
     dRock = new Float64Array(cells),
     dCover = new Float64Array(cells),
-    keys = new Float64Array(cells),
     area = new Float64Array(cells);
   const neighbours = [-1, 1, -span, span];
+  // Held cells never change, so only the live cells, and the held cells beside
+  // them, need weathering.
+  const live: number[] = [],
+    active: number[] = [];
+  held.forEach((fast, k) => {
+    if (!fast) live.push(k);
+    if (!fast || neighbours.some(offset => held[k + offset] === 0)) active.push(k);
+  });
+  // A bucket for each hundredth of a voxel of height, for sorting cells.
+  const fine = 100;
+  const buckets = new Int32Array(live.length),
+    downhill = new Int32Array(live.length);
 
   // A rock face higher than its hardness can hold above the ground beside it
   // collapses onto that ground as scree. Loose cover creeps downhill in
   // proportion to the slope, and slides faster wherever the slope exceeds
   // its angle of repose. A cell sheds at most a fifth of its cover to each
-  // neighbour.
+  // neighbour, and under a quarter of the slope, beyond which cells overshoot
+  // one another and settle into a chequerboard of pits.
   function exchange(a: number, b: number) {
-    const fallA = rock[a] - surface[b] - (0.6 + 3.4 * hard[a]);
-    if (fallA > 0) {
-      dRock[a] -= 0.2 * fallA;
-      dCover[b] += 0.2 * fallA;
-    }
-    const fallB = rock[b] - surface[a] - (0.6 + 3.4 * hard[b]);
-    if (fallB > 0) {
-      dRock[b] -= 0.2 * fallB;
-      dCover[a] += 0.2 * fallB;
-    }
     const fall = surface[a] - surface[b],
       from = fall > 0 ? a : b,
       to = fall > 0 ? b : a,
-      slope = Math.abs(fall);
-    const moved = Math.min(0.2 * cover[from], 0.15 * slope + 0.45 * Math.max(0, slope - 0.5));
+      slope = fall > 0 ? fall : -fall;
+    const collapse = slope - cover[from] - stands[from];
+    if (collapse > 0) {
+      dRock[from] -= 0.2 * collapse;
+      dCover[to] += 0.2 * collapse;
+    }
+    const creep = slope > 0.5 ? 0.23 * slope - 0.04 : 0.15 * slope,
+      spare = 0.2 * cover[from],
+      moved = creep < spare ? creep : spare;
     dCover[from] -= moved;
     dCover[to] += moved;
   }
@@ -83,21 +94,22 @@ function weather(
     // The rock wears down slowly, so its hardness at the surface is
     // looked up every few steps.
     if (step % 5 === 0)
-      for (let j = 0; j < span; j++)
-        for (let i = 0; i < span; i++) hard[i + j * span] = hardness(i - half, rock[i + j * span], j - half);
+      for (const k of active) {
+        hard[k] = hardness((k % span) - half, rock[k], Math.floor(k / span) - half);
+        // The height of bare face the rock can hold.
+        stands[k] = grain * (0.6 + 3.4 * hard[k]);
+      }
     dRock.fill(0);
     dCover.fill(0);
-    for (let j = 0; j < span; j++)
-      for (let i = 0; i < span; i++) {
-        const k = i + j * span;
-        if (i + 1 < span) exchange(k, k + 1);
-        if (j + 1 < span) exchange(k, k + span);
-      }
+    for (const k of active) {
+      if (!held[k] || held[k + 1] === 0) exchange(k, k + 1);
+      if (!held[k] || held[k + span] === 0) exchange(k, k + span);
+    }
 
     // Bare rock weathers into loose cover, which shields the rock beneath
     // it.
-    for (let k = 0; k < cells; k++) {
-      const crumble = 0.075 * (1 - 0.9 * hard[k]) * Math.exp(-cover[k] / 0.25);
+    for (const k of live) {
+      const crumble = 0.075 * grain * (1 - 0.9 * hard[k]) * Math.exp(-cover[k] / (0.25 * grain));
       dRock[k] -= crumble;
       dCover[k] += crumble;
     }
@@ -108,29 +120,34 @@ function weather(
     // as it would have in each.
     const every = 5;
     if (step % every === every - 1) {
-      // Sort cells from high to low by keys that pack the height, to a
-      // ten-thousandth, above the cell's index, which sort natively.
-      let top = -Infinity;
-      for (let k = 0; k < cells; k++) top = Math.max(top, surface[k]);
-      for (let k = 0; k < cells; k++) keys[k] = Math.round((top - surface[k]) * 1e4) * cells + k;
-      keys.sort();
+      // Sort the cells from high to low by counting those at each height.
+      let top = -Infinity,
+        bottom = Infinity;
+      for (const k of live) {
+        top = Math.max(top, surface[k]);
+        bottom = Math.min(bottom, surface[k]);
+      }
+      const starts = new Int32Array(Math.ceil((top - bottom) * fine) + 2);
+      for (let i = 0; i < live.length; i++) {
+        buckets[i] = Math.floor((top - surface[live[i]]) * fine);
+        starts[buckets[i] + 1]++;
+      }
+      for (let i = 1; i < starts.length; i++) starts[i] += starts[i - 1];
+      for (let i = 0; i < live.length; i++) downhill[starts[buckets[i]]++] = live[i];
       area.fill(1);
-      for (const key of keys) {
-        const k = key % cells;
-        if (held[k]) continue;
+      for (const k of downhill) {
         let low = k;
         for (const offset of neighbours) if (surface[k + offset] < surface[low]) low = k + offset;
         if (low === k) continue;
         area[low] += area[k];
-        const cut = every * 0.015 * Math.sqrt(area[k]) * Math.min(surface[k] - surface[low], 2);
+        const cut = every * 0.015 * Math.sqrt(area[k]) * Math.min(surface[k] - surface[low], 2 * grain);
         const stripped = Math.min(cover[k] + dCover[k], cut);
         dCover[k] -= stripped;
         dRock[k] -= (cut - stripped) * (1 - 0.85 * hard[k]);
       }
     }
 
-    for (let k = 0; k < cells; k++) {
-      if (held[k]) continue;
+    for (const k of live) {
       rock[k] += dRock[k];
       cover[k] = Math.max(0, cover[k] + dCover[k]);
     }
@@ -147,89 +164,62 @@ function weather(
   return { surface: sample(surface), cover: sample(cover) };
 }
 
-// The bedrock under every scene: hard beds, a fifth of a five-cell cycle
-// thick, between softer ones, dipping gently and warped, and broken by
-// joints into blocks that wear like the softer rock.
-export function beddedRock(seed: number, cell = plot): Hardness {
+// The bedrock under every scene: hard beds, two fifths of a cycle of `depth`
+// voxels thick, between softer ones, dipping gently and warped, and broken by
+// joints into blocks that wear like the softer rock. Weathering asks about a
+// cell many times over, so the noise is remembered within `radius`.
+export function beddedRock(seed: number, radius: number, depth = 10): Hardness {
+  const grain = depth / 5;
   const relief = terrainField(seed ^ 0x2f6b);
+  const warp = cachedLattice((x, z) => relief((1.2 * x) / grain + 14, (1.2 * z) / grain - 10), radius),
+    joints = cachedLattice((x, z) => relief((8 * x) / grain + 34, (8 * z) / grain - 46), radius);
   const smooth = THREE.MathUtils.smoothstep;
-  return (px, py, pz) => {
-    const x = px / cell,
-      y = py / cell,
-      z = pz / cell;
-    const bed = (y + 0.05 * x - 0.03 * z + 1.5 * relief(plot * (0.6 * x + 7), plot * (0.6 * z - 5))) / 5;
+  return (x, y, z) => {
+    const bed = ((y + 0.05 * x - 0.03 * z) / grain + 1.5 * warp(x, z)) / 5;
     const f = bed - Math.floor(bed);
     const hard = smooth(f, 0, 0.08) * (1 - smooth(f, 0.36, 0.44));
-    return relief(plot * (4 * x + 17), plot * (4 * z - 23)) > -0.25 ? hard : 0.3 * hard;
+    return joints(x, z) > -0.25 ? hard : 0.3 * hard;
   };
 }
 
 type WeatheredLand = {
   height: Field;
-  between: Field;
   rocky: (x: number, z: number, ground: Field) => boolean;
 };
 
-// A field sampled on whole plots, blended between them. Cliffs stay sheer: the
-// steeper the ground between plots, the less of it the blend crosses.
-function blended(field: Field): Field {
-  const { clamp, lerp, smoothstep } = THREE.MathUtils;
-  function at(i: number, j: number) {
-    return field(i * plot, j * plot);
-  }
-  return (x, z) => {
-    const i = Math.floor(x / plot),
-      j = Math.floor(z / plot);
-    const [a, b, c, d] = [at(i, j), at(i + 1, j), at(i, j + 1), at(i + 1, j + 1)];
-    const sheer = 1 + 7 * smoothstep(Math.max(a, b, c, d) - Math.min(a, b, c, d), 2.4, 4.8);
-    function across(t: number) {
-      return clamp((t - 0.5) * sheer + 0.5, 0, 1);
-    }
-    return lerp(lerp(a, b, across(x / plot - i)), lerp(c, d, across(x / plot - i)), across(z / plot - j));
-  };
-}
-
 // Weather the land of a scene within `radius` of the origin, from its
-// unweathered `landform`, a `cell` at a time, leaving the `fixed` cells, such as
+// unweathered `landform`, leaving the `fixed` cells, such as
 // water, as they are. Off the grid the land keeps its landform. The harder the
-// rock, the taller the crags left standing.
+// rock, and the deeper its cycle of beds, `depth` voxels, the taller the crags
+// left standing.
 export function weatheredLand(
   seed: number,
   radius: number,
   landform: Field,
   fixed: (x: number, z: number) => boolean,
-  cell = plot,
-  hardness = beddedRock(seed, cell),
+  depth = 10,
+  hardness = beddedRock(seed, radius, depth),
 ): WeatheredLand {
-  const half = Math.ceil(radius / cell);
-  const { surface, cover } = weather(
-    (i, j) => landform(i * cell, j * cell) / cell,
-    (i, y, j) => hardness(i * cell, y * cell, j * cell),
-    half,
-    (i, j) => fixed(i * cell, j * cell),
-  );
-  function index(v: number) {
-    return Math.round(v / cell);
-  }
+  const half = Math.ceil(radius),
+    grain = depth / 5;
+  const { surface, cover } = weather(landform, hardness, half, fixed, grain);
   function onGrid(x: number, z: number) {
-    return Math.abs(index(x)) < half && Math.abs(index(z)) < half;
+    return Math.abs(Math.round(x)) < half && Math.abs(Math.round(z)) < half;
   }
   // The weathered height, before a scene rounds it to its layers. Land
   // standing above the water, at zero, wears down no lower than it.
   function height(x: number, z: number) {
     const original = landform(x, z);
-    return onGrid(x, z) ? Math.max(cell * surface(index(x), index(z)), Math.min(original, 0)) : original;
+    return onGrid(x, z) ? Math.max(surface(Math.round(x), Math.round(z)), Math.min(original, 0)) : original;
   }
   return {
     height,
-    // The height of a block of land, which may lie between plots.
-    between: blended(cachedLattice(height, radius)),
     // Whether a cell shows bare rock: its cover is stripped and it stands
-    // at least its own width above a neighbour on the `ground` a scene draws.
+    // steeply above the `ground` nearby, as a scene draws it.
     rocky: (x: number, z: number, ground: Field) => {
-      if (!onGrid(x, z) || cover(index(x), index(z)) >= 0.15) return false;
+      if (!onGrid(x, z) || cover(Math.round(x), Math.round(z)) >= 0.15 * grain) return false;
       const h = ground(x, z);
-      return [-cell, cell].some(d => h - ground(x + d, z) >= cell || h - ground(x, z + d) >= cell);
+      return [-grain, grain].some(d => h - ground(x + d, z) >= grain || h - ground(x, z + d) >= grain);
     },
   };
 }

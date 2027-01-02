@@ -1,7 +1,6 @@
-import { blockHeights, eachBlock, nearestPlot, rootHeight } from "./plots";
 import * as THREE from "three";
 import { halfBlocks, raised, range, shifted } from "./building";
-import { besideAny, toPlot } from "./cells";
+import { besideAny } from "./cells";
 import { clearings } from "./clearings";
 import { designNames, designsFor } from "./designs";
 import type { GenerateOptions, Generated } from "./landscape";
@@ -9,7 +8,7 @@ import { palette } from "./palette";
 import { seededRandom } from "./random";
 import { findSite, footprintRange } from "./sites";
 import { weatheredLand } from "./erosion";
-import { cachedLattice, eachCell, landColumns, sceneExtent, strata, terrainField } from "./terrain";
+import { cachedLattice, eachCell, landColumns, sceneExtent, strata, terrainField, nearestCell } from "./terrain";
 import { terrainTrail } from "./trails";
 import { farmland, livestock } from "./fences";
 import { treePlanter } from "./trees";
@@ -168,7 +167,7 @@ function rockForm(plan: string, relief: (x: number, z: number) => number, random
 
 // Banded mesas and buttes stand behind a spring-fed oasis on a floor of low
 // dunes. Fan palms ring the pool, and an adobe house with a small irrigated
-// plot stands on firm ground beside it. The cards shape the rock and dunes
+// garden stands on firm ground beside it. The cards shape the rock and dunes
 // and set what else stands round the pool.
 export function buildDesert({
   seed,
@@ -183,8 +182,8 @@ export function buildDesert({
   const { radius, radiusX, radiusZ, bounds } = extent;
 
   const pool = {
-    x: toPlot(4 + 12 * random()),
-    z: toPlot(10 + 8 * random()),
+    x: Math.round(4 + 12 * random()),
+    z: Math.round(10 + 8 * random()),
     rx: 10 + 2 * random(),
     rz: 5 + 2 * random(),
   };
@@ -254,7 +253,7 @@ export function buildDesert({
   // The house stands on level ground a few cells from the pool.
   // Widen the search until firm ground turns up.
   function houseSite(reach: number) {
-    return findSite(pool.x - reach - 16, pool.x + reach, pool.z - reach - 4, pool.z + reach, 2, (x, z) => {
+    return findSite(pool.x - reach - 16, pool.x + reach, pool.z - reach - 4, pool.z + reach, (x, z) => {
       const range = footprintRange(natural, x, z, [-6, 6], [-4, 6], (cx, cz, h) => h < 1 || h > 4 || greenery(cx, cz));
       if (!range) return Infinity;
       return (range.high - range.low) * 8 + Math.abs(fromPool(x, z) - 14);
@@ -266,7 +265,7 @@ export function buildDesert({
   const houses = [{ ...house, floor }];
   if (feature === "pueblo")
     for (let i = 0; i < 3; i++) {
-      const next = findSite(pool.x - 36, pool.x + 36, pool.z - 28, pool.z + 18, 2, (x, z) => {
+      const next = findSite(pool.x - 36, pool.x + 36, pool.z - 28, pool.z + 18, (x, z) => {
         if (houses.some(h => Math.abs(x - h.x) < 16 && Math.abs(z - h.z) < 12)) return Infinity;
         const range = footprintRange(
           natural,
@@ -284,7 +283,7 @@ export function buildDesert({
   function elevation(x: number, z: number) {
     return houses.find(h => Math.abs(x - h.x) <= 6 && Math.abs(z - h.z) <= 4)?.floor ?? natural(x, z);
   }
-  const cell = nearestPlot(elevation);
+  const cell = nearestCell(elevation);
 
   const batch = voxelBatch();
   const { box } = batch;
@@ -304,7 +303,7 @@ export function buildDesert({
     (x, z) => !wet(x, z) && houses.every(h => Math.abs(x - h.x) > 4 || Math.abs(z - h.z) > 2),
   );
   // The path ends on the dry margin of the pool nearest the house.
-  const landing = findSite(pool.x - 16, pool.x + 16, pool.z - 12, pool.z + 12, 2, (x, z) =>
+  const landing = findSite(pool.x - 16, pool.x + 16, pool.z - 12, pool.z + 12, (x, z) =>
     !wet(x, z) && besideAny(x, z, wet) ? Math.hypot(x - door.x, z - door.z) : Infinity,
   );
   if (landing)
@@ -321,7 +320,7 @@ export function buildDesert({
 
   // Keep all three irrigated rows together on a level patch beside the
   // walk to water. Leave a strip of bank for tending the crops.
-  const garden = findSite(pool.x - 28, pool.x + 28, pool.z - 20, pool.z + 20, 2, (x, z) => {
+  const garden = findSite(pool.x - 28, pool.x + 28, pool.z - 20, pool.z + 20, (x, z) => {
     const ground = footprintRange(
       elevation,
       x,
@@ -365,16 +364,12 @@ export function buildDesert({
   clear.add((x, z) => paddocks.inField(x, z, 2));
 
   const plant = treePlanter(box, designs, seed);
-  const ground = blockHeights(
-    (x, z) => trail.height(x, z) ?? paddocks.height(x, z) ?? cell(x, z),
-    (x, z) => clear.occupied(x, z),
-    (x, z) => layer(x, z, weathered.between(x, z)),
-    radius + 4,
-  );
-  function drawBlock(x: number, z: number, trodden: boolean, crop?: number) {
+  const ground = cachedLattice((x, z) => trail.height(x, z) ?? paddocks.height(x, z) ?? cell(x, z), radius + 4);
+  function drawCell(x: number, z: number, crop?: number) {
+    const trodden = trail.has(x, z);
     const h = ground(x, z);
     // Rock rises above three voxels; dunes alone do not make cliffs.
-    if (!trodden && poolEdge(x, z) >= 0 && (weathered.between(x, z) > 3 || weathered.rocky(x, z, ground))) {
+    if (!trodden && poolEdge(x, z) >= 0 && (weathered.height(x, z) > 3 || weathered.rocky(x, z, ground))) {
       // Cliffs show their strata from the ground up.
       land.solid(x, z, 0, palette.stone);
       rock(x, z, 0, h, crust);
@@ -385,16 +380,16 @@ export function buildDesert({
   }
   eachCell(extent, random, (x, z, chance, sapling) => {
     const sown = garden && Math.abs(x - garden.x) <= 4 && Math.abs(z - garden.z) <= 2;
-    const crop = sown ? ((z - garden.z) % 4 ? palette.soil : oasis) : undefined;
-    eachBlock(x, z, (bx, bz) => drawBlock(bx, bz, trail.has(x, z), crop));
-    const h = trail.height(x, z) ?? paddocks.height(x, z) ?? cell(x, z);
+    const crop = sown ? ((z - garden.z) % 2 ? palette.soil : oasis) : undefined;
+    drawCell(x, z, crop);
+    const h = ground(x, z);
     if (!trail.has(x, z) && poolEdge(x, z) >= 0 && weathered.height(x, z) > 3) return;
     // Fan palms crowd the spring and thin out across the green.
     if (h < 1 || !greenery(x, z) || clear.covers(x, z) || Math.abs(x) >= radiusX - 2 || Math.abs(z) >= radiusZ - 2)
       return;
     // Palms stand in a loose line down a wash.
     const near = Math.min(0.8, poolEdge(x, z));
-    if (chance < 0.45 - 0.3 * near) plant(x, rootHeight(ground, x, z), z, "palm", sapling < 0.3, fanPalm);
+    if (chance < 0.11 - 0.075 * near) plant(x, ground(x, z), z, "palm", sapling < 0.3, fanPalm);
   });
 
   return {

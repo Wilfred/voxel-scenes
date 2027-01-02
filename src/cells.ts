@@ -1,16 +1,7 @@
 export type Cell = { x: number; z: number };
 
-// Scenes plan their land on plots two voxels across: paths, buildings, fields
-// and trees each take whole plots, centred on whole multiples of `plot`.
-// The land itself is then drawn in single voxels.
-export const plot = 2;
-
-// The middle of the plot a coordinate lies in.
-export function toPlot(v: number): number {
-  return plot * Math.round(v / plot);
-}
-
-// Terrain cells are keyed by their coordinates in sets and maps.
+// Terrain cells are one voxel across and centred on whole coordinates, for
+// planning and drawing alike. Sets and maps key them by their coordinates.
 export function cellKey(x: number, z: number): string {
   return x + "," + z;
 }
@@ -35,6 +26,6 @@ export const diagonal = [
 ] as const;
 
 // Whether any of the four cells beside this one satisfies `test`.
-export function besideAny(x: number, z: number, test: (x: number, z: number) => boolean, step = plot): boolean {
-  return cardinal.some(([dx, dz]) => test(x + dx * step, z + dz * step));
+export function besideAny(x: number, z: number, test: (x: number, z: number) => boolean): boolean {
+  return cardinal.some(([dx, dz]) => test(x + dx, z + dz));
 }

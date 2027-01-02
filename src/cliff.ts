@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { besideAny, toPlot, plot } from "./cells";
+import { besideAny } from "./cells";
 import { clearings } from "./clearings";
 import { placeCottage } from "./cottage";
 import { designNames, designsFor } from "./designs";
@@ -12,14 +12,13 @@ import { grassShade, palette } from "./palette";
 import { harbourRandom, seededRandom, wildlifeRandom } from "./random";
 import { findSite, footprintRange } from "./sites";
 import { weatheredLand } from "./erosion";
-import { cachedLattice, eachCell, landColumns, landLayer, sceneExtent, strata, terrainField } from "./terrain";
+import { cachedLattice, eachCell, landColumns, sceneExtent, strata, terrainField, nearestCell } from "./terrain";
 import { terrainTrail } from "./trails";
 import { coverShare, plantStand, treePlanter } from "./trees";
 import { at, glowBatch, voxelBatch } from "./voxels";
 import { cardsFor } from "./variety";
 import { gullsInFlight } from "./waterbirds";
 import { riverDepthMap } from "./water";
-import { blockHeights, eachBlock, nearestPlot, rootHeight } from "./plots";
 import { windmillAtRest } from "./windmill";
 
 // Each band of cliff rock is two voxels deep.
@@ -145,7 +144,7 @@ export function buildCliff({
 
   // The sea lies toward +z. The headland reaches out toward it from a
   // coast of small bays.
-  const pointX = toPlot((random() - 0.5) * 30);
+  const pointX = Math.round((random() - 0.5) * 30);
   const form = coastForm(plan, random);
   // Distance along the coast from the point, as the form measures it.
   function alongCoast(x: number) {
@@ -183,8 +182,8 @@ export function buildCliff({
   // Stacks stand off the point, where the sea has cut through old arches.
   const stacks = form.stacks.map(stack => ({
     ...stack,
-    x: toPlot(pointX + stack.x * scale),
-    z: toPlot(pointZ + stack.z * scale),
+    x: Math.round(pointX + stack.x * scale),
+    z: Math.round(pointZ + stack.z * scale),
   }));
   // The roof of the arch, over open water.
   const archRoof = 7;
@@ -215,12 +214,12 @@ export function buildCliff({
   // The sea keeps the cliffs sheer, carrying off what falls from them, so
   // the land weathers only behind their tops.
   const weathered = weatheredLand(seed, radius + 4, downs, (x, z) => seaward(x, z) < 8);
-  let elevation = nearestPlot(cachedLattice((x, z) => layer(x, z, weathered.height(x, z)), radius + 20));
+  let elevation = nearestCell(cachedLattice((x, z) => layer(x, z, weathered.height(x, z)), radius + 20));
   function wet(x: number, z: number) {
     return elevation(x, z) <= 0;
   }
   function dry(x: number, z: number) {
-    return !wet(toPlot(x), toPlot(z));
+    return !wet(Math.round(x), Math.round(z));
   }
   function inBounds(x: number, z: number) {
     return Math.abs(x) <= radiusX - 2 && Math.abs(z) <= radiusZ - 2;
@@ -231,16 +230,16 @@ export function buildCliff({
   const glow = glowBatch();
   const land = landColumns(batch, { model, bounds });
   const rock = strata(batch, [palette.stone, palette.darkStone, palette.paleStone], stratum, floor);
-  const soil = landLayer(batch),
-    turf = landLayer(batch);
+  const soil = batch.terrainLayer(),
+    turf = batch.terrainLayer();
   const clear = clearings();
 
   // The lighthouse stands near the point, a few cells back from the edge,
   // on level ground. Its door faces inland.
   // Widen the search along the cliff and inland until level ground turns up.
-  const tip = plot * Math.floor(coastZ(pointX) / plot);
+  const tip = Math.floor(coastZ(pointX));
   function lightSite(reach: number) {
-    return findSite(pointX - reach, pointX + reach, tip - 12 - reach, tip, 2, (x, z) => {
+    return findSite(pointX - reach, pointX + reach, tip - 12 - reach, tip, (x, z) => {
       if (!inBounds(x, z)) return Infinity;
       const range = footprintRange(elevation, x, z, [-4, 4], [-4, 4], (cx, cz) => seaward(cx, cz) < 4);
       if (!range || range.high - range.low > 1) return Infinity;
@@ -287,10 +286,10 @@ export function buildCliff({
     [door.x, door.z],
     [lightDoor.x, lightDoor.z],
   ]);
-  const laneEnd = toPlot(Math.max(-radiusZ + 6, door.z - 75));
+  const laneEnd = Math.round(Math.max(-radiusZ + 6, door.z - 75));
   trail.tryRoute([
     [door.x, door.z],
-    [door.x - 10, toPlot((door.z + laneEnd) / 2)],
+    [door.x - 10, Math.round((door.z + laneEnd) / 2)],
     [door.x - 6, laneEnd],
   ]);
   clear.add(trail.near);
@@ -314,7 +313,7 @@ export function buildCliff({
       ]);
   }
   if (feature === "windmill") {
-    const mill = findSite(inView.left, inView.right, inView.back, inView.front, 2, (x, z) => {
+    const mill = findSite(inView.left, inView.right, inView.back, inView.front, (x, z) => {
       const range = footprintRange(elevation, x, z, [-4, 4], [-4, 6], (px, pz) => !open(px, pz));
       if (!range || range.high - range.low > 1) return Infinity;
       return Math.abs(Math.hypot(x - light.x, z - light.z) - 30) - range.high;
@@ -374,7 +373,7 @@ export function buildCliff({
           back: light.z - 16,
           front: Math.min(radiusZ - 6, light.z + 40),
         },
-        (x, z) => -elevation(toPlot(x), toPlot(z)),
+        (x, z) => -elevation(Math.round(x), Math.round(z)),
         harbour,
         boats,
         () => [0.9, 0.4],
@@ -414,21 +413,14 @@ export function buildCliff({
     (x, z) => seaward(x, z) >= 8,
     0.1,
   );
-  function planned(x: number, z: number) {
-    return trail.height(x, z) ?? farm.height(x, z) ?? elevation(x, z);
-  }
-  const ground = blockHeights(
-    planned,
-    (x, z) => clear.occupied(x, z),
-    (x, z) => layer(x, z, weathered.between(x, z)),
-    radius + 4,
-  );
-  function drawBlock(x: number, z: number, trodden: boolean) {
+  const ground = cachedLattice((x, z) => trail.height(x, z) ?? farm.height(x, z) ?? elevation(x, z), radius + 4);
+  function drawCell(x: number, z: number) {
+    const trodden = trail.has(x, z);
     const h = ground(x, z);
     if (h <= 0) {
       land.block(x, z, h, palette.silt, { water: 0 });
       // Surf breaks white along the foot of the cliffs and the stacks.
-      if (besideAny(x, z, (px, pz) => ground(px, pz) > 0, 1)) sea.surf(x, z, 0);
+      if (besideAny(x, z, (px, pz) => ground(px, pz) > 0)) sea.surf(x, z, 0);
       return;
     }
     // Rock shows in bands from the floor to the turf, so a cliff face
@@ -451,11 +443,11 @@ export function buildCliff({
     turf(x, h - 0.5, z, 1, 1, 1, color, 0, trodden ? "path" : undefined);
   }
   eachCell(extent, random, (x, z, chance, sapling) => {
-    eachBlock(x, z, (bx, bz) => drawBlock(bx, bz, trail.has(x, z)));
-    if (wet(x, z) || planned(x, z) <= 2) return;
+    drawCell(x, z);
+    if (ground(x, z) <= 2) return;
     const exposure = seaward(x, z);
     if (exposure < 8 || clear.covers(x, z) || Math.abs(x) >= radiusX - 2 || Math.abs(z) >= radiusZ - 2) return;
-    plantStand(plant, x, rootHeight(ground, x, z), z, cover(x, z), chance, () => sapling < 0.3);
+    plantStand(plant, x, ground(x, z), z, cover(x, z), chance, () => sapling < 0.3);
   });
 
   return {

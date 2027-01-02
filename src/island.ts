@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { dinghyOffshore, mooredBoat } from "./boats";
-import { besideAny, cardinal, cellKey, type Cell, plot } from "./cells";
+import { besideAny, cardinal, cellKey, type Cell } from "./cells";
 import { buildCottage, cottageDoor } from "./cottage";
 import { designsFor } from "./designs";
 import { cameraSide, towardCamera } from "./framing";
@@ -51,11 +51,11 @@ export function buildIsland(
     if (model || radius <= 44) return height;
     return Math.min(height, Math.floor(-oceanDepth * THREE.MathUtils.smoothstep(radius, 44, 62)));
   }
-  // An island is small, so it weathers block by block rather than by plots.
-  const weathered = weatheredLand(seed, 108, outlineHeight, (x, z) => outlineHeight(x, z) < 0, voxel);
+  // An island is small, so its beds are thinner than in the other scenes.
+  const weathered = weatheredLand(seed, 108, outlineHeight, (x, z) => outlineHeight(x, z) < 0, 5);
   // Heights are sampled many times on the one-voxel lattice while the island
   // is laid out, so remember each lattice point across the depth map.
-  const naturalHeight = cachedLattice((x, z) => Math.floor(weathered.height(x, z)), depthExtent / 2 + 8, voxel);
+  const naturalHeight = cachedLattice((x, z) => Math.floor(weathered.height(x, z)), depthExtent / 2 + 8);
 
   // Survey water cells touching dry land. Ranking the nearest one for each
   // shelf lets the house face a short, visible route into the sheltered cove.
@@ -63,7 +63,7 @@ export function buildIsland(
   for (let z = -76; z <= 75; z += voxel) {
     for (let x = -100; x <= 100; x += voxel) {
       if (naturalHeight(x, z) >= 0) continue;
-      if (besideAny(x, z, (nx, nz) => naturalHeight(nx, nz) >= 0, voxel)) shoreline.push({ x, z });
+      if (besideAny(x, z, (nx, nz) => naturalHeight(nx, nz) >= 0)) shoreline.push({ x, z });
     }
   }
   // A landing needs a channel to the open sea, deep enough for a boat, so
@@ -129,7 +129,6 @@ export function buildIsland(
       Math.round(area.right),
       Math.round(area.back),
       Math.round(area.front),
-      voxel,
       (x, z) => {
         const h = naturalHeight(x, z);
         if (h < lowest) return Infinity;
@@ -289,7 +288,7 @@ export function buildIsland(
   const extraChimneys: THREE.Vector3[] = [];
   const lanes = new Set<string>();
   function buildSite(halfX: number, halfZ: number, spread: number, cost: (x: number, z: number, h: number) => number) {
-    const site = findSite(-90, 90, -65, 65, voxel, (x, z) => {
+    const site = findSite(-90, 90, -65, 65, (x, z) => {
       const h = naturalHeight(x, z);
       if (h < voxel || Math.hypot(x - centreX, z - centreZ) < 14 || nearSteps(x, z, 8)) return Infinity;
       if (pads.some(pad => Math.hypot(x - pad.x, z - pad.z) < spread)) return Infinity;
@@ -325,7 +324,7 @@ export function buildIsland(
     const toward = towardCamera(facadeAngle);
     function hidden(x: number, z: number, h: number) {
       let most = 0;
-      for (let k = 8; k < 125; k += plot) {
+      for (let k = 8; k < 125; k++) {
         const [px, pz] = [x + k * toward.x, z + k * toward.z].map(Math.round);
         if (!atSea(px, pz)) most = Math.max(most, naturalHeight(px, pz) + 6 - (h + 2 + 0.23 * k));
       }
@@ -431,7 +430,7 @@ export function buildIsland(
       // Keep beach palms framing the stairs by moving them along the
       // same contour, only where the crown and trunk have room.
       if (species !== "palm") continue;
-      const site = findSite(x - 6, x + 6, z - 6, z + 6, voxel, (px, pz) =>
+      const site = findSite(x - 6, x + 6, z - 6, z + 6, (px, pz) =>
         Math.abs(px) <= landX &&
         Math.abs(pz) <= landZ &&
         height(px, pz) === h &&

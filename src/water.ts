@@ -1,4 +1,3 @@
-import { plot, toPlot } from "./cells";
 import { skyColours } from "./palette";
 import * as THREE from "three";
 import { Reflector } from "three/addons/objects/Reflector.js";
@@ -13,13 +12,13 @@ export function depthTexture(samples: Uint8Array, size: number): THREE.DataTextu
   return texture;
 }
 
-// Sample at least once per plot so the whole channel has a depth.
+// Sample at least once per cell so the whole channel has a depth.
 export function riverDepthMap(depthAt: (x: number, z: number) => number, extent: number): DepthMap {
-  const size = THREE.MathUtils.clamp(Math.ceil(extent / plot), 128, 2048);
+  const size = THREE.MathUtils.clamp(Math.ceil(extent), 128, 2048);
   const samples = new Uint8Array(size * size);
   for (let i = 0; i < samples.length; i++) {
-    const x = toPlot((((i % size) + 0.5) / size - 0.5) * extent);
-    const z = toPlot(((Math.floor(i / size) + 0.5) / size - 0.5) * extent);
+    const x = Math.round((((i % size) + 0.5) / size - 0.5) * extent);
+    const z = Math.round(((Math.floor(i / size) + 0.5) / size - 0.5) * extent);
     samples[i] = Math.round(255 * THREE.MathUtils.clamp(depthAt(x, z) / 12, 0, 1));
   }
   return { texture: depthTexture(samples, size), extent };

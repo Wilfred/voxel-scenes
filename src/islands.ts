@@ -3,7 +3,6 @@ import type { Search } from "./sites";
 import type { Cell } from "./cells";
 import { tropicalGrove, type Species } from "./trees";
 import type { Cards } from "./variety";
-import { plot, toPlot } from "./cells";
 
 // The outline and planting of one kind of island. Heights are in
 // voxels on the island's one-voxel terrain lattice; zero is sea level.
@@ -68,7 +67,7 @@ type Islet = Ellipse & { top: number };
 // The height of an islet at a point, falling away below the sea around it.
 function isletHeight(isle: Islet, x: number, z: number, rough: number, phase: number): number {
   const { r, angle } = inEllipse(isle, x, z);
-  const edge = 1 + 0.09 * Math.sin(3 * angle + phase + isle.x / plot) + 0.06 * Math.cos(5 * angle - phase);
+  const edge = 1 + 0.09 * Math.sin(3 * angle + phase + isle.x / 2) + 0.06 * Math.cos(5 * angle - phase);
   // How far a point lies in from the shore. A beach rings each islet
   // before the ground rises to its crown.
   const half = Math.min(isle.rx, isle.rz);
@@ -237,7 +236,7 @@ function crescent(
       else stacks.push({ x, z, r: 2.2 - 0.24 * i, top: 12 - i * 2.6 });
     });
   }
-  const headlandX = toPlot(headland * flip * scale);
+  const headlandX = Math.round(headland * flip * scale);
   return {
     scale,
     facesFront: true,
@@ -295,7 +294,7 @@ function crescent(
     search: {
       left: headlandX - (flip > 0 ? 8 : 6) * scale,
       right: headlandX + (flip > 0 ? 6 : 8) * scale,
-      back: -plot * Math.ceil((20 * scale) / plot),
+      back: -Math.ceil(20 * scale),
       front: 10 * scale,
     },
     siteBias: x => Math.abs(x - headlandX) * 0.15,
@@ -453,7 +452,7 @@ function tropical(
       let land = -Infinity;
       for (const hill of hills) {
         const { r, angle } = inEllipse(hill, x, z);
-        const f = 1 + 0.06 * Math.sin(3 * angle + phase + hill.x / plot) + 0.04 * Math.cos(5 * angle - phase) - r;
+        const f = 1 + 0.06 * Math.sin(3 * angle + phase + hill.x / 2) + 0.04 * Math.cos(5 * angle - phase) - r;
         const rise = Math.max(0, f - 1 / hill.rx);
         const dome = (rise * (2.8 + hill.top * (1 + 0.5 * rough))) / (0.35 + rise);
         const spire = hill.spire ? hill.spire * Math.exp(-((r / 0.5) ** 2)) * (1 + 0.3 * rough) : 0;
@@ -584,7 +583,7 @@ function isles(
       let h = -Infinity;
       for (const isle of isles) {
         const { r, angle } = inEllipse(isle, x, z);
-        const edge = 1 + 0.06 * Math.sin(3 * angle + phase + isle.x / plot) + 0.04 * Math.cos(5 * angle - phase);
+        const edge = 1 + 0.06 * Math.sin(3 * angle + phase + isle.x / 2) + 0.04 * Math.cos(5 * angle - phase);
         const f = edge - r + (0.45 * coves) / Math.max(1, isle.rz / 6);
         // Land rises in a dome; the seabed falls away more steeply.
         const v = f > 0 ? (f * (3.2 + isle.top * (1 + 0.5 * rough))) / (0.4 + f) : f * 18;

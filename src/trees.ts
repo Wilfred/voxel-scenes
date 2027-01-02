@@ -1,7 +1,7 @@
 import { halfVoxel } from "./scale";
 import { designsFor, type Designs } from "./designs";
 import { assetColours, palette } from "./palette";
-import { cardinal, cellKey, diagonal, type Cell, plot } from "./cells";
+import { cardinal, cellKey, diagonal, type Cell } from "./cells";
 import type { Box } from "./voxels";
 
 export type Species = "pine" | "broadleaf" | "palm" | "tropical" | "shrub";
@@ -270,9 +270,9 @@ const [hazel, gorse, bramble] = [0, 1, 2];
 // the smooth woodland field that standDensity reads, and `chance` a draw
 // from the scene's sequence. Returns the design to plant, if any.
 export function shrubFor(cover: number, chance: number): number | undefined {
-  if (cover > 0.3) return chance < 0.04 ? hazel : undefined;
-  if (cover > -0.05) return chance < 0.05 ? bramble : undefined;
-  return chance < 0.004 ? gorse : undefined;
+  if (cover > 0.3) return chance < 0.01 ? hazel : undefined;
+  if (cover > -0.05) return chance < 0.0125 ? bramble : undefined;
+  return chance < 0.001 ? gorse : undefined;
 }
 
 // The palm that lines tropical beaches, in designNames order.
@@ -302,12 +302,12 @@ export function tropicalGrove(
 // result is the chance of planting in one terrain cell.
 export function standDensity(cover: number): number {
   const edge = 0.08;
-  return cover < edge ? 0.003 : Math.min(0.5, 0.05 + 0.9 * (cover - edge));
+  return cover < edge ? 0.00075 : Math.min(0.125, 0.0125 + 0.225 * (cover - edge));
 }
 
 // Shift a woodland `cover` field so that about `share` of the land carries
 // established stands, on every seed, however high or low its noise runs.
-// Samples every third cell within `radius` where `land` holds, so a
+// Samples every sixth cell within `radius` where `land` holds, so a
 // rectangular model takes the same shift as the vista around it.
 export function coverShare(
   cover: (x: number, z: number) => number,
@@ -316,14 +316,14 @@ export function coverShare(
   share: number,
 ): (x: number, z: number) => number {
   const samples: number[] = [];
-  for (let z = -radius; z <= radius; z += 3 * plot)
-    for (let x = -radius; x <= radius; x += 3 * plot) if (land(x, z)) samples.push(cover(x, z));
+  for (let z = -radius; z <= radius; z += 6)
+    for (let x = -radius; x <= radius; x += 6) if (land(x, z)) samples.push(cover(x, z));
   samples.sort((a, b) => a - b);
   const threshold = samples[Math.floor(samples.length * (1 - share))] ?? establishedCover;
   return (x: number, z: number) => cover(x, z) - threshold + establishedCover;
 }
 
-// The cover of an established stand, where about one cell in five holds a tree.
+// The cover of an established stand, where about one cell in twenty holds a tree.
 const establishedCover = 0.25;
 // Pines take the densest cores of the stands.
 const pineCover = 0.4;
@@ -354,12 +354,12 @@ export function plantStand(
 // water counting for more. The result is zero out of reach of the shore,
 // where the light comes from overhead and palms grow straight.
 export function seawardLean(x: number, z: number, water: (x: number, z: number) => boolean): Cell {
-  const reach = 6;
+  const reach = 12;
   const lean = { x: 0, z: 0 };
   for (let dz = -reach; dz <= reach; dz++)
     for (let dx = -reach; dx <= reach; dx++) {
       const squared = dx * dx + dz * dz;
-      if (!squared || squared > reach * reach || !water(x + dx * plot, z + dz * plot)) continue;
+      if (!squared || squared > reach * reach || !water(x + dx, z + dz)) continue;
       lean.x += dx / squared;
       lean.z += dz / squared;
     }

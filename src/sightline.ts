@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { cellKey, plot, toPlot } from "./cells";
+import { cellKey } from "./cells";
 import type { Field } from "./sites";
 import { blockBounds, blockStride } from "./surface";
 import type { VoxelMesh } from "./voxels";
@@ -64,7 +64,11 @@ export function sightlines(ground: Field, eye: THREE.Vector3): Sightlines {
     const far = Math.hypot(eye.x - x, eye.z - z);
     const slope = (eye.y - y) / far;
     for (let along = 2; along < far && along * slope < clearance; along += 1)
-      visit(toPlot(x + ((eye.x - x) * along) / far), toPlot(z + ((eye.z - z) * along) / far), y + along * slope);
+      visit(
+        Math.round(x + ((eye.x - x) * along) / far),
+        Math.round(z + ((eye.z - z) * along) / far),
+        y + along * slope,
+      );
   }
   return {
     // How far the land between a point and the camera rises above the line.
@@ -76,8 +80,8 @@ export function sightlines(ground: Field, eye: THREE.Vector3): Sightlines {
     // Keep trees below the line to a point, wherever their crowns reach it.
     keepOpen(x: number, y: number, z: number) {
       follow(x, y, z, (px, pz, height) => {
-        for (let dz = -plot; dz <= plot; dz += plot)
-          for (let dx = -plot; dx <= plot; dx += plot) {
+        for (let dz = -2; dz <= 2; dz++)
+          for (let dx = -2; dx <= 2; dx++) {
             const key = cellKey(px + dx, pz + dz);
             limits.set(key, Math.min(limits.get(key) ?? Infinity, height));
           }

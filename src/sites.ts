@@ -1,22 +1,15 @@
 import type { Cell } from "./cells";
-import { plot, toPlot } from "./cells";
 
 export type Field = (x: number, z: number) => number;
 export type Search = { left: number; right: number; back: number; front: number };
 
-// Infinite cost excludes a site (water, an occupied footprint, or an unsafe slope).
-export function findSite(
-  left: number,
-  right: number,
-  back: number,
-  front: number,
-  step: number,
-  cost: Field,
-): Cell | undefined {
+// The cheapest whole cell in a rectangle. Infinite cost excludes a site
+// (water, an occupied footprint, or an unsafe slope).
+export function findSite(left: number, right: number, back: number, front: number, cost: Field): Cell | undefined {
   let best = Infinity;
   let site: Cell | undefined;
-  for (let z = back; z <= front; z += step) {
-    for (let x = left; x <= right; x += step) {
+  for (let z = back; z <= front; z++) {
+    for (let x = left; x <= right; x++) {
       const score = cost(x, z);
       if (score < best) {
         best = score;
@@ -79,8 +72,8 @@ export function footprintRange(
 ): { low: number; high: number } | undefined {
   let low = Infinity,
     high = -Infinity;
-  for (let dz = back; dz <= front; dz += plot)
-    for (let dx = left; dx <= right; dx += plot) {
+  for (let dz = back; dz <= front; dz++)
+    for (let dx = left; dx <= right; dx++) {
       const h = elevation(x + dx, z + dz);
       if (reject?.(x + dx, z + dz, h)) return;
       low = Math.min(low, h);
@@ -114,10 +107,10 @@ export function riverBanks(
   wet: (x: number, z: number) => boolean,
   limit = Infinity,
 ): { west: number; east: number } {
-  let west = toPlot(centre),
+  let west = Math.round(centre),
     east = west;
-  while (wet(west, z) && west > -limit) west -= plot;
-  while (wet(east, z) && east < limit) east += plot;
+  while (wet(west, z) && west > -limit) west--;
+  while (wet(east, z) && east < limit) east++;
   return { west, east };
 }
 
