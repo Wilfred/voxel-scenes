@@ -69,7 +69,7 @@ function disposeLandscape({ generated, water, swell }: Landscape): void {
 
 // Wait for the browser to paint pending changes to the page. Give up after a
 // moment, as a hidden page does not paint.
-function painted() {
+function painted(): Promise<void> {
   return new Promise<void>(resolve => {
     requestAnimationFrame(() => setTimeout(resolve));
     setTimeout(resolve, 250);
