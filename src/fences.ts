@@ -1,6 +1,6 @@
-import { cellKey, type Cell } from "./cells";
+import { cellKey, type Cell, plot } from "./cells";
 import { palette } from "./palette";
-import { quarterVoxel } from "./scale";
+import { halfVoxel } from "./scale";
 import { findSite, footprintRange, type Field, type Search } from "./sites";
 import { cow, horse, sheep, villageYard } from "./village";
 import { seededRandom } from "./random";
@@ -15,11 +15,11 @@ type FenceBuilder = {
 // Each post is shared by the bays that meet there. Step the rails at a post
 // when neighbouring bays sit on different terrain layers.
 export function fenceBuilder(box: Box, elevation: Field): FenceBuilder {
-  const thickness = 1 / 8;
+  const thickness = 1 / 4;
   const posts = new Map<string, { x: number; z: number; bottom: number; top: number }>();
   function bay(x: number, z: number, endX: number, endZ: number, gate = false) {
     const floor = Math.max(elevation(x, z), elevation(endX, endZ));
-    const top = floor + 3 * quarterVoxel;
+    const top = floor + 3 * halfVoxel;
     for (const [px, pz] of [
       [x, z],
       [endX, endZ],
@@ -32,7 +32,7 @@ export function fenceBuilder(box: Box, elevation: Field): FenceBuilder {
     const span = Math.abs(endX - x) + Math.abs(endZ - z) - thickness;
     const cx = (x + endX) / 2,
       cz = (z + endZ) / 2;
-    for (const offset of [quarterVoxel, 2.5 * quarterVoxel]) {
+    for (const offset of [halfVoxel, 2.5 * halfVoxel]) {
       box(
         cx,
         floor + offset + thickness / 2,
@@ -43,7 +43,7 @@ export function fenceBuilder(box: Box, elevation: Field): FenceBuilder {
         palette.wood,
       );
     }
-    if (gate) box(cx, floor + 2 * quarterVoxel, cz, thickness, quarterVoxel, thickness, palette.wood);
+    if (gate) box(cx, floor + 2 * halfVoxel, cz, thickness, halfVoxel, thickness, palette.wood);
   }
   function finish() {
     for (const { x, z, bottom, top } of posts.values())
@@ -57,16 +57,16 @@ export function fenceBuilder(box: Box, elevation: Field): FenceBuilder {
 function fencedField(box: Box, floor: number, elevation: Field, centre: Cell, half: number, track: Cell[]): boolean {
   const { x, z } = centre;
   const corners: [number, number][] = [];
-  for (let i = -half; i < half; i += 2) corners.push([i, -half]);
-  for (let i = -half; i < half; i += 2) corners.push([half, i]);
-  for (let i = half; i > -half; i -= 2) corners.push([i, half]);
-  for (let i = half; i > -half; i -= 2) corners.push([-half, i]);
+  for (let i = -half; i < half; i += 4) corners.push([i, -half]);
+  for (let i = -half; i < half; i += 4) corners.push([half, i]);
+  for (let i = half; i > -half; i -= 4) corners.push([i, half]);
+  for (let i = half; i > -half; i -= 4) corners.push([-half, i]);
   const distances = corners.map(([a, b], i) => {
     const [c, d] = corners[(i + 1) % corners.length];
     const gx = x + (a + c) / 2,
       gz = z + (b + d) / 2;
-    const outside = elevation(gx + Math.sign(d - b), gz - Math.sign(c - a));
-    if (outside <= 0 || Math.abs(outside - floor) > 0.5) return Infinity;
+    const outside = elevation(gx + Math.sign(d - b) * plot, gz - Math.sign(c - a) * plot);
+    if (outside <= 0 || Math.abs(outside - floor) > 1) return Infinity;
     return Math.min(...track.map(p => Math.hypot(p.x - gx, p.z - gz)));
   });
   const gate = distances.indexOf(Math.min(...distances));
@@ -83,9 +83,9 @@ function fencedField(box: Box, floor: number, elevation: Field, centre: Cell, ha
 // Each kind of stock grazes from its own seeded stream.
 export type Stock = { draw: (box: Box) => void; count: number; minimum?: number; radius: number; stream: number };
 export const livestock = {
-  horses: (count: number): Stock => ({ draw: horse, count, radius: 0.9, stream: 0x7f4a7c15 }),
-  cattle: (count: number): Stock => ({ draw: cow, count, radius: 0.8, stream: 0x2545f491 }),
-  sheep: (count: number): Stock => ({ draw: sheep, count, minimum: 4, radius: 0.5, stream: 0x1b873593 }),
+  horses: (count: number): Stock => ({ draw: horse, count, radius: 1.8, stream: 0x7f4a7c15 }),
+  cattle: (count: number): Stock => ({ draw: cow, count, radius: 1.6, stream: 0x2545f491 }),
+  sheep: (count: number): Stock => ({ draw: sheep, count, minimum: 4, radius: 1, stream: 0x1b873593 }),
 };
 
 // Fence a field and graze its stock in it, only where enough animals
@@ -102,7 +102,7 @@ function stockedField(
   seed: number,
 ): boolean {
   function inside(x: number, z: number) {
-    return Math.abs(x - centre.x) < half - 0.1 && Math.abs(z - centre.z) < half - 0.1;
+    return Math.abs(x - centre.x) < half - 0.2 && Math.abs(z - centre.z) < half - 0.2;
   }
   function graze(target: Box) {
     const herd = villageYard(target, () => floor, inside);
@@ -110,8 +110,9 @@ function stockedField(
     const heading = herdHeadings(random);
     let placed = 0;
     for (let i = 0; i < stock.count; i++) {
-      const dx = (i - (stock.count - 1) / 2) * Math.min(1.5, (2 * half) / stock.count);
-      if (herd.graze(stock.draw, centre.x + dx, centre.z + (i % 2), stock.radius, heading(), { random })) placed++;
+      const dx = (i - (stock.count - 1) / 2) * Math.min(3, (2 * half) / stock.count);
+      if (herd.graze(stock.draw, centre.x + dx, centre.z + (i % 2) * plot, stock.radius, heading(), { random }))
+        placed++;
     }
     return placed;
   }
@@ -156,8 +157,8 @@ export function farmland(
   function field(search: Search, half: number, target: Cell, stock: Stock) {
     const rejected: Cell[] = [];
     for (let attempt = 0; attempt < 4; attempt++) {
-      const site = findSite(search.left, search.right, search.back, search.front, 1, (x, z) => {
-        if (rejected.some(r => Math.hypot(x - r.x, z - r.z) < 2)) return Infinity;
+      const site = findSite(search.left, search.right, search.back, search.front, 2, (x, z) => {
+        if (rejected.some(r => Math.hypot(x - r.x, z - r.z) < 4)) return Infinity;
         const range = footprintRange(
           elevation,
           x,
@@ -186,7 +187,7 @@ export function farmland(
       // Follow the centre cell on gentle slopes. Where the field spans
       // two layers, meet halfway so no cell moves more than one layer.
       const { low, high } = footprintRange(elevation, site.x, site.z, [-half, half], [-half, half])!;
-      const floor = high - low > 0.5 ? low + 0.5 : elevation(site.x, site.z);
+      const floor = high - low > 1 ? low + 1 : elevation(site.x, site.z);
       if (stockedField(box, floor, elevation, site, half, track, stock, seed ^ stock.stream)) {
         fields.push({ ...site, half, floor });
         return { ...site, half };

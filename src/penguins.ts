@@ -4,11 +4,11 @@ import { assetColours } from "./palette";
 import type { Box } from "./voxels";
 
 // An emperor penguin standing upright, facing `heading` from +x, on
-// sixteenth-voxel cells. It is drawn about half as tall again as life, at
+// quarter-voxel cells. It is drawn about half as tall again as life, at
 // 1.75 metres, so the black back, white front and golden ear patches read
 // from the wallpaper camera.
 export function addPenguin(box: Box, x: number, y: number, z: number, heading = 0): void {
-  const size = 1 / 16;
+  const size = 1 / 8;
   const cos = Math.cos(heading),
     sin = Math.sin(heading);
   function cell(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, color: number) {
@@ -65,15 +65,15 @@ export function penguinColony(
   const heading = facing + (random() - 0.5) * 1.2;
   for (let i = 0; i < count; i++) {
     const centre = placed[0];
-    const reach = 2.5;
+    const reach = 5;
     const site = weightedSite(
       centre ? centre.x - reach : area.left,
       centre ? centre.x + reach : area.right,
       centre ? centre.z - reach : area.back,
       centre ? centre.z + reach : area.front,
-      0.25,
+      0.5,
       (x, z) => {
-        if (placed.some(p => Math.hypot(x - p.x, z - p.z) < 0.7)) return 0;
+        if (placed.some(p => Math.hypot(x - p.x, z - p.z) < 1.4)) return 0;
         return habitat(x, z);
       },
       random,

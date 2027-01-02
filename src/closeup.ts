@@ -31,7 +31,7 @@ export function composeCloseup(
   const nearby = new THREE.Sphere(focus, reach * 1.05);
   for (let at = 0; at < blocks.length; at += blockStride) {
     const bounds = blockBounds(blocks, at, new THREE.Box3());
-    if (bounds.max.y > focus.y + 1.25 && bounds.intersectsSphere(nearby)) obstacles.push(bounds);
+    if (bounds.max.y > focus.y + 2.5 && bounds.intersectsSphere(nearby)) obstacles.push(bounds);
   }
 
   const camera = new THREE.PerspectiveCamera();
@@ -41,7 +41,7 @@ export function composeCloseup(
     for (let i = 0; i < 8; i++) {
       corner.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z);
       corner.applyMatrix4(camera.matrixWorldInverse);
-      const depth = Math.max(0.1, -corner.z);
+      const depth = Math.max(0.2, -corner.z);
       seen.left = Math.min(seen.left, corner.x / depth);
       seen.right = Math.max(seen.right, corner.x / depth);
       seen.bottom = Math.min(seen.bottom, corner.y / depth);

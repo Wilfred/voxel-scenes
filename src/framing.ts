@@ -18,7 +18,7 @@ export function vistaReach(modelHeight: number): number {
 // facade, an azimuth from +z. In a mirrored landscape it stands to the
 // other side.
 export function openingOffset(facade: number, rise: number, mirrored = false): THREE.Vector3 {
-  return new THREE.Vector3(mirrored ? -32 : 32, rise, 80).applyAxisAngle(new THREE.Vector3(0, 1, 0), facade);
+  return new THREE.Vector3(mirrored ? -64 : 64, rise, 160).applyAxisAngle(new THREE.Vector3(0, 1, 0), facade);
 }
 
 // How far across the frame a vista aims beside its focus, to set the focus on
@@ -69,8 +69,8 @@ export function framingPoints(
 ): THREE.Vector3[] {
   const tiles = new Map<string, THREE.Box3>();
   const bounds = new THREE.Box3();
-  const tileSize = 5;
-  const framingFloor = vista ? -1.5 : -Infinity;
+  const tileSize = 10;
+  const framingFloor = vista ? -3 : -Infinity;
   for (let at = 0; at < blocks.length; at += blockStride) {
     const x = blocks[at];
     const y = blocks[at + 1];

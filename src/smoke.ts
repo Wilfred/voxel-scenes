@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { palette } from "./palette";
-import { quarterVoxel } from "./scale";
+import { halfVoxel } from "./scale";
 
 type Smoke = {
   plume: THREE.Group;
@@ -8,12 +8,12 @@ type Smoke = {
   update: (seconds: number) => void;
 };
 
-// A small plume of quarter-voxel puffs over each chimney, drifting slowly downwind
+// A small plume of half-voxel puffs over each chimney, drifting slowly downwind
 // toward +x. One house in four has a fire lit, starting with the main ones,
 // so smoke draws the eye to the heart of a scene.
 export function createSmoke(): Smoke {
   const plume = new THREE.Group();
-  const geometry = new THREE.BoxGeometry(quarterVoxel, quarterVoxel, quarterVoxel);
+  const geometry = new THREE.BoxGeometry(halfVoxel, halfVoxel, halfVoxel);
   const puffsPerPlume = 4;
   let puffs: { mesh: THREE.Mesh<THREE.BoxGeometry, THREE.MeshLambertMaterial>; phase: number }[] = [];
   function place(chimneys: readonly THREE.Vector3[]) {
@@ -40,7 +40,7 @@ export function createSmoke(): Smoke {
     for (const { mesh, phase } of puffs) {
       const age = (seconds / 7 + phase) % 1;
       mesh.position
-        .set(1.2 * age * age, 2.2 * age, 0.16 * Math.sin(age * 5))
+        .set(2.4 * age * age, 4.4 * age, 0.32 * Math.sin(age * 5))
         .add(mesh.userData.chimney as THREE.Vector3);
       mesh.scale.setScalar(0.7 + 0.8 * age);
       mesh.material.opacity = 0.85 * Math.min(age * 12, 1) * (1 - age * age);

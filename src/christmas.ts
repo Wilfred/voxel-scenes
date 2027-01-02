@@ -1,21 +1,21 @@
 import { assetColours, palette } from "./palette";
-import { quarterVoxel } from "./scale";
+import { halfVoxel } from "./scale";
 import { lattice, type Box } from "./voxels";
 
 const { red, gold } = assetColours.mark;
 const lights = assetColours.lights.string;
 
-// A decorated fir: a narrow cone of tiers, each an eighth of a voxel narrower on
+// A decorated fir: a narrow cone of tiers, each a quarter of a voxel narrower on
 // every side than the one below, with snow on each tier's ledge, a string of
 // lights round every tier and a gold star on top. The cone is nearly twice
 // as tall as it is wide, like a cut Nordmann fir. Lights and the star go to
 // `glow`, drawn unlit so they shine at dusk. About six metres tall.
 export function christmasTree(box: Box, glow: Box): void {
-  const v = quarterVoxel;
+  const v = halfVoxel;
   box(0, v / 2, 0, v, v, v, palette.wood);
   let base = v;
   function layer(y: number, width: number, height: number, colour: number) {
-    // Round the corners of wide tiers by a quarter voxel.
+    // Round the corners of wide tiers by a half voxel.
     if (width < 5) return box(0, y, 0, width * v, height, width * v, colour);
     box(0, y, 0, width * v, height, (width - 2) * v, colour);
     for (const side of [-1, 1]) box(0, y, (side * (width - 1) * v) / 2, (width - 2) * v, height, v, colour);
@@ -47,8 +47,8 @@ export function christmasTree(box: Box, glow: Box): void {
   glow(0, star, 0, 3 * (v / 2), v / 2, v / 2, gold);
   glow(0, star, 0, v / 2, v / 2, 3 * (v / 2), gold);
   // Presents wrapped in red and gold on the snow in front of the tree, on
-  // sixteenth-voxel cells. A ribbon runs over each one from front to back.
-  const cell = lattice(box, 1 / 16);
+  // eighth-voxel cells. A ribbon runs over each one from front to back.
+  const cell = lattice(box, 1 / 8);
   for (const [x, z, size, wrap, ribbon] of [
     [-7, 15, 6, red, gold],
     [2, 17, 4, gold, red],
@@ -62,9 +62,9 @@ export function christmasTree(box: Box, glow: Box): void {
 }
 
 // A snowman of three stacked blocks in a scarf and hat, facing +x, about
-// two metres tall on sixteenth-voxel cells so its face reads from afar.
+// two metres tall on eighth-voxel cells so its face reads from afar.
 export function snowman(box: Box): void {
-  const cell = lattice(box, 1 / 16);
+  const cell = lattice(box, 1 / 8);
   const { white: snow } = palette;
   const { dark: coal, orange: carrot } = assetColours.mark;
   cell(-4, 0, -4, 4, 6, 4, snow);

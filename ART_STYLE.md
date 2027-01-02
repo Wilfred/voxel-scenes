@@ -56,9 +56,9 @@ the sky distinct values so their broad shapes read clearly across the wallpaper.
   feature that the main palette cannot express.
 - Draw blocks in flat colour by default. The Textures option marks grass, sand,
   stone, paths, and the walls and roofs of buildings. Give each material one
-  texture, a square of 16 texels to the voxel that repeats on every block, as in
-  Minecraft. Vary only the brightness of the block's own colour, so the texture
-  shows up close and fades to that colour in the distance. Draw roof tiles and
+  texture, a square of 16 by 16 texels that covers two voxels and repeats, in the
+  manner of Minecraft. Vary only the brightness of the block's own colour, so the
+  texture shows up close and fades to that colour in the distance. Draw roof tiles and
   slates one by one, with dark joints. Keep sand and plaster the quietest. Leave
   snow, trees, soil and small props plain.
 - Use one grass hue across the scenes. Step its value with height, cooler and
@@ -100,7 +100,7 @@ suggest them. Santa in his sleigh is the only exception.
 
 Put no more than one house or hut on a small island. Spread neighbours over
 islets of their own, in view of the camera, and keep hamlets for the mainland
-and for islands of 1100 square voxels or more.
+and for islands of 4375 square voxels or more.
 
 Light a fire only in a scene's main houses, about one in four, so smoke marks
 the focal point. Leave beaches and sandy banks bare: people walk straight
@@ -138,26 +138,25 @@ Use the same sun direction for lit faces, cast shadows and water highlights.
 Sunrise can pick out a cool ridge against a
 peach horizon. Late light should catch the opposite faces.
 
-At particular times of year, let the season influence the whole landscape.
-The orchard already blossoms in spring.
-The Christmas hamlet lies deep in snow: half a voxel of it over the fields,
-on every roof and on each tier of the firs. Its houses face a round green
-beside frozen water. The decorated tree on the green can rise above the
-roofs. Only its lights and star shine unlit, so they glow at dusk. A snowman rewards a closer look.
-Further cues are still to come: around Halloween, low light
-might throw long tree shadows across a clearing, and a pumpkin lantern might
-stand by a cottage door. Keep them small enough to belong in the scene at its
-natural scale.
+At particular times of year, let the season influence the whole landscape. The
+orchard already blossoms in spring. The Christmas hamlet lies deep in snow: a
+voxel of it over the fields, on every roof and on each tier of the firs. Its
+houses face a round green beside frozen water. The decorated tree on the green
+can rise above the roofs. Only its lights and star shine unlit, so they glow at
+dusk. A snowman rewards a closer look. Further cues are still to come: around
+Halloween, low light might throw long tree shadows across a clearing, and a
+pumpkin lantern might stand by a cottage door. Keep them small enough to belong
+in the scene at its natural scale.
 
 ## Model proportions
 
-Give every size in voxels. A voxel is one block of land, two metres across.
-Buildings and trees are built from blocks of 0.25 voxels, half a metre.
-Keep buildings, trees, boats and props at the same physical scale. Cottage
-walls fit within 3.5 × 2.5 voxels (7 × 5 metres). Use a doorway 0.5 voxels
-wide and 1 voxel tall as a one-by-two-metre reference. Compare models side by side on
-the same ground line and at the same zoom. Check a cart against the gate,
-a boat against the pier and the height of a tree against the roof.
+Give every size in voxels. A voxel is one cube of land, a metre across.
+Buildings and trees are built from blocks of 0.5 voxels, half a metre. Keep
+buildings, trees, boats and props at the same physical scale. Cottage walls fit
+within 7 × 5 voxels. Use a doorway 1 voxel wide and 2 voxels tall as a
+reference. Compare models side by side on the same ground line and at the same
+zoom. Check a cart against the gate, a boat against the pier and the height of a
+tree against the roof.
 
 Animals can be larger than life so their identifying shapes read from
 the wallpaper camera, such as a sheep's dark face or a duck's head and bill.
@@ -188,10 +187,10 @@ carries a timber tread. Rest porch beams on posts and gallery posts on
 the deck. Make deep thatch a single thick course at the eaves so snow
 settles only on top.
 
-Cut openings into the wall. Set glass back 0.125 voxels so the jambs cast
-shadows. For a broad window, let the wall form the jambs and project the
-sill 0.125 voxels to catch the light. One pane or a pair with a single
-mullion usually reads clearly across the valley.
+Cut openings into the wall. Set glass back 0.25 voxels so the jambs cast
+shadows. For a broad window, let the wall form the jambs and project the sill
+0.25 voxels to catch the light. One pane or a pair with a single mullion usually
+reads clearly across the valley.
 
 Keep a cottage door visible from the wallpaper camera and connect it to its
 approach. Give the entrance depth with a recessed door and low stone sill.
@@ -199,18 +198,18 @@ Let open-sided working buildings reveal the space where their work happens.
 
 ## Woodland and terrain
 
-Give woodland trees a trunk 0.25 voxels across, with one to one and a half
-metres of it visible below simple, full crowns, except where a long bare trunk
-identifies the tree, as in a Scots pine. Centre every tier on the
-trunk with an odd width, so the crown is symmetric. Facet woodland crowns:
-keep their tiers square and step them in 0.25 voxels each side above and below
-the widest, so each reads as a cut gem. Most adult crowns are three to four and a half
-metres across and six to seven metres tall. Taper conifers to a leader
-0.25 voxels across so they read apart from broadleaves in silhouette. Model saplings and
-adults separately, at about half the adult height. Compare species at both
-ages. A tall, narrow spruce should stand apart from a low, broad fir even
-in the same green. If two species still look alike at a distance, consider
-keeping just the stronger silhouette.
+Give woodland trees a trunk 0.5 voxels across, with one to one and a half metres
+of it visible below simple, full crowns, except where a long bare trunk
+identifies the tree, as in a Scots pine. Centre every tier on the trunk with an
+odd width, so the crown is symmetric. Facet woodland crowns: keep their tiers
+square and step them in 0.5 voxels each side above and below the widest, so each
+reads as a cut gem. Most adult crowns are three to four and a half metres across
+and six to seven metres tall. Taper conifers to a leader 0.5 voxels across so
+they read apart from broadleaves in silhouette. Model saplings and adults
+separately, at about half the adult height. Compare species at both ages. A
+tall, narrow spruce should stand apart from a low, broad fir even in the same
+green. If two species still look alike at a distance, consider keeping just the
+stronger silhouette.
 
 Grow trees in stands with irregular gaps and room for their crowns,
 separated by open meadows. Let hazel fill gaps in the woods, bramble
@@ -236,35 +235,34 @@ white above the water, with bare ice only where the sea washes them, and rock
 shows on a few of the steepest crags. A dark crag may stand at the back of the
 islet, with snow on its ledges. Weather the ice with the land, so its front
 slumps between standing columns. Shape bergs as worn mounds, tilted wedges,
-paired peaks, arches and split towers rather than flat-topped blocks, and build
-all floating ice and the glacier's front from blocks half the width of the
-land's. Keep bright accents few: a red or yellow hut, orange tents, or only
-penguins. On most days a red ship or a tan-sailed yacht lies off the islet. No
-berg stands in front of the boat. Keep penguins at the other end of the islet
-from any hut or tents, at least 9 voxels from the middle of each. On some days
-a few orcas surface in the lead.
+paired peaks, arches and split towers rather than flat-topped blocks. Keep
+bright accents few: a red or yellow hut, orange tents, or only penguins. On
+most days a red ship or a tan-sailed yacht lies off the islet. No berg stands
+in front of the boat. Keep penguins at the other end of the islet from any hut
+or tents, at least 18 voxels from the middle of each. On some days a few orcas
+surface in the lead.
 
 ## When to subdivide a voxel
 
-Terrain, paths and stair rises follow their terrain lattice. Buildings, trees
-and built structures share blocks of 0.25 voxels, so a crown and a wall beside it show blocks of the same
-size. Decks, piles, rails and walls use multiples of that size across scenes.
-Adapt a structure’s span and width to its job while keeping the same thickness
-for comparable members.
+Every scene uses the same sizes. Build land from cubes of 1 voxel, including
+snow, ice, sand and the sea bed, and raise it in steps of 1 voxel. Cubes look
+better than slabs. Paths and stairs follow the same lattice. Buildings, trees
+and built structures share blocks of 0.5 voxels, so a crown and a wall beside it
+show blocks of the same size. Decks, piles, rails and walls use multiples of
+that size across scenes. Adapt a structure’s span and width to its job while
+keeping the same thickness for comparable members.
 
-Start with blocks of 0.25 voxels. Use 0.125 voxels for small functional parts such
-as a signboard, sill or window reveal. Keep the waypost plain and the
-rowing boat flat underneath. A step up at the bow makes it look blunt
-at this scale.
+Start with blocks of 0.5 voxels. Use 0.25 voxels for small functional parts such
+as a signboard, sill or window reveal. Keep the waypost plain and the rowing
+boat flat underneath. A step up at the bow makes it look blunt at this scale.
 
-Build vehicles, from handcarts to ships, from blocks of 0.125 voxels or larger.
-Animals and small props can use a grid of 0.0625 voxels.
-Keep most shapes broad even on that grid. Use detail that fine sparingly.
-Reserve it for features that identify the subject, such as a swan's bill
-or the slim, connected forks of an antler. A straight neck and a
-single raised tail block describe the swan. Give a flying gull one flat
-span and a dark tip on each side.
+Build vehicles, from handcarts to ships, from blocks of 0.25 voxels or larger.
+Animals and small props can use a grid of 0.125 voxels. Keep most shapes broad
+even on that grid. Use detail that fine sparingly. Reserve it for features that
+identify the subject, such as a swan's bill or the slim, connected forks of an
+antler. A straight neck and a single raised tail block describe the swan. Give a
+flying gull one flat span and a dark tip on each side.
 
-Keep a single detail grid within each model. Nothing solid is finer than
-0.0625 voxels. Water, foam and smoke can depart from the solid grid for
-surface and air effects.
+Keep a single detail grid within each model. Nothing solid is finer than 0.125
+voxels. Water, foam and smoke can depart from the solid grid for surface and air
+effects.

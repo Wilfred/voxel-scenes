@@ -3,6 +3,7 @@ import { cameraSide } from "./framing";
 import { weightedSite, type Field, type Search } from "./sites";
 import type { Box } from "./voxels";
 import { waterfowl } from "./waterbirds";
+import { toPlot } from "./cells";
 
 // Choose where a group of animals gathers: a site in `area` weighted by its
 // `habitat` score, by how squarely it lies on the opening camera's side of
@@ -18,11 +19,11 @@ export function gatheringSite(
 ): Cell | undefined {
   const side = cameraSide(facade, focus, 0.3);
   return weightedSite(
-    Math.round(area.left),
-    Math.round(area.right),
-    Math.round(area.back),
-    Math.round(area.front),
-    1,
+    toPlot(area.left),
+    toPlot(area.right),
+    toPlot(area.back),
+    toPlot(area.front),
+    2,
     (x, z) => {
       const score = habitat(x, z);
       if (score <= 0) return 0;
@@ -59,7 +60,7 @@ export function ducksOnWater(
   const placed: Cell[] = [];
   for (let i = 0; i < groups; i++) {
     function open(x: number, z: number) {
-      return depth(x, z) >= 0.5 && placed.every(p => Math.hypot(x - p.x, z - p.z) > 8) ? 1 : 0;
+      return depth(x, z) >= 1 && placed.every(p => Math.hypot(x - p.x, z - p.z) > 16) ? 1 : 0;
     }
     const site = gatheringSite(area, focus, facade, reach, open, random);
     if (!site) return;

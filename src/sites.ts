@@ -1,4 +1,5 @@
 import type { Cell } from "./cells";
+import { plot, toPlot } from "./cells";
 
 export type Field = (x: number, z: number) => number;
 export type Search = { left: number; right: number; back: number; front: number };
@@ -78,8 +79,8 @@ export function footprintRange(
 ): { low: number; high: number } | undefined {
   let low = Infinity,
     high = -Infinity;
-  for (let dz = back; dz <= front; dz++)
-    for (let dx = left; dx <= right; dx++) {
+  for (let dz = back; dz <= front; dz += plot)
+    for (let dx = left; dx <= right; dx += plot) {
       const h = elevation(x + dx, z + dz);
       if (reject?.(x + dx, z + dz, h)) return;
       low = Math.min(low, h);
@@ -91,7 +92,7 @@ export function footprintRange(
 // Whether the ground is level across the cells round a site, where an
 // animal can stand.
 export function levelGround(elevation: Field, x: number, z: number): boolean {
-  const range = footprintRange(elevation, x, z, [-1, 1], [-1, 1]);
+  const range = footprintRange(elevation, x, z, [-2, 2], [-2, 2]);
   return !!range && range.high === range.low;
 }
 
@@ -100,8 +101,8 @@ export function levelGround(elevation: Field, x: number, z: number): boolean {
 // The house faces `forward`, along +z unless a scene turns it.
 export function terraceCost(elevation: Field, x: number, z: number, frontRow: number, [fx, fz] = [0, 1]): number {
   const { low, high } = fx
-    ? footprintRange(elevation, x, z, [-1, 1], [-2, 2])!
-    : footprintRange(elevation, x, z, [-2, 2], [-1, 1])!;
+    ? footprintRange(elevation, x, z, [-2, 2], [-4, 4])!
+    : footprintRange(elevation, x, z, [-4, 4], [-2, 2])!;
   return (high - low) * 8 + (high - elevation(x + fx * frontRow, z + fz * frontRow)) * 5;
 }
 
@@ -113,15 +114,15 @@ export function riverBanks(
   wet: (x: number, z: number) => boolean,
   limit = Infinity,
 ): { west: number; east: number } {
-  let west = Math.round(centre),
+  let west = toPlot(centre),
     east = west;
-  while (wet(west, z) && west > -limit) west--;
-  while (wet(east, z) && east < limit) east++;
+  while (wet(west, z) && west > -limit) west -= plot;
+  while (wet(east, z) && east < limit) east += plot;
   return { west, east };
 }
 
 // How far the ground climbs or drops over two cells beyond each bank, for
 // ranking bridge sites by how easily both landings are reached.
 export function bankApproach(elevation: Field, west: number, east: number, z: number): number {
-  return Math.abs(elevation(west - 2, z) - elevation(west, z)) + Math.abs(elevation(east + 2, z) - elevation(east, z));
+  return Math.abs(elevation(west - 4, z) - elevation(west, z)) + Math.abs(elevation(east + 4, z) - elevation(east, z));
 }

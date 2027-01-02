@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { cellKey } from "./cells";
+import { cellKey, plot, toPlot } from "./cells";
 import type { Field } from "./sites";
 import { blockBounds, blockStride } from "./surface";
 import type { VoxelMesh } from "./voxels";
@@ -29,7 +29,7 @@ export function clearView(
   pitch: number,
   reach: number,
 ): THREE.Vector3 {
-  const from = focus.clone().add(new THREE.Vector3(0, 3.75, 0));
+  const from = focus.clone().add(new THREE.Vector3(0, 7.5, 0));
   const camera = new THREE.Vector3();
   for (let rise = pitch; rise <= 60; rise += 4) {
     for (const turn of [0, 20, -20, 40, -40]) {
@@ -39,7 +39,7 @@ export function clearView(
         azimuth + THREE.MathUtils.degToRad(turn),
       );
       camera.copy(focus).addScaledVector(direction, reach);
-      if (clearSight(mesh, from, camera, 7.5)) return direction;
+      if (clearSight(mesh, from, camera, 15)) return direction;
     }
   }
   return new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(30), azimuth);
@@ -56,19 +56,15 @@ type Sightlines = {
 // woodland below the lines to them.
 export function sightlines(ground: Field, eye: THREE.Vector3): Sightlines {
   // Higher than any land or tree could reach above its surroundings.
-  const clearance = 30;
+  const clearance = 60;
   const limits = new Map<string, number>();
   // Follow the line from a point toward the camera, over each cell beyond the
   // point's own, until it is clear of the land.
   function follow(x: number, y: number, z: number, visit: (x: number, z: number, height: number) => void) {
     const far = Math.hypot(eye.x - x, eye.z - z);
     const slope = (eye.y - y) / far;
-    for (let along = 1; along < far && along * slope < clearance; along += 0.5)
-      visit(
-        Math.round(x + ((eye.x - x) * along) / far),
-        Math.round(z + ((eye.z - z) * along) / far),
-        y + along * slope,
-      );
+    for (let along = 2; along < far && along * slope < clearance; along += 1)
+      visit(toPlot(x + ((eye.x - x) * along) / far), toPlot(z + ((eye.z - z) * along) / far), y + along * slope);
   }
   return {
     // How far the land between a point and the camera rises above the line.
@@ -80,8 +76,8 @@ export function sightlines(ground: Field, eye: THREE.Vector3): Sightlines {
     // Keep trees below the line to a point, wherever their crowns reach it.
     keepOpen(x: number, y: number, z: number) {
       follow(x, y, z, (px, pz, height) => {
-        for (let dz = -1; dz <= 1; dz++)
-          for (let dx = -1; dx <= 1; dx++) {
+        for (let dz = -plot; dz <= plot; dz += plot)
+          for (let dx = -plot; dx <= plot; dx += plot) {
             const key = cellKey(px + dx, pz + dz);
             limits.set(key, Math.min(limits.get(key) ?? Infinity, height));
           }

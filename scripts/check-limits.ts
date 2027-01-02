@@ -10,10 +10,10 @@ const { blockStride } = (await load("/src/surface.ts")) as typeof import("../src
 
 // The smallest size of a solid block, in voxels. Every block measures a whole
 // number of these along each axis. Water may depart from the solid grid.
-const smallestBlock = 0.0625;
+const smallestBlock = 0.125;
 // Vehicles have a coarser limit of their own. This covers the sleigh and its
 // harness, but not the reindeer or Santa.
-const smallestVehicleBlock = 0.125;
+const smallestVehicleBlock = 0.25;
 
 const { vehicles } = (await load("/src/vehicles.ts")) as typeof import("../src/vehicles.ts");
 const { voxelBatch } = (await load("/src/voxels.ts")) as typeof import("../src/voxels.ts");

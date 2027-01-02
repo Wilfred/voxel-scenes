@@ -43,7 +43,7 @@ const vistaHorizon = 0.65;
 // tall sky: at a fraction of the vista's distance, looking down a few
 // degrees, fitting the land within a radius of the focus, in voxels,
 // and setting the focus at a height in the frame, in clip space.
-const closeup = { distance: 0.25, pitch: 12, radius: 5.625, focusY: -0.5 };
+const closeup = { distance: 0.25, pitch: 12, radius: 11.25, focusY: -0.5 };
 
 // A generated landscape as the page shows it.
 type Landscape = {
@@ -181,7 +181,7 @@ if (!context) {
     frame = 0;
     const elapsed = Math.max(0, now - started) / 1000;
     const coastal = landscape?.scene.coastal ?? false;
-    surface.drift.value = coastal ? elapsed * 0.16 : 0;
+    surface.drift.value = coastal ? elapsed * 0.32 : 0;
     if (smoke.plume.visible) smoke.update(elapsed);
     const turning = landscape?.generated.turning ?? [];
     for (const { part, axis, perMinute } of turning)
@@ -390,7 +390,7 @@ if (!context) {
   // How far the vista camera stands from its target.
   function distance() {
     const scale = framing.value === "close" ? closeup.distance : 1;
-    return scale * vistaReach(landscape?.framing.modelHeight ?? 32.5);
+    return scale * vistaReach(landscape?.framing.modelHeight ?? 65);
   }
   function applyLighting() {
     const { key, label } = daylight[lightSlider.valueAsNumber];
@@ -408,16 +408,16 @@ if (!context) {
     // Keep the focus crisp and let the haze close in on the far terrain.
     // A close-up hazes over the same stretch of land as the vista.
     const reach = distance();
-    const vista = vistaReach(landscape?.framing.modelHeight ?? 32.5);
+    const vista = vistaReach(landscape?.framing.modelHeight ?? 65);
     scene.fog = model
-      ? new THREE.FogExp2(horizon, preset.haze / 1.25)
+      ? new THREE.FogExp2(horizon, preset.haze / 2.5)
       : new THREE.Fog(haze, reach + (reach < vista ? 0.1 : -0.1) * vista, reach + (vista * 0.003) / preset.haze);
     sun.color.setHex(preset.sunlight);
     sun.intensity = preset.sun;
     skyLight.intensity = preset.ambient;
     skyLight.color.setHex(midday ? skyColours.skyLight : preset.horizon);
     const light = new THREE.Vector3(...preset.position);
-    sun.position.copy(light).multiplyScalar(1.25).add(target);
+    sun.position.copy(light).multiplyScalar(2.5).add(target);
     sun.target.position.copy(target);
     sun.target.updateMatrixWorld();
     surface.sun.value.copy(light).normalize();
@@ -427,11 +427,11 @@ if (!context) {
     renderer.shadowMap.needsUpdate = true;
   }
   // Cover the land the camera sees clearly, at about five shadow texels per
-  // quarter voxel where the GPU allows.
+  // half voxel where the GPU allows.
   function fitShadow(light: THREE.Vector3) {
-    const radius = camera === modelCamera ? 70 : Math.max(0.9 * distance(), 56.25);
+    const radius = camera === modelCamera ? 140 : Math.max(0.9 * distance(), 112.5);
     const size = THREE.MathUtils.clamp(
-      THREE.MathUtils.ceilPowerOfTwo((2 * radius) / 0.05),
+      THREE.MathUtils.ceilPowerOfTwo((2 * radius) / 0.1),
       2048,
       Math.min(4096, renderer.capabilities.maxTextureSize),
     );
@@ -445,7 +445,7 @@ if (!context) {
       right: radius,
       top: radius,
       bottom: -radius,
-      far: light.length() * 1.25 + 2 * radius,
+      far: light.length() * 2.5 + 2 * radius,
     });
     // Look shadows up a little off each surface, as far as their blur reaches,
     // so that lit faces don't shade themselves in stripes.
@@ -496,7 +496,7 @@ if (!context) {
     sea.scale.set(1.25, 1.25, 1);
     if (model) {
       const { bounds } = generated;
-      sea.position.set(bounds.x, 0.002, bounds.z);
+      sea.position.set(bounds.x, 0.004, bounds.z);
       sea.scale.set(bounds.width / width, bounds.depth / height, 1);
     } else if (generated.seaExtent) {
       sea.scale.set(generated.seaExtent / width, generated.seaExtent / height, 1);
@@ -527,7 +527,7 @@ if (!context) {
     // A close-up settles on the building or crossing, even where the vista
     // takes in a whole island.
     const focus = close ? generated.focus : framing.focus;
-    const offset = openingOffset(generated.facade ?? 0, framing.modelRise ?? 60, generated.mirrored);
+    const offset = openingOffset(generated.facade ?? 0, framing.modelRise ?? 120, generated.mirrored);
     const portrait = aspect() < 1 ? framing.portrait : undefined;
     let composed: ReturnType<typeof composeCloseup>;
     orbit.minPolarAngle = 0.3;
@@ -541,8 +541,8 @@ if (!context) {
         bottom: -top,
         right: top * aspect(),
         left: -top * aspect(),
-        near: 0.1,
-        far: 875,
+        near: 0.2,
+        far: 1750,
       });
       offset.multiplyScalar(1.25);
     } else {
@@ -565,7 +565,7 @@ if (!context) {
         target.addScaledVector(right, thirdsShift(azimuth, facade, reach, aspect()));
       }
       vistaCamera.aspect = aspect();
-      vistaCamera.near = 0.5;
+      vistaCamera.near = 1;
       // Reach far enough for the sea to run almost to the skyline.
       vistaCamera.far = reach * 30;
       // Dissolve the sea before the far plane or its own edge cuts it off.

@@ -1,12 +1,12 @@
-import { quarterVoxel } from "./scale";
+import { halfVoxel } from "./scale";
 import { designsFor, type Designs } from "./designs";
 import { assetColours, palette } from "./palette";
-import { cardinal, cellKey, diagonal, type Cell } from "./cells";
+import { cardinal, cellKey, diagonal, type Cell, plot } from "./cells";
 import type { Box } from "./voxels";
 
 export type Species = "pine" | "broadleaf" | "palm" | "tropical" | "shrub";
-// Trees share their quarter-voxel blocks with buildings. Each tier is
-// width, height and depth in quarter voxels, from the trunk up, centred on a trunk
+// Trees share their half-voxel blocks with buildings. Each tier is
+// width, height and depth in half voxels, from the trunk up, centred on a trunk
 // one across. Odd widths keep every crown symmetric about its trunk.
 // A tier one across below the top is bare trunk; a top one across is a leader.
 // Saplings have their own profiles rather than scaled-down adults.
@@ -14,7 +14,7 @@ type Tier = [number, number, number];
 type Profile = Tier[];
 type Builder = (sapling: boolean, upright: boolean) => Part[];
 
-// Woodland trees are faceted: square tiers step in, a quarter voxel each side,
+// Woodland trees are faceted: square tiers step in, a half voxel each side,
 // above and below the widest, so every crown reads as a cut gem.
 // prettier-ignore
 const profiles: Record<"pine" | "broadleaf", [Profile, Profile][]> = {
@@ -43,7 +43,7 @@ const profiles: Record<"pine" | "broadleaf", [Profile, Profile][]> = {
   ],
 };
 
-// A part of a free-form tree, in quarter voxels: the centre offset from the trunk
+// A part of a free-form tree, in half voxels: the centre offset from the trunk
 // and ground, its size, and whether to round its corners like a crown tier.
 type Part = {
   x: number;
@@ -58,7 +58,7 @@ type Part = {
 };
 
 // Palm fronds spring from the crown and droop toward their tips. Each step
-// is a quarter voxel out from the crown; `fall` lists the drop at each step.
+// is a half voxel out from the crown; `fall` lists the drop at each step.
 function frond(parts: Part[], top: [number, number], y: number, dx: number, dz: number, fall: number[]): void {
   fall.forEach((drop, i) => {
     const step = i + 2;
@@ -74,7 +74,7 @@ function frond(parts: Part[], top: [number, number], y: number, dx: number, dz: 
   });
 }
 
-// A trunk a quarter voxel across, stepping sideways at each listed height to lean.
+// A trunk a half voxel across, stepping sideways at each listed height to lean.
 // Bends close together near the ground and further apart above draw a
 // trunk that leans out at its foot and curves back up toward the crown.
 function palmTrunk(parts: Part[], height: number, lean: number[]): [number, number] {
@@ -82,7 +82,7 @@ function palmTrunk(parts: Part[], height: number, lean: number[]): [number, numb
     bottom = 0;
   for (const bend of [...lean, height]) {
     parts.push({ x, y: (bottom + bend) / 2, z: 0, width: 1, height: bend - bottom, depth: 1, part: "trunk" });
-    // Overlap each bend by a quarter voxel so the leaning trunk stays joined.
+    // Overlap each bend by a half voxel so the leaning trunk stays joined.
     bottom = bend - 1;
     if (bend < height) x++;
   }
@@ -99,7 +99,7 @@ function palmCrown(parts: Part[], top: [number, number], y: number, long: number
 }
 
 // Coconuts hang in heavy bunches round the top of the trunk, below the
-// frond bases: a block of nuts half a voxel deep with a smaller cluster
+// frond bases: a block of nuts a voxel deep with a smaller cluster
 // hanging below.
 function coconuts(parts: Part[], top: [number, number], y: number): void {
   parts.push({ x: top[0], y: y - 1, z: top[1], width: 3, height: 2, depth: 3, part: "fruit" });
@@ -128,7 +128,7 @@ function fan(parts: Part[], y: number, dx: number, dz: number, fall: number[]): 
     });
 }
 
-// Banana leaves are long paddles half a voxel wide that arch out and down.
+// Banana leaves are long paddles a voxel wide that arch out and down.
 function bananaLeaves(parts: Part[], y: number, length: number): void {
   for (const [dx, dz] of cardinal) {
     for (let i = 1; i <= length; i++) {
@@ -289,10 +289,10 @@ export function tropicalGrove(
   relief: (x: number, z: number) => number,
 ): (x: number, z: number, h: number, home: number) => { species: Species; design?: number } {
   return (x, z, h, home) => {
-    if (home < 7 && h >= 1) return { species: "tropical", design: banana };
-    const patch = relief(x + 61, z - 13);
-    if (h < 1 || (h < 2.5 && patch < 0.2)) return { species: "palm", design: coconutPalm };
-    if (h < 2.5) return { species: "tropical", design: seaAlmond };
+    if (home < 14 && h >= 2) return { species: "tropical", design: banana };
+    const patch = relief(x + 122, z - 26);
+    if (h < 2 || (h < 5 && patch < 0.2)) return { species: "palm", design: coconutPalm };
+    if (h < 5) return { species: "tropical", design: seaAlmond };
     return patch < -0.2 ? { species: "palm" } : { species: "tropical", design: breadfruit };
   };
 }
@@ -316,8 +316,8 @@ export function coverShare(
   share: number,
 ): (x: number, z: number) => number {
   const samples: number[] = [];
-  for (let z = -radius; z <= radius; z += 3)
-    for (let x = -radius; x <= radius; x += 3) if (land(x, z)) samples.push(cover(x, z));
+  for (let z = -radius; z <= radius; z += 3 * plot)
+    for (let x = -radius; x <= radius; x += 3 * plot) if (land(x, z)) samples.push(cover(x, z));
   samples.sort((a, b) => a - b);
   const threshold = samples[Math.floor(samples.length * (1 - share))] ?? establishedCover;
   return (x: number, z: number) => cover(x, z) - threshold + establishedCover;
@@ -359,7 +359,7 @@ export function seawardLean(x: number, z: number, water: (x: number, z: number) 
   for (let dz = -reach; dz <= reach; dz++)
     for (let dx = -reach; dx <= reach; dx++) {
       const squared = dx * dx + dz * dz;
-      if (!squared || squared > reach * reach || !water(x + dx, z + dz)) continue;
+      if (!squared || squared > reach * reach || !water(x + dx * plot, z + dz * plot)) continue;
       lean.x += dx / squared;
       lean.z += dz / squared;
     }
@@ -405,12 +405,12 @@ export function treePlanter(box: Box, designs: Designs, seed = 0, snow = false):
     laden = false,
     lean?: Cell,
   ) => {
-    // Centre the trunk on a quarter voxel so every tier edge lies on the grid.
-    const gx = Math.floor(x / quarterVoxel);
-    const gy = Math.round(ground / quarterVoxel);
-    const gz = Math.floor(z / quarterVoxel);
-    const cx = (gx + 0.5) * quarterVoxel;
-    const cz = (gz + 0.5) * quarterVoxel;
+    // Centre the trunk on a half voxel so every tier edge lies on the grid.
+    const gx = Math.floor(x / halfVoxel);
+    const gy = Math.round(ground / halfVoxel);
+    const gz = Math.floor(z / halfVoxel);
+    const cx = (gx + 0.5) * halfVoxel;
+    const cz = (gz + 0.5) * halfVoxel;
 
     // A crown growing beside an established adult starts a metre higher.
     const patchX = Math.floor(gx / patchSize);
@@ -476,38 +476,30 @@ export function treePlanter(box: Box, designs: Designs, seed = 0, snow = false):
     else stands.set(key, boxes);
     if (!sapling) adultRoots.add(key);
     for (const part of parts) {
-      const at = [cx + part.x * quarterVoxel, ground + part.y * quarterVoxel, cz + part.z * quarterVoxel] as const;
+      const at = [cx + part.x * halfVoxel, ground + part.y * halfVoxel, cz + part.z * halfVoxel] as const;
       if (part.round) tier(box, ...at, part);
       else if (snow && laden && part.part !== "trunk" && part.height >= 2) {
-        // Snow clings to all but the lowest quarter voxel of a deep tier.
+        // Snow clings to all but the lowest half voxel of a deep tier.
         const { width, height, depth } = part;
         box(
           at[0],
-          at[1] - ((height - 1) / 2) * quarterVoxel,
+          at[1] - ((height - 1) / 2) * halfVoxel,
           at[2],
-          width * quarterVoxel,
-          quarterVoxel,
-          depth * quarterVoxel,
+          width * halfVoxel,
+          halfVoxel,
+          depth * halfVoxel,
           part.color,
         );
-        box(
-          at[0],
-          at[1] + 1 / 8,
-          at[2],
-          width * quarterVoxel,
-          (height - 1) * quarterVoxel,
-          depth * quarterVoxel,
-          palette.white,
-        );
-      } else box(...at, part.width * quarterVoxel, part.height * quarterVoxel, part.depth * quarterVoxel, part.color);
-      // Snow settles an eighth of a voxel deep over the whole top of each tier, out
+        box(at[0], at[1] + 1 / 4, at[2], width * halfVoxel, (height - 1) * halfVoxel, depth * halfVoxel, palette.white);
+      } else box(...at, part.width * halfVoxel, part.height * halfVoxel, part.depth * halfVoxel, part.color);
+      // Snow settles a quarter of a voxel deep over the whole top of each tier, out
       // to the branch tips, and caps the leader, so the crown's top is white.
       if (snow && part.part !== "trunk") {
         const { width, depth } = part;
         const cap = { ...part, height: 0.5, color: palette.white };
-        const capAt = [at[0], at[1] + (part.height / 2 + 0.25) * quarterVoxel, at[2]] as const;
+        const capAt = [at[0], at[1] + (part.height / 2 + 0.25) * halfVoxel, at[2]] as const;
         if (part.round) tier(box, ...capAt, cap);
-        else box(...capAt, width * quarterVoxel, cap.height * quarterVoxel, depth * quarterVoxel, cap.color);
+        else box(...capAt, width * halfVoxel, cap.height * halfVoxel, depth * halfVoxel, cap.color);
       }
     }
   };
@@ -564,7 +556,7 @@ function stack(model: Profile, crowded: boolean, round = true): Part[] {
   });
 }
 
-// Round the corners of wide tiers in whole quarter voxels: one step from
+// Round the corners of wide tiers in whole half voxels: one step from
 // five across, two from nine. Rows never overlap.
 function tier(
   box: Box,
@@ -576,25 +568,17 @@ function tier(
   const { width, height, depth, color } = part;
   const steps = Math.min(width, depth) >= 9 ? 2 : Math.min(width, depth) >= 5 ? 1 : 0;
   const core = depth - 2 * steps;
-  box(x, y, z, width * quarterVoxel, height * quarterVoxel, core * quarterVoxel, color);
+  box(x, y, z, width * halfVoxel, height * halfVoxel, core * halfVoxel, color);
   for (let step = 1; step <= steps; step++) {
     for (const side of [-1, 1]) {
       const offset = (core / 2 + step - 0.5) * side;
-      box(
-        x,
-        y,
-        z + offset * quarterVoxel,
-        (width - 2 * step) * quarterVoxel,
-        height * quarterVoxel,
-        quarterVoxel,
-        color,
-      );
+      box(x, y, z + offset * halfVoxel, (width - 2 * step) * halfVoxel, height * halfVoxel, halfVoxel, color);
     }
   }
 }
 
 export function treeStudy(box: Box, species: Species, index: number): void {
   const plant = treePlanter(box, designsFor(0));
-  plant(-0.75, 0, 0, species, false, index);
-  plant(species === "palm" ? 2.75 : 1.5, 0, 0, species, true, index);
+  plant(-1.5, 0, 0, species, false, index);
+  plant(species === "palm" ? 5.5 : 3, 0, 0, species, true, index);
 }

@@ -1,15 +1,15 @@
 import { palette } from "./palette";
-import { pitchedRoof, quarterBlocks, range, swapped } from "./building";
+import { pitchedRoof, halfBlocks, range, swapped } from "./building";
 import type { Field } from "./sites";
-import { cardinal, cellKey, type Cell } from "./cells";
+import { cardinal, cellKey, type Cell, plot } from "./cells";
 import { facing, type Box } from "./voxels";
 
 export const buildingNames = { nets: "Net loft", store: "Stone storehouse", shelter: "Forester’s shelter" };
 type Kind = keyof typeof buildingNames;
 
-// Each fits a plinth of 10 by 6 quarter voxels with its front face at z = 3.
+// Each fits a plinth of 10 by 6 half voxels with its front face at z = 3.
 export function buildOutbuilding(box: Box, kind: Kind): void {
-  const block = quarterBlocks(box);
+  const block = halfBlocks(box);
   const { wood, tan: sawnWood, stone, slate, terracotta } = palette;
   if (kind === "nets") {
     // A tall, narrow loft of timber boarding on a stone sill under slate,
@@ -41,7 +41,7 @@ export function buildOutbuilding(box: Box, kind: Kind): void {
       block(x, 0, 2, 1, 4, 1, wood);
     }
     for (let x = -4; x < 4; x += 2) block(x, 0, -2, 2, 2 - (x & 2 ? 0.5 : 0), 3, sawnWood);
-    // Lap the boards by a quarter voxel so each course bears on the one below.
+    // Lap the boards by a half voxel so each course bears on the one below.
     for (let i = 0; i < 4; i++) block(-6, 4 + i, 2 - 2 * i, 12, 1, i === 0 ? 2 : 3, sawnWood, "boards");
   }
 }
@@ -66,7 +66,7 @@ export function placeOutbuildings(
     return paths.has(cellKey(x, z));
   }
   function near(x: number, z: number) {
-    return buildings.some(p => Math.hypot(x - p.x, z - p.z) < 3.5);
+    return buildings.some(p => Math.hypot(x - p.x, z - p.z) < 7);
   }
   for (const kind of kinds) {
     let best: { x: number; z: number; dx: number; dz: number; floor: number; spur: Cell[] } | undefined;
@@ -75,20 +75,20 @@ export function placeOutbuildings(
       for (const [dx, dz] of cardinal) {
         const spur: Cell[] = [];
         let previous = elevation(start.x, start.z);
-        for (let distance = 1; distance <= 10; distance++) {
+        for (let distance = 2; distance <= 20; distance += plot) {
           const x = start.x + dx * distance,
             z = start.z + dz * distance;
           const h = elevation(x, z);
-          if (h <= 0 || Math.abs(h - previous) > 0.5 || near(x, z)) break;
+          if (h <= 0 || Math.abs(h - previous) > 1 || near(x, z)) break;
           previous = h;
           if (distance >= score) break;
           if (!available(x, z)) break;
-          if (distance >= 3) {
+          if (distance >= 6) {
             let low = h,
               high = h,
               clear = true;
-            for (let a = -1.5; a <= 1.5; a += 0.5) {
-              for (let b = -1; b <= 1; b += 0.5) {
+            for (let a = -3; a <= 3; a += 1) {
+              for (let b = -2; b <= 2; b += 1) {
                 const px = x + dz * a + dx * b,
                   pz = z - dx * a + dz * b;
                 const ground = elevation(px, pz);
@@ -98,14 +98,14 @@ export function placeOutbuildings(
               }
             }
             const cost = distance + 10 * (high - low);
-            if (clear && low > 0 && high - low <= 0.5 && cost < score) {
+            if (clear && low > 0 && high - low <= 1 && cost < score) {
               best = {
                 x,
                 z,
                 dx,
                 dz,
                 floor: high,
-                spur: spur.filter(p => Math.abs(p.x - x) + Math.abs(p.z - z) >= 1),
+                spur: spur.filter(p => Math.abs(p.x - x) + Math.abs(p.z - z) >= 2),
               };
               score = cost;
             }

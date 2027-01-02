@@ -1,13 +1,14 @@
 import * as THREE from "three";
 import { palette } from "./palette";
 import { seededRandom } from "./random";
-import { quarterVoxel } from "./scale";
+import { halfVoxel } from "./scale";
 
-// Every block of a material shows the same texture, a square of 16 texels to
-// the voxel, repeated on every face. A texture varies a colour's brightness
+// Every block of a material shows the same texture, a square two voxels
+// across, repeated on every face. A texture varies a colour's brightness
 // around its own value, so it keeps the palette and fades to the flat colour in
 // the distance.
 const size = 16;
+const texelsPerVoxel = 8;
 
 type Random = () => number;
 // The brightness of a texel, relative to the others in its texture.
@@ -90,11 +91,11 @@ const coloured = new Map(entries.flatMap(([, { colours = [] }], i) => colours.ma
 // The layers whose courses follow the slope of a roof.
 export const roofLayers = new Set(entries.flatMap(([, { roof }], i) => (roof ? [i + 1] : [])));
 
-// The texture layer for a block. Blocks thinner than a quarter of a voxel, such as the
+// The texture layer for a block. Blocks thinner than half a voxel, such as the
 // parts of animals and small props, stay plain.
 export function textureLayer(colour: number, width: number, height: number, depth: number, name?: TextureName): number {
   const [, middle] = [width, height, depth].sort((a, b) => a - b);
-  if (middle < quarterVoxel) return 0;
+  if (middle < halfVoxel) return 0;
   return (name ? named.get(name) : coloured.get(colour)) ?? 0;
 }
 
@@ -148,7 +149,7 @@ export function textureBlocks(material: THREE.Material): void {
         `#include <color_fragment>
         if (showTextures) {
           // Keep texels square and crisp, blending across one pixel at their edges.
-          vec2 texel = texturePos.xy * ${size.toFixed(1)};
+          vec2 texel = texturePos.xy * ${texelsPerVoxel.toFixed(1)};
           vec2 texelEdge = floor(texel + 0.5);
           vec2 crisp = texelEdge + clamp((texel - texelEdge) / max(fwidth(texel), 0.0001), -0.5, 0.5);
           float shade = textureGrad(blockTextures, vec3(crisp / ${size.toFixed(1)}, floor(texturePos.z + 0.5)),

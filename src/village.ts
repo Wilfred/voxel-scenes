@@ -1,11 +1,11 @@
 import * as THREE from "three";
-import { quarterVoxel } from "./scale";
-import { elevation, quarterBlocks, pitchedRoof } from "./building";
+import { halfVoxel } from "./scale";
+import { elevation, halfBlocks, pitchedRoof } from "./building";
 import { assetColours as a, palette as p } from "./palette";
-import type { Cell } from "./cells";
 import { weightedSite, findSite, type Field } from "./sites";
 import { blocksExtent } from "./surface";
 import { at, lattice, turned, voxelBatch, type Box } from "./voxels";
+import { toPlot, type Cell } from "./cells";
 
 type Model = (box: Box, glow?: Box) => void;
 
@@ -13,7 +13,7 @@ type Model = (box: Box, glow?: Box) => void;
 // life, keeping their order of size, so the shapes that identify them read
 // from the wallpaper camera. The sheep's fleece reaches a metre high.
 export function sheep(box: Box): void {
-  const cell = lattice(box, 1 / 16);
+  const cell = lattice(box, 1 / 8);
   for (const x of [-4, 1]) for (const z of [-2, 1]) cell(x, 0, z, x + 2, 2, z + 1, a.animal.dark);
   // Step the fleece in at the belly and along the back.
   cell(-4, 2, -2, 3, 3, 2, a.animal.fleece);
@@ -22,10 +22,10 @@ export function sheep(box: Box): void {
   cell(4, 2, -2, 8, 6, 2, a.animal.dark);
   for (const z of [-3, 2]) cell(4, 5, z, 5, 6, z + 1, a.animal.dark);
 }
-// A belted cow at life size on sixteenth-voxel cells: a dark body with a white
+// A belted cow at life size on eighth-voxel cells: a dark body with a white
 // band round its middle, which reads across a field.
 export function cow(box: Box): void {
-  const cell = lattice(box, 1 / 16);
+  const cell = lattice(box, 1 / 8);
   for (const x of [-7, 5]) for (const z of [-2, 2]) cell(x - 1, 0, z - 1, x + 1, 5, z + 1, a.animal.hide);
   cell(-9, 5, -3, -3, 11, 3, a.animal.hide);
   cell(-3, 5, -3, 1, 11, 3, a.animal.fleece);
@@ -36,11 +36,11 @@ export function cow(box: Box): void {
   for (const z of [-1, 1]) cell(8, 10, z * 3 - 1, 9, 11, z * 3 + 1, a.animal.hide);
   cell(-10, 6, -0.5, -9, 10, 0.5, a.animal.hide);
 }
-// A bay horse a little larger than life on eighth-voxel cells: legs as long
+// A bay horse a little larger than life on quarter-voxel cells: legs as long
 // as the chest is deep, a level back, and a neck that climbs under a dark mane
 // to a head angled down to a dark nose. It has dark hooves and a hanging tail.
 export function horse(box: Box): void {
-  const cell = lattice(box, 1 / 8);
+  const cell = lattice(box, 1 / 4);
   for (const x of [-3, 2])
     for (const z of [-1.5, 0.5]) {
       cell(x, 0, z, x + 1, 1, z + 1, a.animal.hide);
@@ -62,12 +62,12 @@ export function horse(box: Box): void {
   cell(-4, 3, -0.5, -3, 6, 0.5, a.animal.hide);
 }
 // A red deer stag a little larger than life, keeping its order of size above
-// the sheep. Its body is built on eighth-voxel cells, so its
+// the sheep. Its body is built on quarter-voxel cells, so its
 // blocks stay chunky at the wallpaper camera. Its legs are half a block
 // wide, at the outer edges of the body, so each pair stands apart as the
 // sheep's and cow's do.
 function stag(box: Box, winter: boolean, bounding = false): void {
-  const cell = lattice(box, 1 / 8);
+  const cell = lattice(box, 1 / 4);
   for (const z of [-1, 0.5]) {
     if (bounding) {
       // Hind legs trail behind, forelegs reach out beyond the chest.
@@ -82,8 +82,8 @@ function stag(box: Box, winter: boolean, bounding = false): void {
   cell(-4, 3, -1, 2, 5, 1, winter ? a.animal.dark : a.animal.fur);
   cell(1, 5, -1, 2, 7, 1, winter ? p.beige : a.animal.fur);
   cell(1, 7, -1, 3, 8, 1, a.animal.fur);
-  // Keep the antlers a sixteenth of a voxel thick, with a single open fork.
-  const antler = lattice(box, 1 / 16);
+  // Keep the antlers an eighth of a voxel thick, with a single open fork.
+  const antler = lattice(box, 1 / 8);
   for (const side of [-1, 1]) {
     const z = side > 0 ? 1 : -2;
     antler(2, 16, z, 3, 20, z + 1, a.animal.dark);
@@ -99,17 +99,17 @@ export function deer(box: Box): void {
 // A dark winter coat with a pale neck and a red nose that glows at dusk.
 function reindeer(box: Box, glow = box): void {
   stag(box, true);
-  lattice(glow, 1 / 16)(6, 14, -1, 8, 16, 1, a.mark.red);
+  lattice(glow, 1 / 8)(6, 14, -1, 8, 16, 1, a.mark.red);
 }
 
-// Where each reindeer of the sleigh's team flies, in eighths of a voxel ahead
+// Where each reindeer of the sleigh's team flies, in quarters of a voxel ahead
 // of the sleigh. The team climbs away from it, each a step above the one behind.
 const team = [4, 18, 32, 46].map((x, i) => ({ x, lift: i + 1 }));
 
 // A sleigh facing +x with daylight under the runners, a sack of gifts behind
 // the seat, and the harness that reaches along its team.
 export function sleigh(box: Box): void {
-  const cell = lattice(box, 1 / 8);
+  const cell = lattice(box, 1 / 4);
   for (const z of [-3, 2]) {
     // A pair of upturned runners with daylight under the seat.
     cell(-18, 0, z, -5, 1, z + 1, p.yellow);
@@ -140,7 +140,7 @@ export function sleigh(box: Box): void {
 // The sleigh behind four reindeer in single file, legs outstretched, with
 // Santa holding the reins. Only the leader's nose goes to the glow mesh.
 export function flyingSleigh(box: Box, glow = box): void {
-  const step = 1 / 8;
+  const step = 1 / 4;
   sleigh(box);
   santa(at(box, -10 * step, 5 * step, 0));
   for (const { x, lift } of team) stag(at(box, x * step, lift * step, 0), true, true);
@@ -149,11 +149,11 @@ export function flyingSleigh(box: Box, glow = box): void {
     height = 7 + leader.lift;
   lattice(glow, step)(nose, height, -0.5, nose + 1, height + 1, 0.5, p.red);
 }
-// Santa seated on eighth-voxel cells, facing +x with his seat at the origin: a
+// Santa seated on quarter-voxel cells, facing +x with his seat at the origin: a
 // red coat trimmed in white, a full white beard, and a red cap that flops
 // back to a white bobble. His mittens hold the reins over the dashboard.
 function santa(box: Box): void {
-  const cell = lattice(box, 1 / 8);
+  const cell = lattice(box, 1 / 4);
   const { white } = p;
   const { dark } = a.mark;
   cell(-1, 0, -2, 2, 4, 2, p.red);
@@ -171,11 +171,11 @@ function santa(box: Box): void {
   cell(-3, 6.5, -0.5, -2, 7.5, 0.5, white);
 }
 
-// A handcart on eighth-voxel cells, a little over three metres long with its
+// A handcart on quarter-voxel cells, a little over three metres long with its
 // handles toward +z. Its bed rides level on two spoked wheels as tall as the
 // bed is wide. It carries three sacks of grain.
 export function cart(box: Box): void {
-  const cell = lattice(box, 1 / 8);
+  const cell = lattice(box, 1 / 4);
   cell(-2.5, 2, -4, 2.5, 3, 4, p.tan);
   cell(-1.5, 3, -4, 1.5, 4, -3, p.tan);
   for (const x of [-2.5, 1.5]) {
@@ -193,11 +193,11 @@ export function cart(box: Box): void {
     for (const z of [-1.5, 0.5]) cell(x, 2, z, x + 1, 3, z + 1, p.wood);
   }
 }
-// A market stall on eighth-voxel cells. It stands half a cell off centre so
+// A market stall on quarter-voxel cells. It stands half a cell off centre so
 // that five even stripes of the awning rest on the posts, flush with their
 // outer faces.
 export function stall(box: Box): void {
-  const cell = lattice(box, 1 / 8);
+  const cell = lattice(box, 1 / 4);
   for (const x of [-7, 7]) for (const z of [-4, 3]) cell(x, 0, z, x + 1, 11, z + 1, p.wood);
   cell(-7, 3, -4, 8, 4, 4, p.wood);
   // Two broad blocks of produce under the awning.
@@ -206,11 +206,11 @@ export function stall(box: Box): void {
   for (let i = 0; i < 5; i++) cell(3 * i - 7, 11, -5, 3 * i - 4, 12, 5, i % 2 ? a.cloth.canvas : a.cloth.dyed);
 }
 
-// An orchard tree on the quarter-voxel grid: a trunk one block across under
+// An orchard tree on the half-voxel grid: a trunk one block across under
 // a crown of two crossed tiers with their corners rounded, and fruit or
 // blossom set half into the crown's faces.
 export function appleTree(box: Box, blossom = false): void {
-  const v = quarterVoxel;
+  const v = halfVoxel;
   box(0, 2.5 * v, 0, v, 5 * v, v, p.wood);
   box(0, 7 * v, 0, 9 * v, 4 * v, 7 * v, p.green);
   box(0, 8 * v, 0, 7 * v, 6 * v, 9 * v, p.green);
@@ -224,7 +224,7 @@ export function appleTree(box: Box, blossom = false): void {
     box(x * v, y * v, z * v, v, v, v, blossom ? a.harvest.blossom : p.red);
 }
 export function mill(box: Box): void {
-  const block = quarterBlocks(box);
+  const block = halfBlocks(box);
   block(-8, -4, -5, 16, 4, 10, p.stone, "masonry");
   block(-8, 0, -5, 16, 8, 9, p.beige, "plaster");
   // A wide door and a window over a stone footing, and a sack door under
@@ -243,14 +243,14 @@ export function mill(box: Box): void {
 }
 
 // The axle of the mill's water wheel, on the stream side of the mill, low
-// enough that the lowest paddles dip half a voxel into a race whose surface
-// lies half a voxel below the mill floor. The wheel is drawn apart by
+// enough that the lowest paddles dip a voxel into a race whose surface
+// lies a voxel below the mill floor. The wheel is drawn apart by
 // millWheel, so it can turn.
-export const millAxle = new THREE.Vector3(8 * quarterVoxel, 0.5 * quarterVoxel, 0.5 * quarterVoxel);
+export const millAxle = new THREE.Vector3(8 * halfVoxel, 0.5 * halfVoxel, 0.5 * halfVoxel);
 
 // Two timber rims joined by paddles, about the axle at the origin along x.
 export function millWheel(box: Box): void {
-  const block = quarterBlocks(box);
+  const block = halfBlocks(box);
   for (let y = -4; y <= 4; y++)
     for (let z = -4; z <= 4; z++) {
       const r = Math.hypot(y, z);
@@ -275,7 +275,7 @@ export const animals = [
 ];
 
 // The room an animal likes between itself and its neighbours, in voxels.
-const elbowRoom = 0.5;
+const elbowRoom = 1;
 
 type VillageYard = {
   place: (draw: Model, tx: number, tz: number, radius: number, turn?: boolean | number) => Cell | false;
@@ -315,9 +315,9 @@ export function villageYard(
     return true;
   }
   function place(draw: Model, tx: number, tz: number, radius: number, turn: boolean | number = false) {
-    const x = Math.round(tx),
-      z = Math.round(tz);
-    const site = findSite(x - 3, x + 3, z - 3, z + 3, 1, (cx, cz) =>
+    const x = toPlot(tx),
+      z = toPlot(tz);
+    const site = findSite(x - 6, x + 6, z - 6, z + 6, 2, (cx, cz) =>
       eligible(draw, cx, cz, radius) ? Math.hypot(cx - tx, cz - tz) : Infinity,
     );
     if (!site) return false;
@@ -335,18 +335,18 @@ export function villageYard(
     tz: number,
     radius: number,
     heading: number,
-    { random, habitat, spread = 5 }: { random: () => number; habitat?: Field; spread?: number },
+    { random, habitat, spread = 10 }: { random: () => number; habitat?: Field; spread?: number },
   ) {
-    const x = Math.round(tx),
-      z = Math.round(tz);
+    const x = toPlot(tx),
+      z = toPlot(tz);
     const found = weightedSite(
       x - spread,
       x + spread,
       z - spread,
       z + spread,
-      1,
+      2,
       (cx, cz) =>
-        eligible(draw, cx, cz, radius) ? (habitat?.(cx, cz) ?? 1) / (1 + ((cx - tx) ** 2 + (cz - tz) ** 2) / 6) : 0,
+        eligible(draw, cx, cz, radius) ? (habitat?.(cx, cz) ?? 1) / (1 + ((cx - tx) ** 2 + (cz - tz) ** 2) / 24) : 0,
       random,
     );
     if (!found) return false;
@@ -366,7 +366,7 @@ export function villageYard(
       const fits = corners.every(p => free(p.x, p.z) && elevation(p.x, p.z) === h);
       const gap = Math.min(...spines.flat().flatMap(p => spine.map(q => Math.hypot(p.x - q.x, p.z - q.z))));
       const room = Math.min(gap, max.z - min.z + elbowRoom);
-      return { angle, spine, score: fits ? room : room - 10 };
+      return { angle, spine, score: fits ? room : room - 20 };
     }
     // Try ever wider turns either way, and keep the first of the clearest.
     const turns = Array.from({ length: 24 }, (_, i) => ((i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI) / 12);
