@@ -16,7 +16,10 @@ type Hull = {
   keel: number;
 };
 
-function hull(cell: Lattice, { from: stern, to: bow, top: highest, deck, halfBeam, sheer, paint, keel }: Hull): void {
+export function hull(
+  cell: Lattice,
+  { from: stern, to: bow, top: highest, deck, halfBeam, sheer, paint, keel }: Hull,
+): void {
   for (let layer = -2; layer < highest; layer++)
     for (let from = stern; from < bow;) {
       const w = halfBeam(from + 0.5, layer),

@@ -3,6 +3,7 @@ import { buildAntarctic } from "./antarctic";
 import { buildCliff } from "./cliff";
 import { buildDesert } from "./desert";
 import { buildCoast, coastVistaRadius } from "./coast";
+import { buildFjord } from "./fjord";
 import { buildHillside } from "./hillside";
 import { buildIsland } from "./island";
 import type { IslandKind } from "./islands";
@@ -89,6 +90,21 @@ export const scenes: Record<string, Scene> = {
       horizon: 0.5,
       modelTarget: new THREE.Vector3(0, 3, 0),
       modelHeight: 32,
+    }),
+    waterPlane: true,
+    coastal: true,
+    deepWater: palette.water.polar,
+  },
+  fishing: {
+    description: "Red cabins on stilts round a harbour, below steep snowy peaks where a fjord runs inland",
+    generate: buildFjord,
+    framing: ({ focus }) => ({
+      focus,
+      thirds: false,
+      focusRadius: 27,
+      horizon: 0.3,
+      modelTarget: new THREE.Vector3(0, 4, 0),
+      modelHeight: 28,
     }),
     waterPlane: true,
     coastal: true,

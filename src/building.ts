@@ -58,6 +58,8 @@ const wallTextures = new Map<number, TextureName>([
   [palette.wood, "boards"],
   [palette.beige, "plaster"],
   [palette.white, "plaster"],
+  [palette.red, "boards"],
+  [palette.yellow, "boards"],
 ]);
 
 // An octagonal drum `half` quarter voxels from its centre to each face, its
@@ -116,6 +118,8 @@ export type Walling = {
   // sill under timber boarding.
   base?: { height: number; color: number };
   door?: { height: number; color: number };
+  // Paint for the window frames, in place of the wall's own.
+  trim?: number;
 };
 
 // One wall course, a quarter voxel thick, from x0 along +x with its outer face at
@@ -155,7 +159,10 @@ export function elevation(
         block(x0 + i, 0, z, w, 0.5, 1, palette.stone);
         block(x0 + i, 0.5, z, w, doorHeight - 0.5, 0.5, doorColor);
       } else if (c === "L") block(x0 + i, y, z, w, height, 0.5, doorColor);
-      else casement(block, x0 + i, y, z, w, height, base && y < base.height ? base.color : wall, broad);
+      else {
+        const surround = walling.trim ?? (base && y < base.height ? base.color : wall);
+        casement(block, x0 + i, y, z, w, height, surround, broad);
+      }
       i += w - 1;
     }
   }
@@ -216,7 +223,7 @@ export function pitchedRoof(
   tiers: number,
   endWall: number,
   covering: number = palette.terracotta,
-  options: { joinRight?: boolean; loftWindow?: boolean; extraEaveDepth?: number } = {},
+  options: { joinRight?: boolean; loftWindow?: boolean; extraEaveDepth?: number; trim?: number } = {},
 ): void {
   const tiling = roofCoverings.get(covering),
     finish = wallTextures.get(endWall);
@@ -259,7 +266,7 @@ export function pitchedRoof(
       block(left + 1, y, back + 1, wallEnd - left - 1, 1, depth, endWall, finish);
     }
   }
-  if (options.loftWindow) casement(eastward(block), -1.5, eaves, halfWidth - 2, 3, 3, endWall);
+  if (options.loftWindow) casement(eastward(block), -1.5, eaves, halfWidth - 2, 3, 3, options.trim ?? endWall);
 }
 
 // Every roof covering, so a scene can lay snow on any of them. Sawn timber
